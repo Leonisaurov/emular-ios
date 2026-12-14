@@ -26571,3 +26571,385 @@ func TestIdleMovedAlertaSinPanB238(t *testing.T) {
 	// única del moved retenido, con la alerta presentada intacta.
 	t.Logf("idle-moved-alerta-sinpan: la guarda no-ended (dyld.go:7586) frena la sonda antes de la cadena y del eslabón de alerta (:7609) sin consumir; el drenado genérico con handler (:5498-5501) lo entrega una vez sin ejecutar acción de la alerta ni armar el pan (via=Ejecutar-en-terminada, pasos=%d)", pasos)
 }
+
+// TestIdleMovedAlertaPanActivoB239 (celda B239, serie de eventos táctiles):
+// sonda idle con touchesMoved pendiente DENTRO de un botón de un
+// UIAlertController CON pan armado desde fuera (B236). El bloque pan
+// (dyld.go:7519-7548) precede a la guarda no-ended :7586 y a la cadena
+// idle :7598-7610: con coords del moved != origen aplica el pan
+// (aplicarPan :4651, dy>umbral ⇒ pull Δ1) y cierra el pan, pero la
+// extracción B138 :7528-7547 SOLO busca touchesEnded (:7534), así que
+// el moved NO se extrae: queda pendiente en la cola y su espejo se
+// re-apunta a colaToques[len-1] (:7543-7545, mismo moved). Contraste
+// con el ended de B236 (sí extraído) y con B238 (moved sin pan: la
+// guarda no-ended frena sin consumir). El eslabón de alerta :7609 ni
+// se alcanza: ninguna acción/botón de la alerta ejecutada. El moved
+// retenido se drena UNA vez por su vía real (endpoint genérico con
+// handler :5498-5501) con pan ya cerrado, sin ejecutar acción de la
+// alerta. Cierre SOLO Ejecutar en terminada con pasos asertados
+// incondicionalmente como HECHO MEDIDO (lección B230-fix), sin rama
+// fallback de arnés.
+func TestIdleMovedAlertaPanActivoB239(t *testing.T) {
+	m, esc := crearAlertaB36(t, true, true)
+	// Fixture declarado (tests-only): scroll + refresh añadidos al
+	// montaje de la alerta B36, como en B236. El scroll cubre
+	// C0=(160,40) (FUERA de la alerta, que empieza en y=150) y no
+	// cubre C1=(95,304) (banda de botones de la alerta), leídos del
+	// modelo más abajo.
+	winObj := m.HLE.Ventana
+	if winObj == 0 || m.HLE.Vistas[winObj] == nil {
+		t.Fatalf("precondición: ventana=%+v, esperado UIWindow del fixture B36", m.HLE.Vistas[winObj])
+	}
+	const scrollObj = 0x4300
+	m.HLE.Instancias[scrollObj] = "UIScrollView"
+	m.HLE.Vistas[scrollObj] = &VistaUI{Objeto: scrollObj, Clase: "UIScrollView", Rect: [4]float32{0, 0, 320, 240},
+		Padre: winObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1,
+		ColeccionSelItem: -1, ColeccionSelSec: -1, ContentAncho: 400, ContentAlto: 400}
+	m.HLE.Vistas[winObj].Subvistas = append(m.HLE.Vistas[winObj].Subvistas, scrollObj)
+	const claseRefresh = 0x6005 // 0x6000 ya es UIAlertController en B36
+	m.HLE.Clases[claseRefresh] = "UIRefreshControl"
+	enviarMensajeHLE(t, m, claseRefresh, "alloc", 0, 0, 0)
+	ref := m.Registros.R[0]
+	const scratchB239 = 0x9600 // libre: 0x9100 frame alerta, 0x9200/9300 textos, 0x9700 arrays, 0x9800 present
+	m.Memoria.Escribir32(scratchB239, math.Float32bits(200))
+	m.Memoria.Escribir32(scratchB239+4, math.Float32bits(36))
+	enviarMensajeHLE(t, m, ref, "initWithFrame:", math.Float32bits(20), math.Float32bits(20), scratchB239)
+	enviarMensajeHLE(t, m, scrollObj, "addSubview:", ref, 0, 0)
+	presentarB23(t, m, esc.presentador, esc.alerta, 0)
+	// Arreglo mínimo de fixture, medido y declarado (idéntico a
+	// B238): los NSString con textos clobberizan la trampolina de
+	// retorno de eventos en m.eventoRetorno (0xFFE0 leído 0x6C706D6F,
+	// ASCII); se restaura igual como la escribe Nueva
+	// (maquina.go:630-632) porque el drenado del moved abre un
+	// evento genérico que debe poder cerrar por SvcEventoFin. Sin
+	// tocar producción ni alterar ningún observable medido.
+	m.Memoria.Escribir32(m.eventoRetorno, 0xEF000000|SvcEventoFin)
+	m.Memoria.Escribir32(m.eventoRetorno+4, 0xE12FFF1E)
+	m.Memoria.Escribir16(0x7100, 0x4770) // IMP moved 0x7101 (bit Thumb): bx lr @0x7100, ejercido SOLO al drenar por la cadena genérica
+	m.Memoria.Escribir32(0x7600, 0xE12FFF1E) // cancelar: del botón 0 (NO ejercido)
+	m.Memoria.Escribir32(0x7610, 0xE12FFF1E) // aceptar: del botón 1 (NO ejercido)
+
+	// Geometría, botones y estado previo leídos POR OBSERVABLE:
+	ctrl := m.HLE.AlertaCtrl
+	if ctrl == nil || ctrl.Objeto != esc.alerta {
+		t.Fatalf("precondición AlertaCtrl=%+v, esperado objeto 0x%X", ctrl, esc.alerta)
+	}
+	if len(ctrl.Botones) != 2 || ctrl.Botones[0].Titulo != "Cancelar" || ctrl.Botones[0].Accion != "cancelar:" || ctrl.Botones[1].Titulo != "Aceptar" || ctrl.Botones[1].Accion != "aceptar:" {
+		t.Fatalf("precondición botones=%+v, esperado [Cancelar/cancelar: Aceptar/aceptar:]", ctrl.Botones)
+	}
+	botonesPrevios := append([]BotonAlertaCtrl(nil), ctrl.Botones...)
+	tituloPrevio, mensajePrevio := ctrl.Titulo, ctrl.Mensaje
+	if len(m.HLE.ModalPila) != 1 || m.HLE.ModalPila[0].Presentado != esc.alerta {
+		t.Fatalf("precondición ModalPila=%+v, esperado la alerta presentada", m.HLE.ModalPila)
+	}
+	vistaAlerta := m.HLE.Vistas[esc.alerta]
+	if vistaAlerta == nil {
+		t.Fatal("precondición: vista de la alerta no existe en el modelo")
+	}
+	caja := cajaAlerta(vistaAlerta, m.HLE.BoundsPantalla())
+	if caja[2] <= 0 || caja[3] <= 0 {
+		t.Fatalf("precondición cajaAlerta=%v, esperado caja válida derivada del frame leído", caja)
+	}
+	botY0 := caja[1] + caja[3] - alertaBotonesMargI - alertaBotonesAlto
+	segW := float32(int(caja[2]) / len(ctrl.Botones))
+	c1x := caja[0] + segW/2
+	c1y := botY0 + alertaBotonesAlto/2
+	if segW != 130 || !(c1x >= caja[0] && c1x < caja[0]+segW && c1y >= botY0 && c1y <= botY0+alertaBotonesAlto) {
+		t.Fatalf("precondición: C1=(%v,%v) segW=%v fuera del botón 0 [x %v,%v) re-derivado de la caja leída %v", c1x, c1y, segW, caja[0], caja[0]+segW, caja)
+	}
+	// C1 DENTRO del botón 0 de la alerta por observable y FUERA del
+	// botón subyacente (que ocupa el botón 1, leído de HLE.Botones).
+	botonBase := m.HLE.Botones[esc.botonBase]
+	if botonBase == nil {
+		t.Fatal("precondición: botón subyacente del fixture no existe en el modelo")
+	}
+	if c1x >= botonBase.X && c1x <= botonBase.X+botonBase.Ancho && c1y >= botonBase.Y && c1y <= botonBase.Y+botonBase.Alto {
+		t.Fatalf("precondición: C1=(%v,%v) dentro del frame del botón subyacente leído (%v,%v %vx%v)", c1x, c1y, botonBase.X, botonBase.Y, botonBase.Ancho, botonBase.Alto)
+	}
+	if m.indiceBotonAlerta(esc.alerta, c1x, c1y) != 0 {
+		t.Fatalf("precondición: C1=(%v,%v) no hit el botón 0 de la alerta por observable", c1x, c1y)
+	}
+	if m.alertaCandidata(c1x, c1y) != esc.alerta {
+		t.Fatalf("precondición: alertaCandidata(C1)=0x%X, esperado la alerta 0x%X presentada", m.alertaCandidata(c1x, c1y), esc.alerta)
+	}
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UITabBar" || v.Clase == "UITableView" || v.Clase == "UICollectionView" || v.Clase == "UISlider" || v.Clase == "UIStepper" || v.Clase == "UISegmentedControl" || v.Clase == "UIPickerView" || v.Clase == "UIPageControl" || v.Clase == "UIToolbar" || v.Clase == "UINavigationBar" {
+			t.Fatalf("precondición: vista 0x%X clase %s presente (eslabón anterior con modelo), esperado ninguna", obj, v.Clase)
+		}
+	}
+	// C0=(160,40) FUERA de la alerta y DENTRO del scroll leído del
+	// modelo, para que el began arme el pan sin capturar la alerta.
+	const c0x, c0y = float32(160), float32(40)
+	vsScroll := m.HLE.Vistas[scrollObj]
+	if vsScroll == nil || vsScroll.Clase != "UIScrollView" || !vsScroll.ScrollHabilitado || vsScroll.ContentAncho <= vsScroll.Rect[2] || vsScroll.ContentAlto <= vsScroll.Rect[3] {
+		t.Fatalf("precondición scroll=%+v, esperado UIScrollView desplazable con contenido mayor", vsScroll)
+	}
+	if !(c0x >= vsScroll.Rect[0] && c0x <= vsScroll.Rect[0]+vsScroll.Rect[2] && c0y >= vsScroll.Rect[1] && c0y <= vsScroll.Rect[1]+vsScroll.Rect[3]) {
+		t.Fatalf("precondición: C0=(%v,%v) fuera del frame del scroll leído %v", c0x, c0y, vsScroll.Rect)
+	}
+	if c0x >= caja[0] && c0x <= caja[0]+caja[2] && c0y >= caja[1] && c0y <= caja[1]+caja[3] {
+		t.Fatalf("precondición: C0=(%v,%v) dentro del frame de la alerta leído %v, esperado fuera", c0x, c0y, caja)
+	}
+	if c1x == c0x && c1y == c0y {
+		t.Fatalf("precondición: C1=(%v,%v) coincide con el origen del pan, esperado coords distintas", c1x, c1y)
+	}
+	if m.refrescoAdjunto(scrollObj) != ref {
+		t.Fatalf("precondición: refrescoAdjunto(scroll)=0x%X, esperado 0x%X", m.refrescoAdjunto(scrollObj), ref)
+	}
+	if c1y-c0y <= umbralPullRefresh {
+		t.Fatalf("precondición: dy=(%.0f-%.0f)=%.0f debe superar el umbral %d", c1y, c0y, c1y-c0y, umbralPullRefresh)
+	}
+	// (a) Began directo en C0 fuera de la alerta que ARMA el pan:
+	// origen y panScroll se leen del modelo tras el envío real.
+	enviarPanB27(t, m, "began", c0x, c0y)
+	if !m.panActivo || m.panX0 != c0x || m.panY0 != c0y {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (%v,%v) del began en C0", m.panActivo, m.panX0, m.panY0, c0x, c0y)
+	}
+	if m.panScroll != scrollObj || m.panOffY0 != 0 || m.panRefrescoHecho {
+		t.Fatalf("precondición: panScroll=0x%X panOffY0=%v panRefrescoHecho=%v, esperado scroll/%v false", m.panScroll, m.panOffY0, m.panRefrescoHecho, float32(0))
+	}
+	if m.alertaActivo {
+		t.Fatal("precondición: el began en C0 capturó la alerta, esperado false (C0 está fuera de sus botones)")
+	}
+	if !m.ToquesUIKit {
+		t.Fatal("precondición: el began que arma el pan no dejó el latch puesto, esperado true (B27)")
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: el began armó el pull, esperado aún sin disparo (solo la sonda con C1)")
+	}
+	// (b)+(c): ocupado, moved@C1 encolado SIN entregar, cierre sin
+	// preservar ⇒ terminada con el latch liberado por camino real
+	// (B138: FinalizarEvento con toque encolado; maquina.go:858-866).
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "moved", c1x, c1y) // moved@C1 DENTRO del botón de la alerta, != origen (160,40), dy=264>60
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v origen=(%v,%v) panScroll=0x%X cola=%+v pilaModal=%d C0=(%v,%v) C1=(%v,%v)",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.panScroll, m.colaToques, len(m.HLE.ModalPila), c0x, c0y, c1x, c1y)
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo || m.panX0 != c0x || m.panY0 != c0y || m.panScroll != scrollObj {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v) panScroll=0x%X, esperado armado desde C0", m.panActivo, m.panX0, m.panY0, m.panScroll)
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el moved@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesMoved:withEvent:" || it.x != c1x || it.y != c1y || it.bypass {
+		t.Fatalf("precondición moved=%+v, esperado moved (%v,%v) sin bypass dentro del botón de la alerta, != origen", it, c1x, c1y)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != c1x || m.colaToqueY != c1y {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesMoved (%v,%v)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY, c1x, c1y)
+	}
+	if m.alertaActivo {
+		t.Fatal("precondición: alertaActivo=true sin began capturado, esperado false")
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda (el began en C0 no la disparó)")
+	}
+	if m.HLE.Vistas[scrollObj].ContentOffsetY != 0 {
+		t.Fatalf("precondición: offsetY=%v, esperado 0 en el tope antes de la sonda", m.HLE.Vistas[scrollObj].ContentOffsetY)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, alertaDiag0, accion0, captura0 := 0, 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UIAlertController 0x") {
+			alertaDiag0++
+		}
+		if strings.Contains(e.Mensaje, "botón ") || strings.Contains(e.Mensaje, "descartada tras botón") {
+			accion0++
+		}
+		if strings.Contains(e.Mensaje, "gesto iniciado") {
+			captura0++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || alertaDiag0 != 0 || accion0 != 0 || captura0 != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d UIAlertController=%d accion=%d captura=%d, esperado 0 en todo antes de la sonda", arranquesBase, controlUI0, alertaDiag0, accion0, captura0)
+	}
+	offsetPrevio := m.HLE.Vistas[scrollObj].ContentOffsetY
+	// Sonda idle directa: el bloque pan (dyld.go:7519-7548) corre
+	// ANTES de la guarda no-ended :7586, de la cadena idle :7598-7610
+	// y de su eslabón de alerta :7609. Con el moved@C1 (coords !=
+	// origen) aplica el pan → pull Δ1 y cierra el pan; la extracción
+	// B138 :7528-7547 SOLO halla touchesEnded (:7534), así que NO
+	// extrae el moved: queda en cola y el espejo se re-apunta a
+	// colaToques[len-1] (:7543-7545, el mismo moved). A diferencia
+	// del ended de B236, aquí la cola NO vacía: el moved sigue
+	// pendiente para su drenado real.
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, alertaDiagSonda, accionSonda, capturaSonda := 0, 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UIAlertController 0x") {
+			alertaDiagSonda++
+		}
+		if strings.Contains(e.Mensaje, "botón ") || strings.Contains(e.Mensaje, "descartada tras botón") {
+			accionSonda++
+		}
+		if strings.Contains(e.Mensaje, "gesto iniciado") {
+			capturaSonda++
+		}
+	}
+	t.Logf("tras sonda moved-alerta-pan-activo: refrescando=%v panActivo=%v offsetY=%v arranques=%d UIControl=%d alertaDiag=%d accion=%d captura=%d activo=%v cola=%d tocoPendiente=%v espejo=%q entregadosDelta=%d eventosDelta=%d pila=%d alertaActivo=%v",
+		refrescandoB74(t, m, ref), m.panActivo, m.HLE.Vistas[scrollObj].ContentOffsetY, arranquesSonda, controlUISonda, alertaDiagSonda, accionSonda, capturaSonda, m.EventoActivo, len(m.colaToques), m.tocoPendiente, m.colaToqueSel, m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, len(m.HLE.ModalPila), m.alertaActivo)
+	if !refrescandoB74(t, m, ref) || arranquesSonda-arranquesBase != 1 {
+		t.Fatalf("la sonda no disparó el pull UNA vez por el bloque pan con el moved@C1 (refrescando=%v arranques=%d base=%d)", refrescandoB74(t, m, ref), arranquesSonda, arranquesBase)
+	}
+	if m.panActivo {
+		t.Fatal("pan sigue activo tras la sonda, esperado cerrado por el bloque pan al consumir el moved como desplazamiento")
+	}
+	if m.HLE.Vistas[scrollObj].ContentOffsetY != 0 || m.HLE.Vistas[scrollObj].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado exactamente previo %v (en el tope, dy descendente clampea a 0)", m.HLE.Vistas[scrollObj].ContentOffsetY, offsetPrevio)
+	}
+	if controlUISonda != 0 || alertaDiagSonda != 0 || accionSonda != 0 || capturaSonda != 0 {
+		t.Fatalf("Diag tras sonda: UIControl=%d UIAlertController=%d accion=%d captura=%d, esperado 0/0/0/0 (el eslabón de alerta :7609 ni se alcanza: ninguna acción/botón de la alerta ejecutado)", controlUISonda, alertaDiagSonda, accionSonda, capturaSonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento, esperado ninguno activo (la rama de consumo del pan no inicia evento)")
+	}
+	// Contraste medido con B236: el ended SÍ se extraía (cola==0 y
+	// espejo "" tras la sonda); aquí el moved permanece (cola==1,
+	// espejo moved@C1) porque :7534 solo busca touchesEnded.
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesMoved:withEvent:" || m.colaToques[0].x != c1x || m.colaToques[0].y != c1y || m.colaToques[0].bypass {
+		t.Fatalf("cola tras sonda=%+v, esperado el moved@C1 SIN extraer por sel/coords (B138 :7534 solo extrae touchesEnded; a diferencia de B236)", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != c1x || m.colaToqueY != c1y {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesMoved (%v,%v) re-apuntado a colaToques[len-1] (:7543-7545)", m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY, c1x, c1y)
+	}
+	if len(m.HLE.ModalPila) != 1 || m.HLE.ModalPila[0].Presentado != esc.alerta {
+		t.Fatalf("la sonda descartó la alerta (pila=%+v), esperado sigue presentada intacta", m.HLE.ModalPila)
+	}
+	if m.alertaActivo {
+		t.Fatal("alertaActivo=true tras la sonda, esperado false (el eslabón de alerta no corrió)")
+	}
+	if ctrl.Titulo != tituloPrevio || ctrl.Mensaje != mensajePrevio || len(ctrl.Botones) != len(botonesPrevios) {
+		t.Fatalf("estado previo alterado por la sonda: titulo=%q mensaje=%q botones=%+v, esperado %q/%q/%+v", ctrl.Titulo, ctrl.Mensaje, ctrl.Botones, tituloPrevio, mensajePrevio, botonesPrevios)
+	}
+	for i := range botonesPrevios {
+		if ctrl.Botones[i] != botonesPrevios[i] {
+			t.Fatalf("botón de la alerta alterado por la sonda en %d: %+v, esperado %+v", i, ctrl.Botones[i], botonesPrevios[i])
+		}
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 (el bloque pan retorna sin incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 (sin iniciarEvento en la rama de consumo)", delta)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas tras sonda=%q, esperado ninguna", m.Mensajes)
+	}
+	// Drenado del moved@C1 retenido por producción vía Ejecutar en
+	// terminada (AtenderFlujoEventos, maquina.go:1257-1277): con el
+	// pan ya cerrado, enviarToqueSelector no halla captura de alerta
+	// (began :4743 no aplica; moved :4752 exige alertaActivo==true),
+	// el bloque pan :5360/:5374 no corre y el endpoint genérico con
+	// handler :5498-5501 entrega el moved UNA vez (Δ entregados==1)
+	// abriendo el evento del IMP moved 0x7101 y sin sumar
+	// EventosBucle (Δ0). Sin acción ni dismiss de la alerta y sin
+	// rearmar el pan (ningún began intermedio). Conteo de pasos
+	// ASERTADO incondicionalmente como HECHO MEDIDO (lección
+	// B230-fix; sin rama fallback de arnés).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	const pasosEsperados = 3 // MEDIDO en el primer focal y asertado incondicionalmente
+	pasos := 0
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	t.Logf("drenado moved-alerta-pan-activo: via=Ejecutar-en-terminada pasos=%d activo=%v cola=%d panActivo=%v origen=(%v,%v) alertaActivo=%v pila=%d",
+		pasos, m.EventoActivo, len(m.colaToques), m.panActivo, m.panX0, m.panY0, m.alertaActivo, len(m.HLE.ModalPila))
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)
+	}
+	if pasos != pasosEsperados {
+		t.Fatalf("pasos del drenado=%d, esperado exactamente %d medidos (conteo asertado incondicional, sin fallback de arnés: FIRST-MEASURE)", pasos, pasosEsperados)
+	}
+	if m.tocoPendiente || m.colaToqueSel != "" {
+		t.Fatalf("espejo tras drenado: tocoPendiente=%v sel=%q, esperado false/\"\"", m.tocoPendiente, m.colaToqueSel)
+	}
+	arranquesTotal, controlUITotal, alertaDiagTotal, accionTotal, capturaTotal := 0, 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+		if strings.Contains(e.Mensaje, "UIAlertController 0x") {
+			alertaDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "botón ") || strings.Contains(e.Mensaje, "descartada tras botón") {
+			accionTotal++
+		}
+		if strings.Contains(e.Mensaje, "gesto iniciado") {
+			capturaTotal++
+		}
+	}
+	if arranquesTotal != 1 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 1 (solo la sonda por el bloque pan con el moved)", arranquesTotal)
+	}
+	if controlUITotal != 0 || alertaDiagTotal != 0 || accionTotal != 0 || capturaTotal != 0 {
+		t.Fatalf("Diag TOTAL: UIControl=%d UIAlertController=%d accion=%d captura=%d, esperado 0/0/0/0 (ninguna acción/captura de la alerta en ningún tramo)", controlUITotal, alertaDiagTotal, accionTotal, capturaTotal)
+	}
+	if m.alertaActivo {
+		t.Fatal("alertaActivo=true tras el drenado, esperado false (sin began capturado en este escenario)")
+	}
+	if len(m.HLE.ModalPila) != 1 || m.HLE.ModalPila[0].Presentado != esc.alerta {
+		t.Fatalf("el drenado descartó la alerta (pila=%+v), esperado sigue presentada intacta", m.HLE.ModalPila)
+	}
+	if ctrl.Titulo != tituloPrevio || ctrl.Mensaje != mensajePrevio || len(ctrl.Botones) != len(botonesPrevios) {
+		t.Fatalf("estado previo alterado por el drenado: titulo=%q mensaje=%q botones=%+v", ctrl.Titulo, ctrl.Mensaje, ctrl.Botones)
+	}
+	for i := range botonesPrevios {
+		if ctrl.Botones[i] != botonesPrevios[i] {
+			t.Fatalf("botón de la alerta alterado por el drenado en %d: %+v, esperado %+v", i, ctrl.Botones[i], botonesPrevios[i])
+		}
+	}
+	if m.panActivo || m.panX0 != c0x || m.panY0 != c0y {
+		t.Fatalf("panActivo=%v origen=(%v,%v) tras el drenado, esperado cerrado desde C0 (el moved no rearma el pan: :5360 exige began, :5374 exige panActivo)", m.panActivo, m.panX0, m.panY0)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 1 {
+		t.Fatalf("tramo drenado: delta ToquesEntregados=%d, esperado exactamente 1 (endpoint genérico con handler :5498-5501 entrega el moved retenido UNA vez)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado exactamente 0", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 1 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado exactamente 1 (sonda 0 + drenado 1)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 0 en todo el escenario", delta)
+	}
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco no quedó iniciado tras la sonda, esperado true sostenido")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	// Cierre: SOLO Ejecutar en terminada, sin rama fallback de arnés
+	// en el código. El evento del endpoint genérico cerró por
+	// SvcEventoFin al retornar el IMP moved a eventoRetorno: cola=0
+	// y EventoActivo=false reasertados, pasos medidos asertados. Sin
+	// ended adicional afirmado: la secuencia termina en la entrega
+	// única del moved retenido, con la alerta presentada intacta.
+	t.Logf("idle-moved-alerta-pan-activo: el bloque pan consume el moved SIN extraerlo (cola=1, a diferencia del ended extraído de B236), dispara el pull una vez y no alcanza el eslabón de alerta (:7609); el moved retenido se drena UNA vez por el endpoint genérico (:5498-5501) sin ejecutar acción de la alerta (via=Ejecutar-en-terminada, pasos=%d)", pasos)
+}

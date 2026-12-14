@@ -5587,12 +5587,25 @@
       "prioridad": 3,
       "dependencias": ["B254-IDLE-BOTONES-DISTINTOS-CONPAN"],
       "criterios_aceptacion": ["test sin pan con began@C1 dentro de la alerta (arming del tracking) y touchesMoved@C2 pendiente DENTRO del frame, con ambos puntos e índices leídos por observable del modelo; coords y texto previo declarados", "el tracking debe estar armado por la vía real (alertaActivo=true leído tras el began) y la sonda debe fijar si el moved se toma por la captura moved (:4752, que exige alertaActivo) o queda retenido, con Δ atribuidos contra bases medidas", "sin ejecutar acción ni descarte (Diag botón/descartada 0, pila 1→1 o el estado real medido, alertaCandidata distinto de 0) y sin ended adicional; el tracking queda según la vía real y se declara", "cierre con Ejecutar y pasos asertados incondicionalmente, con traza si difiere del patrón de las hermanas (B244-B254)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B254 (suite completa ./maquina ./loader en verde), con el contraste frente a B238/B239 (moved sin tracking) y B245-B254 (acción con tracking y ended) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "17aedadb",
       "evidencia": "B254 integrada (botones distintos CON pan: el bloque pan extrae el ended del índice 1 antes de la captura de la alerta —la misma coordenada que en B253 disparaba «aceptar:»—, sin acción ni descarte, pila 1→1, pull único y cierre pasos==1; tests-only, PASS en destino con suite verde) — con B253/B254 el cruce de botones distintos queda cerrado en ambos modos—; el moved con tracking armado (pendiente 4 de B249) sigue sin medir",
       "proxima_accion": "Medir el moved con tracking de la alerta armado y fijar si la captura moved lo toma y qué pasa en el drenado"
+    },
+    {
+      "id": "B256-IDLE-BEGAN-ENDED-CONPAN-ESPEJO-BEGAN",
+      "objetivo": "Medir el pendiente 5 de la consolidación B249: began+ended con pan donde el espejo NO expone el ended (ended encolado antes que el began), para fijar el comportamiento con la guarda solo-began :7516 activa y un ended esperando en la cola",
+      "prioridad": 3,
+      "dependencias": ["B255-IDLE-MOVED-CON-TRACKING-ALERTA"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera de la alerta (origen y panScroll leídos) y cola con el ended encolado ANTES que el began sobre el control, de modo que el espejo quede en el began (queda declarado el orden exacto y por qué el espejo no expone el ended); coords e índices por observable, texto previo capturado", "sonda: fija el efecto de la guarda solo-began sobre el began del espejo (si frena o no), el destino del ended encolado y el estado del pan, con Δ y bases medidas", "las dos mitades se entregan en el drenado por su vía real, declarando cuántas veces cada selector y si el ended dispara o no la captura de la alerta (`:4757`) o el endpoint genérico; sin acción ni descarte salvo que la vía real los ejecute, documentándolo con su cita; sin ended adicional", "cierre con Ejecutar y pasos asertados incondicionalmente, con traza si difiere del patrón de las hermanas (B240=1, B248=1, B255=2)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B255 (suite completa ./maquina ./loader en verde), con el contraste frente a B240 (solo began, espejo began) y B248 (began+ended, espejo ended) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "3e9af725",
+      "evidencia": "B255 integrada (moved con tracking armado sin pan: la sonda retiene ambos por la guarda no-ended con alertaActivo=false porque el began aún no se ha entregado; en el drenado el began arma el tracking y el moved lo toma la captura :4752 con huella Toc=C2, sin acción ni descarte y sin entrega genérica, pasos==2; tests-only, PASS en destino) — cierra la mitad sin pan del pendiente 4—; el pendiente 5 (espejo en began con ended en cola y pan armado) sigue sin medir",
+      "proxima_accion": "Medir began+ended con pan y espejo en began y fijar el efecto de la guarda solo-began y la entrega del ended"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

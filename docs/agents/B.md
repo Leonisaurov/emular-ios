@@ -21331,3 +21331,167 @@ HECHO MEDIDO, sin rama fallback de arnés.
     `recompilador/`, `web/` ni producción (`maquina/dyld.go`,
     `maquina/maquina.go`). Sin push. Sin CDP, sin servidores ni
     procesos en segundo plano.
+
+## B257 — secuencia mixta (2 moved + ended) sobre la `UISearchBar` SIN pan (celda pendiente 6, tests-only)
+
+Bloque nuevo, tests-only, añadido al final. Cierra la **celda pendiente 6**
+de la consolidación B249 (§«Celdas PENDIENTES de medir»,
+`:20068-20071`: «`UISearchBar`, secuencia mixta (2 moved + ended): existe
+B233/B234 (dos moved) y B227/B230 (un ended), pero no la combinación de tres
+pendientes ni con ni sin pan. Por tanto no hay fila de «mixta» en la tabla 2»).
+Base del worktree/rama `1c617b58` (HEAD al iniciar este tramo), contra la
+que el diff es tests-only; commit del test `2f2b1e2d`, este bloque se entrega
+en el commit inmediatamente posterior. Test:
+`TestIdleSearchBarMixtaSinPanB257` al final de
+`maquina/pullrefresh_despachar_b137_test.go`. Objetivo: medir por primera vez
+TRES selectores encolados sobre la search bar —moved, moved y ended, SIN
+pan—, fijar el orden de atención FIFO, si el espejo con ended extrae o no en
+la sonda, la vía real de entrega de los tres selectores y el coste en pasos.
+
+- Verificación previa por lectura en ESTA rama (citas de `maquina/dyld.go`,
+  `maquina/maquina.go`, confirmadas en B227-B234/B251): el ÚNICO uso de
+  `UISearchBar` en `dyld.go` es la edición B56 (`insertText`/`deleteBackward`
+  `:845-900` → `dispararBuscadorDidChange` `:7029-7046`) y el enabled B103
+  (`:2354-2360`). **NO existe captura began/ended de `UISearchBar`** en
+  `enviarToqueSelector` (comparar la captura began de la alerta `:4743-4750`,
+  la de pan `:5360-5372` y la ended `:4757-4762`, esta última exigiendo
+  `alertaActivo==true`) **ni eslabón de search bar** en la cadena idle
+  `:7598-7610`. Por tanto **no hay Diag de activación que citar**: el
+  resultado es **AUSENCIA MEDIDA**, con `Diag UISearchBar 0x == 0` y el texto
+  del campo intacto en todos los tramos. Con el ended@C3 como ÚLTIMO encolado
+  (`encolarToque` `:4560-4562`) el espejo expone `touchesEnded:withEvent:`,
+  así que la guarda solo-began `:7516-7518` NO frena y la guarda no-ended
+  `:7586-7588` TAMPOCO (es ended). Sin pan (`panActivo==false`) no corre el
+  bloque `:7519-7548`, **por lo que la extracción `:7528-7547` no se
+  ejecuta**: el ended permanece en cola. La cadena `:7598-7610` no tiene
+  consumidor para la search bar y la abstención `:7645-7647` retiene los TRES
+  sin extraer ni sintetizar (cola 3→3, Δ0/0). Al drenar
+  (`AtenderFlujoEventos`, `maquina.go:1257-1277`) los TRES se entregan FIFO
+  y, sin pan armado en ningún tramo, ninguno alcanza la captura ended
+  `:4757` ni el recognizer del pan `:5049-5156`: los TRES llegan al endpoint
+  genérico `:5498-5501` (que incrementa `ToquesEntregados` sin sumar
+  `EventosBucle`).
+
+- Fixture y coords/frame declarados (tests-only, sin tocar producción):
+  `crearPullB115(t, true, true, 0)` (scroll `0x4300`, refresh `0x6005`),
+  search bar `0x4e00` añadida por escritura directa del modelo con frame
+  **`(20,150,200,44)` leído POR OBSERVABLE**, texto PREVIO capturado SIN
+  manipularlo (`""`, vacío), control habilitado y delegado `0x6004` con IMP
+  `impBuscadorB56 = 0x7780` (`bx lr`, NO ejercido: ningún tramo edita texto).
+  Stub `0x7100 = 0x4770` (`bx lr` Thumb) para los IMPs de moved/ended
+  (ejercidos al drenar por el endpoint genérico). **C1=(120,172)** y
+  **C2=(120,190)** (como B234), **C3=(140,180)** (como el ended de B251),
+  los TRES DENTRO del frame leído y distintos. El ended se encola ÚLTIMO para
+  que el espejo lo exponga (como B227/B243/B251). SIN pan: `panActivo=false`
+  y origen `(0,0)` leídos del modelo, sin tocar latch ni `panActivo`.
+  Montaje por camino real: evento ocupado abierto,
+  `touchesMoved@C1`, `touchesMoved@C2` y `touchesEnded@C3` encolados SIN
+  entregar, cierre sin preservar ⇒ terminada con latch liberado B138. Espejo
+  `(140,180,"touchesEnded:withEvent:")` medido. Log literal:
+  `geometría B257: frame=[20 150 200 44] C1=(120,172) C2=(120,190) C3=(140,180) textoPrevio="" delegate=0x6004 sin pan`.
+  `tras montaje B257: terminada=true latch=false panActivo=false origen=(0,0) cola=[{x:120 y:172 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:120 y:190 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:140 y:180 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(140,180,"touchesEnded:withEvent:") texto=""`
+  — el orden de la cola (moved, moved, ended) y el espejo en el ended son el
+  hecho central de la celda.
+
+- Medición por tramos contra BASES MEDIDAS (todas 0 antes de la sonda:
+  arranques/UIControl/UISearchBar/toqueUIKit/panIni/panFin/capturaAlerta,
+  asertado contra base leída):
+  - Sonda `m.DespacharEventoUI()`: con el espejo en el ended no aplica la
+    guarda `:7516` ni la no-ended `:7586`; sin pan no corre `:7519-7548`
+    (sin extracción del ended); la cadena `:7598-7610` no consume y la
+    abstención `:7645-7647` retiene los TRES. `refrescando=false`,
+    `panActivo=false`, origen `(0,0)`, `offsetY=0` (previo),
+    `EventoActivo=false`. Cola **3→3** con los MISMOS ítems en el MISMO orden
+    y espejo anclado en ended@C3 sin recálculo; texto `""` intacto. Diag todo
+    0 (arranques, UIControl, UISearchBar, toqueUIKit, panIni, panFin,
+    capturaAlerta). Δ tramo sonda `ToquesEntregados/EventosBucle = 0/0`.
+    Log literal:
+    `tras sonda mixta-search-sinpan: refrescando=false panActivo=false origen=(0,0) offsetY=0 arranques=0 UIControl=0 UISearchBar=0 toqueUIKit=0 panIni=0 panFin=0 capturaAlerta=0 activo=false cola=3 espejo=(140,180,"touchesEnded:withEvent:") entregadosDelta=0 eventosDelta=0 texto=""`.
+  - Drenado MEDIDO de los TRES retenidos por producción vía `Ejecutar` en
+    terminada (`AtenderFlujoEventos`, `maquina.go:1257-1277`). Reparto por
+    selector, con cuántas veces cada uno y la vía: **moved@C1 entregado 1×**,
+    **moved@C2 entregado 1×**, **ended@C3 entregado 1×**, los TRES por el
+    **endpoint genérico `:5498-5501`** (cada uno con su marca «toque UIKit»,
+    `toqueUIKit` 0→1→2→3). El ended NO pasa por la captura ended `:4757`
+    (exige `alertaActivo==true`, aquí `false`) NI por el recognizer del pan
+    `:5049-5156` (sin pan armado en ningún tramo); ningún IMP de acción se
+    ejercita. Snapshots asertados incondicionalmente: PASO 1 = moved@C1
+    (cola 3→2, entregados 0→1, toqueUIKit 0→1); PASO 3 = moved@C2 (cola 2→1,
+    entregados 1→2, toqueUIKit 1→2); PASO 6 = ended@C3 (cola 1→0,
+    entregados 2→3, toqueUIKit 2→3). Los pasos 2/4/5 ejecutan los IMPs de
+    los moved y 7..425 la trayectoria del huésped del ended. Cola **3→0**,
+    espejo limpio, `EventoActivo=false`, `panActivo=false` con origen `(0,0)`
+    sostenido, offset `0` previo, `refrescando=false`, texto `""` intacto.
+    Diag total: arranques 0, UIControl 0, UISearchBar **0**, toqueUIKit
+    **3**, panIni 0, panFin 0, capturaAlerta 0. Δ tramo drenado
+    `ToquesEntregados=3` / `EventosBucle=0`.
+  - Δ TOTAL `ToquesEntregados/EventosBucle = 3/0` (sonda 0/0 + drenado 3/0),
+    `Mensajes` vacío. La búsqueda **no se activa**: AUSENCIA MEDIDA, no
+    suposición (el delegate existe y está registrado, así que habría un Diag
+    real si se activara).
+
+- Vía de cierre exacta: SOLO `Ejecutar` en terminada, SIN rama fallback de
+  arnés en el código (condición de destino en B189): `pasos==425` ASERTADO
+  incondicionalmente como HECHO MEDIDO (lección B230-fix, FIRST-MEASURE).
+  **El conteo coincide con la suma de las hermanas** (B234 dos moved = 6,
+  B230 un ended = 419 ⇒ 6+419=425), **pero el reparto paso a paso NO es una
+  concatenación ingenua**: se trazó por iteración ANTES de fijar (lección
+  B244-B256) y se retiró tras atribuir; la traza mostró el ended entregado en
+  el PASO 6 (no en el 7) y el IMP del segundo moved cerrando en el 5. Log
+  literal:
+  `drenado mixta-search-sinpan: via=Ejecutar-en-terminada pasos=425 reparto=[paso1 moved@C1 cola=2 entregados=1 toqueUIKit=1][paso3 moved@C2 cola=1 entregados=2 toqueUIKit=2][paso6 ended@C3 cola=0 entregados=3 toqueUIKit=3] activo=false panActivo=false texto=""`.
+  Sin ended adicional afirmado: los TRES toques se entregan una vez cada
+  uno; el ended jamás reaparece (cola 3→0, búsqueda nunca activada).
+
+- Contraste obligatorio frente a las celdas hermanas:
+  - **B233** (drag con pan: 2 moved, espejo C2, sonda-1 consume+pull 1,
+    sonda-2 frena, drenado 2 moved, `Ejecutar-en-terminada`, **6 pasos**,
+    Δ **2/0**) y **B234** (drag sin pan: 2 moved, espejo C2, guarda no-ended
+    `:7586` frena la sonda, drenado 2 moved por endpoint genérico, **6
+    pasos**, Δ **2/0**): B257 añade un TERCER selector (ended) encolado
+    ÚLTIMO, de modo que el espejo expone el ended y la sonda NO frena en
+    `:7586` (abstención `:7645-7647`, cola 3→3); el drenado entrega 3 en
+    **425 pasos**, Δ **3/0**. El coste extra del ended es exactamente los
+    419 pasos medidos en B230.
+  - **B227** (ended sobre SEARCHBAR **CON** pan): cola 1→0 por extracción
+    del bloque pan `:7534-7536`, pull **1**, Δ **0/0**, cierre en **0 pasos**.
+    Aquí, SIN pan, el bloque pan no corre y NO extrae el ended en la sonda:
+    la entrega del ended es por endpoint genérico (Δ **1/0** parcial), no
+    por el recognizer ni por el bloque pan.
+  - **B230** (ended sobre SEARCHBAR **SIN** pan, un solo selector):
+    abstención `:7645-7647`, cola 1→1, drenado por endpoint genérico
+    `:5498-5501`, **419 pasos**, Δ **1/0**. B257 lo cruza con los dos moved
+    de B234: el ended conserva SU coste (419) y su vía (genérico), sumado a
+    los 6 pasos de los dos moved.
+  - **B251** (began+ended sobre SEARCHBAR SIN pan): el began rearmaba el pan
+    en el drenado y el ended lo consumía `:5380-5391` sin endpoint
+    (2 pasos, Δ **0/0**). B257 no tiene began, así que NUNCA se arma el pan y
+    el ended SÍ llega al endpoint genérico (Δ **3/0**); ninguna de las
+    celdas activa la búsqueda.
+
+- Verificación literal (focal SIN traza, ya retirada; suite y `gofmt`
+  en ESTA rama):
+  ```
+  $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestIdleSearchBarMixtaSinPanB257 -v ./maquina/
+  === RUN   TestIdleSearchBarMixtaSinPanB257
+      pullrefresh_despachar_b137_test.go:34151: geometría B257: frame=[20 150 200 44] C1=(120,172) C2=(120,190) C3=(140,180) textoPrevio="" delegate=0x6004 sin pan
+      pullrefresh_despachar_b137_test.go:34161: tras montaje B257: terminada=true latch=false panActivo=false origen=(0,0) cola=[{x:120 y:172 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:120 y:190 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:140 y:180 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(140,180,"touchesEnded:withEvent:") texto=""
+      pullrefresh_despachar_b137_test.go:34228: tras sonda mixta-search-sinpan: refrescando=false panActivo=false origen=(0,0) offsetY=0 arranques=0 UIControl=0 UISearchBar=0 toqueUIKit=0 panIni=0 panFin=0 capturaAlerta=0 activo=false cola=3 espejo=(140,180,"touchesEnded:withEvent:") entregadosDelta=0 eventosDelta=0 texto=""
+      pullrefresh_despachar_b137_test.go:34299: drenado mixta-search-sinpan: via=Ejecutar-en-terminada pasos=425 reparto=[paso1 moved@C1 cola=2 entregados=1 toqueUIKit=1][paso3 moved@C2 cola=1 entregados=2 toqueUIKit=2][paso6 ended@C3 cola=0 entregados=3 toqueUIKit=3] activo=false panActivo=false texto=""
+      pullrefresh_despachar_b137_test.go:34323: diag total B257: arranques=0 UIControl=0 UISearchBar=0 toqueUIKit=3 panIni=0 panFin=0 capturaAlerta=0
+      pullrefresh_despachar_b137_test.go:34357: idle-mixta-search-sinpan: espejo ended en cola 3→3 sin extracción (sin pan, :7645-7647); drenado FIFO moved@C1 1× (paso 1) + moved@C2 1× (paso 3) + ended@C3 1× (paso 6) TODOS por el endpoint genérico :5498-5501 (NO captura :4757, NO recognizer :5049: sin pan ni tracking), Δ TOTAL 3/0, Diag UISearchBar 0, texto intacto, pan nunca armado; contraste B234 (dos moved, 6 pasos, Δ2/0) y B230 (un ended sinpan, 419 pasos, Δ1/0) —via=Ejecutar-en-terminada, pasos=425 (6+419)
+      --- PASS: TestIdleSearchBarMixtaSinPanB257 (0.00s)
+      PASS
+      ok  	nucleo/maquina	0.008s
+  $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+  ok  	nucleo/maquina	1.517s
+  ok  	nucleo/loader	0.003s
+  $ gofmt -l maquina/pullrefresh_despachar_b137_test.go
+  (sin salida)
+  ```
+  Sin regresión B1-B256 (suite `./maquina ./loader` en verde). Únicos
+  eventos afirmados: moved@C1, moved@C2 y ended@C3 (encolados en ese orden,
+  leídos del modelo), sin ended adicional. Sin tocar `docs/BACKLOG.json`,
+  `docs/REGISTRO.md`, `recompilador/`, `web/` ni producción
+  (`maquina/dyld.go`, `maquina/maquina.go`). Sin push. Sin CDP, sin
+  servidores ni procesos en segundo plano.

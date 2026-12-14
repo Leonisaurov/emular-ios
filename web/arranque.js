@@ -784,7 +784,9 @@
             backendActivoGL2 = true;
             setText("des-backend", r.etiqueta || ETIQUETA_GL2);
             setText("backend-webgl2-estado",
-              (r.etiqueta || ETIQUETA_GL2) + (r.renderer ? " · " + r.renderer : ""));
+              "prototipo WebGL2 activo (readback) · sin ventaja medida" +
+              (r.renderer ? " · " + r.renderer : "") +
+              " (el defecto sigue siendo software)");
             logLine("GL", "prototipo WebGL2 activado por sesión (readback; sin ventaja medida)");
           } else {
             setText("backend-webgl2-estado",

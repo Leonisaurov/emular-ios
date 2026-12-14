@@ -6874,12 +6874,25 @@
       "prioridad": 3,
       "dependencias": ["B246-IDLE-BEGAN-ENDED-ALERTA-BOTON1"],
       "criterios_aceptacion": ["test sin pan (panActivo==false y origen (0,0) leídos del modelo) con touchesBegan@C1 dentro de la alerta y touchesEnded@C2 en una coordenada DENTRO del frame de la alerta pero con `indiceBotonAlerta(esc.alerta, C2) < 0` comprobado por observable (misma función que producción), declarando las coords y el índice leído: la sonda retiene ambos con Δ atribuidos y bases medidas", "drenado/cierre: no se ejecuta ninguna acción («botón N -> IMP» 0 en ambos índices) y la alerta NO se descarta (pila modal 1→1, alertaCandidata sigue !=0); la captura de alerta queda limpiada (alertaActivo=false, alertaObj=0) según la vía real, sin ended adicional y sin evento abierto por la acción (ΔEventosBucle=0 salvo que la vía real abra otro, declarándolo); cierre rotulado exacto con Ejecutar y pasos asertados incondicionalmente (trazar si no coincide con el patrón de celdas hermanas, lección B244/B245)", "sin armar el pan ni ejecutar código de producción distinto al de la vía real; stubs del fixture declarados con el modo correcto (ARM/Thumb)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B246 (suite completa ./maquina ./loader en verde), con el contraste frente a B245/B246 (ended sobre botón: una acción y descarte) y B235 (ended sin tracking: no descarta) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "e6d87a67",
       "evidencia": "B246 integrada (celda espejo con acción del botón 1: «botón 1 (aceptar:) -> IMP 0x7610» una sola vez, «cancelar:» en 0, «descartada tras botón 1», pila 1→0, Δentregados=0 y ΔEventosBucle=+1, pasos==4 trazado; el crítico verificó que la aserción discrimina el índice 1 frente al 0 pese al solape del fixture) — con B245/B246 las dos acciones de la alerta quedan cubiertas—; el ended con tracking fuera de los botones (donde producción declara que no se descarta, dyld.go:7156-7157 y :7164-7166) no está medido",
       "proxima_accion": "Medir began dentro + ended fuera de los botones con tracking y fijar ausencia de acción y de descarte con la captura limpiada"
+    },
+    {
+      "id": "B248-IDLE-ACCION-ALERTA-CONPAN",
+      "objetivo": "Medir la precedencia entre el bloque pan y la ACCIÓN de la alerta: con pan armado desde fuera, began y ended sobre el botón 0 de la alerta para fijar que el bloque pan extrae el ended antes de la captura de la alerta, de modo que NO se ejecuta la acción ni se descarta la alerta",
+      "prioridad": 3,
+      "dependencias": ["B247-IDLE-ENDED-FUERA-BOTONES-ALERTA"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera de la alerta (origen y panScroll leídos del modelo) + touchesBegan@C1 y touchesEnded@C2 sobre el MISMO botón de la alerta (índice y frame por observable con la misma función que producción, coords != origen declaradas): sonda fija el consumo del began por la guarda solo-began (sin rearmar el pan) y la extracción del ended por el bloque pan (cola medida antes/después), con pull único y Δ atribuidos contra bases medidas", "sin ejecutar ninguna acción de la alerta: «botón N -> IMP» 0 para ambos índices y «descartada tras botón N» 0, con la alerta NO descartada (pila 1→1, alertaCandidata !=0) —el contador de la línea única de dyld.go:4748 solo si la vía real lo emite, declarándolo—; sin ended adicional afirmado", "drenado/cierre: el began retenido (si queda) se entrega por su vía real una sola vez sin abrir evento de acción; cierre rotulado exacto con Ejecutar y pasos asertados incondicionalmente, con traza del reparto si no coincide con el patrón de las celdas hermanas (lección B244-B247)", "el IMP de los botones se stubea con el modo correcto (ARM/Thumb) y se declara; sin ejecutar código de producción distinto al de la vía real", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B247 (suite completa ./maquina ./loader en verde), con el contraste frente a B245/B246 (sin pan: acción ejecutada y descarte) y B236/B243 (ended con pan extraído sin acción) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "22357a1e",
+      "evidencia": "B247 integrada (ended FUERA de los botones con tracking: ninguna acción, sin descarte —pila 1→1 y alertaCandidata(C1)!=0—, captura limpiada, ΔEventosBucle=0 y cierre en pasos==2; tests-only, PASS en destino) — con B245/B246/B247 las tres salidas del ended con tracking (botón 0, botón 1, sin botón) están medidas SIN pan—; la interacción pan↔acción (panel que extrae el ended antes de que la captura de la alerta pueda ejecutarla) no está fijada",
+      "proxima_accion": "Medir began+ended sobre un botón de la alerta con pan armado y fijar la precedencia del bloque pan sobre la acción"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

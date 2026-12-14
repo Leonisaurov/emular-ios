@@ -21495,3 +21495,188 @@ la sonda, la vía real de entrega de los tres selectores y el coste en pasos.
   `docs/REGISTRO.md`, `recompilador/`, `web/` ni producción
   (`maquina/dyld.go`, `maquina/maquina.go`). Sin push. Sin CDP, sin
   servidores ni procesos en segundo plano.
+
+- B258 (tests-only; base del worktree/rama `6b6afced` —HEAD recibido, con
+  B257 integrada—, contra la que el diff es tests-only; commit del test
+  `620ce5ca`, este bloque se entrega en el commit inmediatamente
+  posterior): `TestIdleEndedFueraFrameAlertaB258` al final de
+  `maquina/pullrefresh_despachar_b137_test.go` (`:34360`, cuerpo `:34379`).
+  Cierra la **celda pendiente 8** de la consolidación B249
+  (§«Celdas PENDIENTES de medir», `:20076-20079`: «Fuera del frame del
+  control ... un toque fuera del frame con tracking armado no está medido»).
+  Fixture SIN pan con DOS toques encolados: `touchesBegan@C1` DENTRO del
+  botón 0 de un `UIAlertController` presentado (arma el tracking al
+  entregarse) y `touchesEnded@C2` FUERA del frame de la alerta, con el frame
+  leído del modelo y demonstrado por observable (`alertaCandidata(C2)==0`).
+  Objetivo: con el tracking armado, medir qué vía entrega el ended y fijar
+  que NO hay acción (botón/descartada 0) ni descarte (pila 1→1), con
+  conteo estricto de pasos y sin ended adicional. Bases, tramos, cierre
+  rotulado y pasos asertados incondicionalmente como HECHO MEDIDO, sin rama
+  fallback de arnés.
+
+  - Verificación previa por lectura en ESTA rama (citas de
+    `maquina/dyld.go`, `maquina/maquina.go`, `maquina/alerta_b36_test.go`,
+    `maquina/frameworks.go`): con el espejo en el ended@C2 (ÚLTIMO encolado,
+    `:7482-7485`) la guarda solo-began `:7516-7518` NO frena, pero el
+    eslabón de alerta `:7609-7610` exige `alertaActivo==true` (`:7194-7196`,
+    aquí `false`: el began aún no se entregó) y la abstención `:7645-7647`
+    retorna SIN extraer ni sintetizar; las capturas `:4743/:4757` viven en
+    `enviarToqueSelector` (`:4704`), invocadas SOLO al drenar
+    (`maquina.go:1257-1277`). En el drenado FIFO la captura began
+    `:4743-4750` exige `alertaCandidata(C1)!=0` (presente en `ModalPila`,
+    `:7133-7151`), fija `alertaActivo=true`, `alertaObj=0x4000`,
+    `TocX/TocY=C1` y el Diag «gesto iniciado» `:4748`, retornando ANTES del
+    endpoint genérico `:5498-5501`. Para el ended, la captura `:4757-4762`
+    **NO filtra por coordenadas ni por frame**: basta `alertaActivo==true`
+    (ya puesto por el began), así que SÍ toma el ended aunque C2 caiga
+    FUERA de la caja; llama a `aplicarAlertaDesdeXY(m.alertaObj,x,y)`
+    `:7158-7185`, donde `indiceBotonAlerta` `:7102-7128` devuelve `-1` por
+    `y < botY0` (`indiceBotonAlerta:7116`) y el retorno temprano
+    `:7164-7166` corta ANTES del IMP `:7171` y del descarte `:7181`; luego
+    `:4759-4760` limpia la captura. Por tanto NO se ejercita el endpoint
+    genérico `:5498-5501` NI el recognizer del pan `:5049-5156` (sin pan).
+    Esto **desmiente la hipótesis inicial de la celda** («la captura de la
+    alerta es imposible fuera del frame; cabe el endpoint genérico»): el
+    frame se comprueba DENTRO de `aplicarAlertaDesdeXY`, no en la captura.
+    `crearAlertaB36:17-22,48,53-56` declara el botón subyacente
+    `(160,286,130x36)` (`alertaBotonesAlto=36`, `alertaBotonesMargI=8`,
+    `frameworks.go:971-972`), que NO solapa C1 ni C2.
+
+  - Fixture y coords/frame declarados (tests-only, sin tocar producción):
+    `crearAlertaB36(t,true,true)` + `presentarB23(…,0)`; botones de
+    `AlertaCtrl` leídos `[Cancelar/cancelar:, Aceptar/aceptar:]`, caja
+    derivada del frame leído POR OBSERVABLE `[30,150,260,180]`,
+    `botY0=286`, `segW=130`; título/mensaje/delegado CAPTURADOS SIN
+    manipular. **C1=(95,304)** (centro del botón 0, began) y **C2=(95,140)**
+    (mismo `x`, `y = caja.y - 10 = 140 < 150` ⇒ FUERA del frame, ended),
+    coords declaradas != `(0,0)` y C2 != C1; el frame se leyó del modelo
+    (`cajaAlerta(vistaAlerta, BoundsPantalla())`) y C2 se demostró fuera
+    con las MISMAS funciones de producción: `indiceBotonAlerta(C1)==0`,
+    `indiceBotonAlerta(C2)==-1`, `alertaCandidata(C1)==0x4000` y
+    **`alertaCandidata(C2)==0x0`** (`:34456-34472`, reasertado tras el
+    drenado). Ausencia de vistas UITabBar/UITableView/UICollectionView/
+    UISlider/UIStepper/UISegmentedControl/UIPickerView/UIPageControl/
+    UIToolbar/UINavigationBar asertada, y C1/C2 fuera del botón
+    subyacente. SIN pan (`panActivo=false`, origen `(0,0)`) y SIN tracking
+    (`alertaActivo=false`, `alertaObj=0`) leídos del modelo antes del
+    drenado. Arreglo mínimo de fixture, medido y declarado: cuatro IMPs con
+    direcciones PARES stubeados `bx lr` (`0x7100`/`0x7102`/`0x7600`/
+    `0x7610`; modo ARM por `dyld.go:4101`), NINGUNO ejercitado. Latch
+    liberado por camino real B138: evento ocupado abierto, DOS toques
+    encolados sin entregar (began@C1, ended@C2) y cierre sin preservar ⇒
+    `terminada=true`, `ToquesUIKit=false`, espejo ended@C2. Log literal:
+    `geometría B258: caja=[30 150 260 180] botY0=286 segW=130 C1=(95,304) indiceBotonAlerta=0 C2=(95,140) indiceBotonAlerta=-1 (FUERA del frame: y=140 < caja.y=150) alertaCandidata(C1)=0x4000 alertaCandidata(C2)=0x0 botonBase=(160,286 130x36)`.
+
+  - Medición por tramos contra BASES MEDIDAS (todas 0 antes de la sonda,
+    `:34546-34548`: arranques=0, UIControl=0, UIAlertController=0,
+    acción/descartada=0, «gesto iniciado»=0, botón0=0, botón1=0,
+    descartada0=0, descartada1=0):
+    - Sonda `m.DespacharEventoUI()` (`:34557`): con el espejo en ended@C2
+      no aplica la guarda `:7516`; el eslabón de alerta `:7609` no consume
+      (`alertaActivo==false`, `:7194`) y la abstención `:7645-7647`
+      retiene AMBOS. Cola **2→2** con los MISMOS ítems (sel/coords/bypass
+      reasertados) y espejo `(95,140,"touchesEnded:withEvent:")` SIN
+      recálculo; `alertaActivo=false`/`alertaObj=0x0` (el began NO se
+      entregó en la sonda), `EventoActivo=false`, `panActivo=false` con
+      origen `(0,0)`, pila 1, título/mensaje/delegado y los dos botones
+      intactos campo a campo, `Mensajes` vacío. Diag todo 0. Δ tramo
+      sonda `ToquesEntregados/EventosBucle = 0/0` (`:34597-34601`). Log
+      literal:
+      `tras sonda began-ended-alerta-fuera-frame: panActivo=false origen=(0,0) arranques=0 UIControl=0 alertaDiag=0 accion=0 captura=0 boton0=0 boton1=0 descartada1=0 descartada0=0 activo=false cola=[{x:95 y:304 sel:touchesBegan:withEvent: vista:0 bypass:false} {x:95 y:140 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,140,"touchesEnded:withEvent:") entregadosDelta=0 eventosDelta=0 pila=1 alertaActivo=false alertaObj=0x0`.
+    - Drenado MEDIDO de AMBOS retenidos por producción vía `Ejecutar` en
+      terminada (`AtenderFlujoEventos`, `maquina.go:1257-1277`, FIFO):
+      **began@C1 entregado 1× por la captura `:4743-4750`** y **ended@C2
+      entregado 1× por la captura ended `:4757-4762`** —NO por el endpoint
+      genérico `:5498-5501`, NO por el recognizer del pan `:5049`—. El
+      ended no dispara acción (`indiceBotonAlerta(C2)<0` ⇒ retorno
+      `:7164-7166`), incrementa ni `ToquesEntregados` ni `EventosBucle`, y
+      limpia el tracking (`:4759-4760`). Snapshots asertados: PASO 1 =
+      began (cola 2→1, `activo=false`, `alertaActivo=true`,
+      `alertaObj=0x4000`, `Toc=(95,304)`, pila 1); PASO 2 = ended (cola
+      1→0, `activo=false`, `alertaActivo=false`, `alertaObj=0x0`,
+      `Toc=(95,304)` —la captura ended NO reescribe `Toc`—, pila 1). Cola
+      **2→0**, espejo limpio, `EventoActivo=false`, `panActivo=false` con
+      origen `(0,0)`, título/mensaje/delegado/botones intactos, `Mensajes`
+      vacío. Diag TOTAL (`:34657-34666`): arranques 0, UIControl 0,
+      UIAlertController **1** (solo «gesto iniciado» del began), «gesto
+      iniciado» **1**, `botón 0 = botón 1 = descartada 0 = descartada 1 =
+      acción = 0`. Δ tramo drenado `ToquesEntregados/EventosBucle = 0/0`
+      (`:34694-34698`). Log literal:
+      `drenado began-ended-alerta-fuera-frame: via=Ejecutar-en-terminada pasos=2 activo=false cola=0 panActivo=false origen=(0,0) alertaActivo=false alertaObj=0x0 Toc=(95,304) pila=1`.
+    - Δ TOTAL `ToquesEntregados/EventosBucle = 0/0` (sonda 0/0 + drenado
+      0/0, `:34700-34704`). Pila **1→1**: la alerta SIGUE presentada
+      (`alertaCandidata(C1)==0x4000`, `alertaCandidata(C2)==0x0`).
+      Tracking ANTES del drenado `false/0x0`; tras el began del paso 1
+      `true/0x4000` (asertado incondicionalmente `:34639-34640` y
+      `:34651-34652`); DESPUÉS `false/0x0` (`:34671-34672`) —NO queda
+      sucio, a diferencia de B255 donde el moved lo deja puesto. Sin
+      ended adicional: los DOS toques se entregan una vez cada uno y el
+      ended jamás reaparece.
+
+  - Vía de cierre exacta: SOLO `Ejecutar` en terminada, SIN rama fallback
+    de arnés en el código (condición de destino en B189): `pasos==2`
+    ASERTADOS incondicionalmente como HECHO MEDIDO (FIRST-MEASURE,
+    `:34613`, `:34648-34649`). **Coincide con el patrón de B247 y B255**
+    (began 1 + ended/moved capturado 1 + cierre de evento 0 = 2); NO los
+    4 de B245/B246/B253 (acción con `SvcEventoFin` al IMP), NO los 3 de
+    B230/B235/B238 (toque entregado por el endpoint genérico). Atribución
+    por traza (medida con `t.Logf` por iteración, retirada antes de fijar,
+    lección B244-B257), reproducida como comentario en `:34614-34633`:
+    `traza B258 paso=1 cola=1 activo=false entregados=0 eventos=0 alertaActivo=true alertaObj=0x4000 Toc=(95,304) pila=1 panActivo=false espejo=(95,140,"")`;
+    `traza B258 paso=2 cola=0 activo=false entregados=0 eventos=0 alertaActivo=false alertaObj=0x0 Toc=(95,304) pila=1 panActivo=false espejo=(95,140,"")`.
+    La traza del paso 2 es la prueba directa de que el ended NO fue al
+    endpoint genérico y de que la captura `:4757` limpió el tracking con
+    `Toc` inalterado, pese a estar C2 fuera del frame. Sin cierre sobre
+    evento ajeno a esta celda.
+
+  - Contraste obligatorio frente a las hermanas:
+    - **B247** (began@C1 + ended@(95,266) DENTRO del frame pero fuera de
+      botones, `pasos==2`, Δ **0/0**, pila 1→1, tracking limpio): B258
+      mantiene el mismo conteo, la misma ausencia de acción/descarte y la
+      misma vía (captura ended `:4757-4762` + retorno temprano
+      `:7164-7166`), y cambia SOLO la posición de C2: de `y=266`
+      (dentro del frame, `indiceBotonAlerta==-1`) a `y=140` (fuera del
+      frame, `alertaCandidata==0`). La hipótesis de que fuera del frame
+      «la captura es imposible y cabe el endpoint genérico» queda
+      DESCARTADA por medición: el coste del ended sigue siendo 0 entregas
+      y 0 eventos, NO los 3 pasos/1 entrega de un moved genérico (B238).
+    - **B255** (began@C1 + moved@C2 DENTRO del frame, `pasos==2`, Δ **0/0**):
+      comparten began y primer paso; el moved de B255 lo toma `:4752` y
+      DEJA `alertaActivo=true`/`alertaObj=0x4000` con `Toc=C2`, mientras
+      el ended de B258 lo toma `:4757` y LIMPIA el tracking a `false/0x0`
+      con `Toc=C1`. Ninguno entrega por el genérico.
+    - **B245/B246/B253** (began+ended sobre botón: acción real y descarte
+      pila 1→0, `pasos==4`, Δ `EventosBucle` 1): B258 no ejecuta ningún
+      IMP (botón0=botón1=0) y no descarta, aunque el tracking estuviera
+      armado, porque C2 cae fuera del frame.
+    - **B237/B240/B248/B250/B252/B254** (un solo toque capturado,
+      `pasos==1`): B258 entrega DOS toques capturados en un mismo drenado,
+      como B247/B255 (`pasos==2`).
+
+  - Verificación literal (focal SIN traza, ya retirada; suite y `gofmt`
+    en ESTA rama):
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestIdleEndedFueraFrameAlertaB258 -v ./maquina/
+    === RUN   TestIdleEndedFueraFrameAlertaB258
+        pullrefresh_despachar_b137_test.go:34469: geometría B258: caja=[30 150 260 180] botY0=286 segW=130 C1=(95,304) indiceBotonAlerta=0 C2=(95,140) indiceBotonAlerta=-1 (FUERA del frame: y=140 < caja.y=150) alertaCandidata(C1)=0x4000 alertaCandidata(C2)=0x0 botonBase=(160,286 130x36)
+        pullrefresh_despachar_b137_test.go:34482: tras montaje B258: terminada=true latch=false panActivo=false origen=(0,0) cola=[{x:95 y:304 sel:touchesBegan:withEvent: vista:0 bypass:false} {x:95 y:140 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,140,"touchesEnded:withEvent:") pilaModal=1 C1=(95,304) idx=0 C2=(95,140) idx=-1
+        pullrefresh_despachar_b137_test.go:34560: tras sonda began-ended-alerta-fuera-frame: panActivo=false origen=(0,0) arranques=0 UIControl=0 alertaDiag=0 accion=0 captura=0 boton0=0 boton1=0 descartada1=0 descartada0=0 activo=false cola=[{x:95 y:304 sel:touchesBegan:withEvent: vista:0 bypass:false} {x:95 y:140 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,140,"touchesEnded:withEvent:") entregadosDelta=0 eventosDelta=0 pila=1 alertaActivo=false alertaObj=0x0
+        pullrefresh_despachar_b137_test.go:34643: drenado began-ended-alerta-fuera-frame: via=Ejecutar-en-terminada pasos=2 activo=false cola=0 panActivo=false origen=(0,0) alertaActivo=false alertaObj=0x0 Toc=(95,304) pila=1
+        pullrefresh_despachar_b137_test.go:34658: diag total B258: arranques=0 UIControl=0 UIAlertController=1 accion=0 captura=1 boton0=0 boton1=0 descartada1=0 descartada0=0
+        pullrefresh_despachar_b137_test.go:34709: idle-began-ended-alerta-fuera-frame: began@C1=(95,304) idx=0 captura el tracking («gesto iniciado», alertaActivo=true leído tras el paso 1) y ended@C2=(95,140) idx=-1 (FUERA del frame: y=140 < 150, alertaCandidata(C2)=0) sin acción (boton0=0 boton1=0) ni descarte (pila 1→1) y limpia el tracking (alertaActivo=false alertaObj=0) con ΔToquesEntregados/ΔEventosBucle 0/0 (via=Ejecutar-en-terminada, pasos=2; contraste B247=ended dentro del frame fuera de botones, B255=moved dentro con tracking)
+        --- PASS: TestIdleEndedFueraFrameAlertaB258 (0.00s)
+        PASS
+        ok  	nucleo/maquina	0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	2.502s
+    ok  	nucleo/loader	0.002s
+    $ gofmt -l maquina/pullrefresh_despachar_b137_test.go
+    (sin salida)
+    ```
+  - Sin regresión B1-B257 (suite `./maquina ./loader` en verde). Fixture
+    `gofmt`-limpio (`gofmt -l` sin salida). Únicos eventos afirmados:
+    began@C1 y ended@C2 (encolados, leídos del modelo), sin ended
+    adicional. Sin tocar `docs/BACKLOG.json`, `docs/REGISTRO.md`,
+    `recompilador/`, `web/` ni producción (`maquina/dyld.go`,
+    `maquina/maquina.go`). Sin push. Sin CDP, sin servidores ni
+    procesos en segundo plano.

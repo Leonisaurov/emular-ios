@@ -22222,3 +22222,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
 - Salida: cherry-pick limpio; tests `ok` (`recompilador 0.922s / cpu 0.009s` en destino).
 - Estado: HECHO. Siguiente vía: B228 en curso; A168 asignada.
+
+### 2026-12-14 — A168 integrada (ausencia medida de bloques ==91); A169 asignada
+- Objetivo: integrar A168 (predicado pasosPropios==91) tras crítica APROBAR sin condiciones.
+- Hecho: cherry-pick `8d60cc6a`+`37eb22d5`+`04d9c6e7` (solo aditivo: bloque noventayun168 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear ni constantes de histograma en código —grep del crítico en el diff añadido sin literales 108/0x5FD62—, DISENO §8 con la observación de la ausencia en prosa, handoff A) → `main` (`2e487464`..`c2262fe5`). Resultado confirmado por el crítico en corrida sana propia separando stdout/stderr (501+9=510, sin ENOSPC): AUSENCIA — ningún bloque con 91 pasos (`A168_RESUMEN noventayunPasos=0 sumaPasosBloques=0 … noventaPasosA167=1 rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`, idéntico campo a campo), reconciliación ==11..==91 exacta (23/818; la cadena ==11..==90 ya iguala el rango) de la corrida presente. Histograma recomputado por crítico y autor desde las líneas `A59_BLOQUE`: ausencia 91-100 en cero tras el 90 único, siguiente valor 108 con 1 bloque `thumb:0x5FD62` (blx-reg, fuera ya del rango [11-100]) y su grupo literal coincidente; [92-100]=0 bloques/0 pasos. Invariantes: A36 `identicas=229`, A59 n=103/suma=1663693, A65 ceros=34, snapshots=1000000, conteos A38-A167 intactos. Disciplina consecutiva por valor mantenida. Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A169 (==92) asignada a A.
+- Comando: `git cherry-pick 8d60cc6a 37eb22d5 04d9c6e7`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.077s / cpu 0.011s` en destino).
+- Estado: HECHO. Siguiente vía: B228 en curso; A169 asignada.

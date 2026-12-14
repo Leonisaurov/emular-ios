@@ -41,12 +41,25 @@ await send('Network.enable');
 await send('Network.setCacheDisabled', { cacheDisabled: true });
 await send('Page.navigate', { url });
 // El teléfono arranca en la rejilla: se pulsa el icono "Marble 3D".
-await esperar(1500);
+// Espera condicional: la rejilla de apps se pinta al cargar; bajo carga
+// 1500 ms fijos no bastan y el clic sobre .app lanzaba una excepción.
+for (let i = 0; i < 40; i++) {
+  const listo = await evaluar(`!!document.querySelector('.app[data-app="Marble 3D"]')`);
+  if (listo) break;
+  await esperar(500);
+}
 const inicioVisible = await evaluar(`(() => { const h = document.getElementById('home-screen');
   return !!h && !h.hidden && !!document.querySelector('.app[data-app="Marble 3D"]'); })()`);
 if (captura) {
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   writeFileSync(captura.replace(/\.png$/, '-inicio.png'), Buffer.from(shot.data, 'base64'));
+}
+// El clic necesita el módulo wasm cargado (si no, no hay listener y el
+// arranque no ocurre nunca): se espera a NucleoMotor antes de pulsar.
+for (let i = 0; i < 60; i++) {
+  const motor = await evaluar(`typeof window.NucleoMotor`);
+  if (motor === 'object') break;
+  await esperar(500);
 }
 await evaluar(`document.querySelector('.app[data-app="Marble 3D"]').click()`);
 await esperar(1200);
@@ -60,6 +73,10 @@ for (let i = 0; i < 60; i++) {
   // La partida se inicia sola poco después de cargar: esperar a que el
   // avance termione y el cuadro esté estable antes de medir.
   if (estado && estado.pixeles > 0 && estado.pasos >= 14000000 && estado.pasos === ultimosPasos) break;
+  if (i === 10 || i === 20) {
+    // Reintento: el primer clic puede caer antes de que el listener esté listo.
+    await evaluar(`(()=>{const a=document.querySelector('.app[data-app="Marble 3D"]'); if(a) a.click();})()`);
+  }
   ultimosPasos = estado ? estado.pasos : -1;
 }
 // En modo partida (?partida=1) la malla aparece más tarde que el primer

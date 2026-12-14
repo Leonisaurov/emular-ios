@@ -22884,3 +22884,10 @@
 - Comando: `git cherry-pick 1be60028 f53cb1ae 2c48f014`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: tres commits aplicados; gate `ok nucleo/recompilador 6.198s`, `ok nucleo/cpu 0.100s`.
 - Estado: HECHO. Siguiente vía: A210 en curso; test de la rama de tamaño del readback en curso (fase 4).
+
+### 2026-12-14 15:00 — Fase 4: gate CDP estabilizado y conmutación de backend verificada de forma observable
+- Objetivo: cerrar las dos preguntas abiertas (no bloqueantes) de la re-crítica de la fase 4.
+- Hecho: (a) `scripts/cdp-web-check.mjs` era **flaky** por esperas fijas (1500 ms y clic antes de que existiera el listener del módulo): ahora espera a que exista `.app[data-app="Marble 3D"]`, espera a `window.NucleoMotor` antes de pulsar y **reintenta el clic** a los ~5 y ~10 s si no arranca. Verificado con **tres ejecuciones seguidas** (`ok:true` las tres, `20451 px · 567405AB997D13CF`). (b) La conmutación real del backend **sí era observable**: `NucleoMotor.backendWebGL2()` devuelve `{"activo":false,"backend":"software","etiqueta":"software (defecto)"}` antes del botón y `{"activo":true,"backend":"webgl2","renderer":"ANGLE…SwiftShader…"}` después, con `estado().pixeles` en 20451 — la crítica la daba por `incierto` porque solo miró `estado()`, que no lleva el campo `backend`.
+- Comando: `node --check scripts/cdp-web-check.mjs`; `node scripts/cdp-web-check.mjs http://127.0.0.1:8766/` (×3); `node ~/Develop/.tmp/diag-backend.mjs` (lee `backendWebGL2()` antes/después de pulsar `#btn-backend-webgl2`).
+- Salida: `check=0`; `"ok": true` tres veces; `antes: {"activo":false,"backend":"software",…}`; `despues: {"activo":true,"backend":"webgl2",…}`; `estado px: 20451`.
+- Estado: HECHO. Con esto la fase 4 queda cerrada: código, UI, wasm servido, gate estable, conmutación observable y paridad de trama con el software.

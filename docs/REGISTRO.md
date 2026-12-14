@@ -22238,3 +22238,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
 - Salida: cherry-pick limpio; tests `ok` (`recompilador 0.969s / cpu 0.009s` en destino).
 - Estado: HECHO. Siguiente vía: B228 en curso; A170 asignada.
+
+### 2026-12-14 — A170 integrada (ausencia medida de bloques ==93); A171 asignada
+- Objetivo: integrar A170 (predicado pasosPropios==93) tras crítica APROBAR sin condiciones.
+- Hecho: cherry-pick `8604ce24`+`3217b2b1`+`36f320a2` (solo aditivo: bloque noventatres170 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear ni constantes de histograma en código —grep del crítico en el diff añadido sin literales 108/0x5FD62—, DISENO §8 con la observación de la ausencia en prosa, handoff A) → `main` (`a97ae9a9`..`4d444c43`). Resultado confirmado por el crítico en corrida sana propia separando stdout/stderr (503+9=512, sin ENOSPC): AUSENCIA — ningún bloque con 93 pasos (`A170_RESUMEN noventatresPasos=0 sumaPasosBloques=0 … noventadosPasosA169=0 noventaPasosA167=1 rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`, idéntico campo a campo), reconciliación ==11..==93 exacta (23/818; la cadena ==11..==90 ya iguala el rango) de la corrida presente. Histograma recomputado por crítico y autor desde las líneas `A59_BLOQUE`: ausencia 91-100 en cero tras el 90 único, siguiente valor 108 con 1 bloque `thumb:0x5FD62` (blx-reg, fuera ya del rango [11-100]) y su grupo literal coincidente; [94-100]=0 bloques/0 pasos. Invariantes: A36 `identicas=229`, A59 n=103/suma=1663693, A65 ceros=34, snapshots=1000000, conteos A38-A169 intactos. Disciplina consecutiva por valor mantenida. Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A171 (==94) asignada a A.
+- Comando: `git cherry-pick 8604ce24 3217b2b1 36f320a2`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 0.960s / cpu 0.011s` en destino).
+- Estado: HECHO. Siguiente vía: B228 en curso; A171 asignada.

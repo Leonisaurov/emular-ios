@@ -17351,6 +17351,86 @@
     drenar por la vía genérica, sin activar nunca la búsqueda en
     ningún tramo. Sin began/moved intermedio afirmado fuera del
     montaje declarado (ningún began previo en este pin).
+  - SEGUIMIENTO B232 (commit `0c01f5ff`, tests-only): sonda idle
+    con touchesBegan pendiente sobre un UISearchBar SIN pan
+    armado (`TestIdleBeganSearchSinPanB232`): celda sin-pan del
+    began sobre search bar, espejo de B229 (began con pan: guarda
+    solo-began frena antes del bloque pan y al drenar la captura
+    began de pan rearme el pan en C1). Verificación previa por
+    lectura del encargo: en esta rama NO existe captura began de
+    search bar ni despachador idle de search bar (sin
+    despacharSearch*/searchActivo en enviarToqueSelector; solo
+    la edición de texto B56 y el enabled B103 tocan UISearchBar
+    en dyld.go, reconfirmado por grep), así que sin pan el began
+    no tiene consumidor en la sonda idle y su drenado va a la
+    captura began de pan (`dyld.go:5360-5372`), que declara el
+    rearme. Secuencia real sin ningún began previo que arme el
+    pan (`panActivo==false` y origen a cero leídos del modelo,
+    sin manipular latch/`panActivo`): evento ocupado abierto y
+    touchesBegan@C1=(120,172) encolado SIN entregar por
+    `EnviarToque` began con bucle ocupado, DENTRO del frame
+    efectivo del UISearchBar añadido al fixture verificado POR
+    OBSERVABLE (geometría leída del modelo: search bar
+    `(20,150,200,44)`; C1 dentro re-derivado de esos campos:
+    centro del control; texto PREVIO capturado sin manipularlo:
+    «» vacío); cierre sin preservar ⇒ terminada con latch
+    liberado B138 por camino real. Fixture declarado: search bar
+    añadida al fixture B115 por escritura directa del modelo con
+    objeto libre `0x4e00` (distinto del `0x4300` del scroll del
+    fixture B27, como en B227-B231; vista UISearchBar
+    `(20,150,200,44)` con texto vacío y delegate registrado) +
+    stub ARM `bx lr` `@0x7780` para la acción del search bar (no
+    ejercido en ningún tramo: ni la sonda ni el drenado lo
+    inician, sin captura propia del control en esta rama).
+    MEDIDO en sonda (consumidor real trazado con líneas de esta
+    rama): guarda-latch pasa → guard B143 no sale (pendiente no
+    bypass) → GUARDA SOLO-BEGAN retorna `false` antes del bloque
+    pan (`dyld.go:7516-7518`, leída en esta rama): sin pan que
+    consumir, sin cadena alcanzada. Observables asertados tras la
+    sonda: pan sigue sin armar (`panActivo==false`, origen a
+    cero leídos), sin disparo (arranques sin delta sobre la base,
+    refrescando false sostenido), search bar NO activada
+    (texto==previo leído del modelo, Diag UISearchBar sin delta,
+    sin marcas, `EventoActivo==false`), began intacto en cola
+    por sel/coords reasertadas con espejo a C1,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados contra
+    bases. Log literal: `refrescando=false panActivo=false
+    origen=(0,0) offsetY=0 arranques=0 UIControl=0 searchDiag=0
+    activo=false cola=1 entregadosDelta=0 eventosDelta=0
+    texto=""`. Después drena por producción vía `Ejecutar` en
+    terminada: sin captura propia del control en esta rama, la
+    entrega real del began retenido va por la captura began de
+    pan (`dyld.go:5360-5372`: pone `panActivo=false`, si hay
+    candidato de scroll pone `panActivo=true` con origen en C1 y
+    retorna antes de incrementar e iniciar: Δ0/0) y REARMA el
+    pan con origen C1 leído (`panX0/panY0`==C1 y `panScroll`
+    leídos del modelo tras el tramo; pasos==1 ASERTADOS —conteo
+    medido, sin aislar el mecanismo de consumo de pasos de esta
+    entrega terminada, lección B230-fix—) sin activar nunca la
+    búsqueda (texto==previo y Diag de search bar==0 de principio
+    a fin). Sin ended de cierre afirmado (como en B229/B231): la
+    secuencia termina con el drenado del began —cola vacía, pan
+    rearmado en C1 por esa vía real declarada, texto intacto—;
+    ningún tramo activa la búsqueda de principio a fin. Δ totales
+    (sonda 0/0 + drenado 0/0), refrescando false sostenido (Diag
+    de arranques TOTAL==0), sin marcas. La vía de cierre es exacta
+    por construcción del tramo drenado: la captura began de pan
+    no inicia evento (`dyld.go:5360-5372` retorna antes de
+    incrementar e iniciar), así que no hay evento que cerrar y no
+    se afirma vía de cierre sobre un evento inexistente; el bucle
+    de drenado queda fijado por pasos==1 medido. Contraste
+    obligatorio en una frase: B229 fijó esta guarda con pan
+    armado desde fuera (frena antes del bloque pan con C0 intacto;
+    al drenar la captura began de pan rearme el pan en C1 sin
+    activar nunca la búsqueda); B231 fijó el moved sobre
+    SEARCHBAR sin pan (guarda no-ended frena antes de la cadena,
+    drenado genérico único); aquí el began sobre search bar sin
+    ningún pan previo ni siquiera alcanza el bloque pan en la
+    sonda, y al drenar la captura began de pan —sin captura
+    propia del control en esta rama— rearme el pan en C1 sin
+    activar nunca la búsqueda. Sin began/moved intermedio
+    afirmado fuera del montaje declarado (ningún began previo en
+    este pin).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

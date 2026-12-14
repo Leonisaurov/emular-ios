@@ -25052,3 +25052,275 @@ func TestIdleDragSearchPanActivoB233(t *testing.T) {
 	}
 	t.Logf("idle-drag-search-pan-activo: sonda-1 consume C2 por el bloque pan y dispara el pull una vez (latch); sonda-2 frena sobre el espejo C2 ya sin pan; drenado entrega ambos moved por la cadena generica sin activar nunca la búsqueda (via=Ejecutar-en-terminada, pasos=%d)", pasos)
 }
+
+// TestIdleDragSearchSinPanB234 (drag con touchesMoved repetido
+// sobre un UISearchBar SIN pan armado, tests-only salvo arreglo
+// si el consumidor medido difiere): celda sin-pan del drag sobre
+// search bar, complemento de B233 (DOS moved CON pan: sonda-1
+// consume el moved del espejo y dispara el pull una vez, sonda-2
+// frena por guarda no-ended, drenado de dos moved) y B231 (UN
+// moved sin pan: guarda no-ended frena antes de la cadena,
+// drenado genérico único). Verificación por lectura antes de
+// montar (reconfirmada en esta rama): NO existe captura began
+// ni despachador idle de search bar (sin
+// despacharSearch*/searchActivo en enviarToqueSelector; solo
+// la edición de texto B56 y el enabled B103 tocan UISearchBar
+// en dyld.go), la guarda no-ended de la sonda (dyld.go:7586:
+// con pendiente sel != touchesEnded, retornar false antes de
+// la cadena) antecede a todo eslabón, el bloque pan
+// (dyld.go:7519) no corre sin pan armado, y `encolarToque`
+// apunta el espejo al ÚLTIMO encolado (dyld.go:4560-4562).
+// Secuencia real sin ningún began previo entregado (panActivo==
+// false y origen (0,0) leídos del modelo, sin manipular
+// latch/panActivo): evento ocupado abierto y DOS touchesMoved
+// @C1=(120,172)/C2=(120,190) encolados sin entregar DENTRO del
+// frame del UISearchBar verificado POR OBSERVABLE ((20,150,200,
+// 44), leído del modelo; coords re-derivadas de esos campos;
+// texto PREVIO capturado sin manipularlo: «» vacío); cierre sin
+// preservar ⇒ terminada con latch liberado B138 por camino real.
+// MEDIDO esperado en la sonda: guarda-latch pasa → guard B143 no
+// sale (pendiente no bypass) → guarda solo-began no aplica (sel
+// moved) → bloque pan no corre (sin pan armado) → GUARDA NO-
+// ENDED retorna false antes de la cadena (dyld.go:7586): sin
+// consumidor, Δ0/0, AMBOS moved intactos en cola, espejo
+// resultante el ÚLTIMO encolado C2=(120,190) (hecho medido y
+// ASERTADO con Fatalf, no solo narrado) y búsqueda nunca
+// activada. MEDIDO al drenar: los DOS moved retenidos se
+// entregan por la cadena genérica con handler (endpoint de
+// enviarToqueSelector que inicia el evento del IMP e incrementa
+// ToquesEntregados sin sumar EventosBucle en este tramo,
+// dyld.go:5498-5501) SIN activar nunca la búsqueda y sin armar
+// el pan (ningún began intermedio; el bloque moved de la
+// entrega real exige panActivo, y aquí no lo hay). Sin ended
+// adicional afirmado tras el drenado (como B212/B228/B231/B233):
+// la secuencia termina con la entrega de los dos moved retenidos
+// —cola vacía, texto intacto, pan nunca armado—. Fixture
+// declarado: search bar añadida al fixture B115 por escritura
+// directa del modelo con objeto libre 0x4e00 (distinto del
+// 0x4300 del scroll del fixture B27, como en B227-B233; vista
+// UISearchBar (20,150,200,44) con texto vacío y delegate
+// registrado) + stubs: Thumb bx lr 0x4770@0x7100 para el IMP
+// moved de VistaPrueba (ejercido al drenar por la cadena
+// genérica con handler) y ARM bx lr @0x7780 para la acción del
+// search bar (no ejercido en ningún tramo). Cierre del evento
+// genérico: SOLO Ejecutar en terminada, sin rama fallback de
+// arnés en el código (condición de destino en B189): aserción
+// de pasos incondicional a su valor medido (Fatal si difiere;
+// sin aislar el mecanismo de consumo de pasos de esta entrega
+// terminada —lección B230-fix—). Contraste: B233 fijó dos moved
+// CON pan (pull único al cruzar el umbral por el moved del
+// espejo, sonda-2 frena ya sin pan y drenado de dos moved);
+// B231 fijó UN moved sin pan (guarda no-ended frena antes de la
+// cadena, drenado genérico único); aquí DOS moved sin pan:
+// guarda no-ended frena a la sonda sin consumir ninguno, el
+// espejo queda en el último encolado C2 y ambos moved se
+// entregan juntos al drenar, sin activar nunca la búsqueda ni
+// disparar el pull en ningún tramo.
+func TestIdleDragSearchSinPanB234(t *testing.T) {
+	m, scroll, _ := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir16(0x7100, 0x4770)             // touchesMoved: bx lr (Thumb, ejercido solo al drenar por la cadena generica)
+	m.Memoria.Escribir32(impBuscadorB56, 0xE12FFF1E) // searchBar:textDidChange:: bx lr (ARM, no ejercido en ningun tramo)
+	// Search bar añadida al fixture (escritura directa del
+	// modelo, declarada): UISearchBar (20,150,200,44) texto vacío.
+	const sbObj = 0x4e00
+	m.HLE.Instancias[sbObj] = "UISearchBar"
+	m.HLE.Instancias[0x6004] = "DelegadoBusqueda"
+	m.HLE.Metodos["DelegadoBusqueda"] = map[string]uint32{"searchBar:textDidChange:": impBuscadorB56}
+	m.HLE.Vistas[sbObj] = &VistaUI{Objeto: sbObj, Clase: "UISearchBar", Rect: [4]float32{20, 150, 200, 44}, Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, Placeholder: "Buscar", BuscadorDelegado: 0x6004}
+	m.HLE.Vistas[0x8000].Subvistas = append(m.HLE.Vistas[0x8000].Subvistas, sbObj)
+	// Geometría/estado leídos POR OBSERVABLE del modelo:
+	vsSearch := m.HLE.Vistas[sbObj]
+	if vsSearch == nil || vsSearch.Clase != "UISearchBar" {
+		t.Fatalf("precondición vista search bar=%+v, esperada UISearchBar", vsSearch)
+	}
+	if vsSearch.Rect != [4]float32{20, 150, 200, 44} {
+		t.Fatalf("precondición frame search bar=%v, esperado (20,150,200,44)", vsSearch.Rect)
+	}
+	if vsSearch.BuscadorDeshabilitado {
+		t.Fatal("precondición: search bar deshabilitada en el modelo, esperado habilitada")
+	}
+	textoPrevio := vsSearch.Texto
+	// C1=(120,172) y C2=(120,190) dentro del frame leído.
+	for _, c := range [][2]float32{{120, 172}, {120, 190}} {
+		if !(c[0] >= vsSearch.Rect[0] && c[0] <= vsSearch.Rect[0]+vsSearch.Rect[2] && c[1] >= vsSearch.Rect[1] && c[1] <= vsSearch.Rect[1]+vsSearch.Rect[3]) {
+			t.Fatalf("precondición: moved %v fuera del frame del search bar leído %v", c, vsSearch.Rect)
+		}
+	}
+	// SIN pan: ningún began previo entregado en este escenario.
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado false/(0,0) sin began previo que lo arme", m.panActivo, m.panX0, m.panY0)
+	}
+	_ = scroll
+	// Montaje: evento ocupado abierto, DOS moved encolados sin
+	// entregar, cierre sin preservar (latch B138 por camino real).
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "moved", 120, 172) // C1 encolado sin entregar, sin pan armado
+	enviarPanB27(t, m, "moved", 120, 190) // C2 encolado sin entregar, sin pan armado
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v offsetY=%v textoPrevio=%q",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.HLE.Vistas[scroll].ContentOffsetY, textoPrevio)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado false/(0,0) sin began previo", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 2 {
+		t.Fatalf("precondición: cola=%+v, esperado los DOS moved@C1/C2 encolados", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesMoved:withEvent:" || it.x != 120 || it.y != 172 || it.bypass {
+		t.Fatalf("precondición moved@C1=%+v, esperado moved (120,172) sin bypass", it)
+	}
+	if it := m.colaToques[1]; it.sel != "touchesMoved:withEvent:" || it.x != 120 || it.y != 190 || it.bypass {
+		t.Fatalf("precondición moved@C2=%+v, esperado moved (120,190) sin bypass", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 120 || m.colaToqueY != 190 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado el ÚLTIMO encolado touchesMoved C2=(120,190) (dyld.go:4560-4562)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vsSearch.Texto != textoPrevio {
+		t.Fatalf("precondición: Texto pre-sonda=%q, esperado previo %q intacto", vsSearch.Texto, textoPrevio)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, searchDiag0 := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UISearchBar 0x") {
+			searchDiag0++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || searchDiag0 != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d UISearchBar=%d, esperado 0/0/0 antes de la sonda", arranquesBase, controlUI0, searchDiag0)
+	}
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda idle directa: SIN pan, la guarda no-ended retorna
+	// false antes de la cadena (sin consumidor para search bar):
+	// Δ0/0, ambos moved intactos, espejo en el último encolado.
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, searchDiagSonda := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UISearchBar 0x") {
+			searchDiagSonda++
+		}
+	}
+	t.Logf("tras sonda drag-search-sinpan: panActivo=%v origen=(%v,%v) offsetY=%v arranques=%d UIControl=%d searchDiag=%d activo=%v cola=%+v espejo=(%v,%v,%q) entregadosDelta=%d eventosDelta=%d texto=%q",
+		m.panActivo, m.panX0, m.panY0, m.HLE.Vistas[scroll].ContentOffsetY, arranquesSonda, controlUISonda, searchDiagSonda, m.EventoActivo, m.colaToques, m.colaToqueX, m.colaToqueY, m.colaToqueSel, m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, vsSearch.Texto)
+	if arranquesSonda != arranquesBase || arranquesBase != 0 {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado sin delta y 0 (sin pan no hay bloque pan que dispare el pull)", arranquesSonda, arranquesBase)
+	}
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("la sonda armó el pan sin ningún began previo: panActivo=%v origen=(%v,%v), esperado false/(0,0) sostenido", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado previo %v intacto (sin aplicar pan)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if vsSearch.Texto != textoPrevio {
+		t.Fatalf("la sonda activó/editó el search bar sin pan (texto=%q, previo=%q): ni siquiera alcanza la cadena", vsSearch.Texto, textoPrevio)
+	}
+	if searchDiagSonda != 0 || controlUISonda != 0 {
+		t.Fatalf("Diag tras sonda: UISearchBar=%d UIControl=%d, esperado 0/0 (sin despacho en ningún eslabón)", searchDiagSonda, controlUISonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento, esperado ninguno activo (la guarda no-ended retorna antes de la cadena)")
+	}
+	if len(m.colaToques) != 2 || m.colaToques[0].sel != "touchesMoved:withEvent:" || m.colaToques[0].x != 120 || m.colaToques[0].y != 172 || m.colaToques[1].sel != "touchesMoved:withEvent:" || m.colaToques[1].x != 120 || m.colaToques[1].y != 190 {
+		t.Fatalf("cola tras sonda=%+v, esperado los DOS moved intactos por sel/coords reasertadas", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 120 || m.colaToqueY != 190 {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), MEDIDO y ASERTADO el ÚLTIMO encolado C2=(120,190) intacto (dyld.go:4560-4562; la guarda no-ended no re-apunta)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
+	}
+	// Drenado de los DOS moved retenidos por producción vía
+	// Ejecutar en terminada: sin captura propia del control en
+	// esta rama, la entrega real va por la cadena genérica con
+	// handler (endpoint de enviarToqueSelector que inicia el
+	// evento del IMP e incrementa ToquesEntregados sin sumar
+	// EventosBucle en este tramo: dyld.go:5498-5501), sin
+	// activar nunca la búsqueda y sin armar el pan. Sin rama
+	// fallback de arnés en el código: el evento genérico se
+	// cierra SOLO por Ejecutar y los pasos quedan asertados de
+	// forma incondicional a su valor medido (Fatal si difiere;
+	// sin aislar el mecanismo de consumo de pasos de esta
+	// entrega terminada —lección B230-fix—).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos := 0
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	t.Logf("drenado drag-search-sinpan: via=Ejecutar-en-terminada pasos=%d activo=%v cola=%d panActivo=%v texto=%q", pasos, m.EventoActivo, len(m.colaToques), m.panActivo, vsSearch.Texto)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)
+	}
+	if pasos != 6 {
+		t.Fatalf("pasos del drenado=%d, esperado exactamente 6 medidos (conteo asertado incondicional, sin fallback de arnés: sin aislar el mecanismo de consumo de pasos de esta entrega terminada)", pasos)
+	}
+	if vsSearch.Texto != textoPrevio {
+		t.Fatalf("el drenado de los moved activó/editó el search bar (texto=%q, previo=%q), esperado intacto (sin captura ni despachador del control en esta rama)", vsSearch.Texto, textoPrevio)
+	}
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("panActivo=%v origen=(%v,%v) tras el drenado, esperado false/(0,0) sostenido (ningún began armó el pan en este escenario)", m.panActivo, m.panX0, m.panY0)
+	}
+	searchDiagTotal, arranquesTotal, controlUITotal := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UISearchBar 0x") {
+			searchDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+	}
+	if searchDiagTotal != 0 {
+		t.Fatalf("Diag UISearchBar TOTAL=%d, esperado exactamente 0 en todo el escenario (la búsqueda nunca se activó)", searchDiagTotal)
+	}
+	if arranquesTotal != 0 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 0 en todo el escenario (sin pan no hay consumo del bloque pan ni disparo)", arranquesTotal)
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario", controlUITotal)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 2 {
+		t.Fatalf("tramo drenado: delta ToquesEntregados=%d, esperado exactamente 2 (endpoint genérico con handler incrementa al entregar cada moved retenido)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado exactamente 0 (el endpoint genérico de enviarToqueSelector inicia sin sumar EventosBucle, dyld.go:5498-5501, medido)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 2 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado exactamente 2 (sonda 0 + drenado 2)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 0 en todo el escenario (sonda 0 + drenado 0 en este contador)", delta)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	t.Logf("idle-drag-search-sinpan: la guarda no-ended frena la sonda antes de la cadena sin consumir moved (espejo medido en C2); el drenado generico entrega ambos moved sin activar nunca la búsqueda ni disparar el pull (via=Ejecutar-en-terminada, pasos=%d)", pasos)
+}

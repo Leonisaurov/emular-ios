@@ -17189,6 +17189,88 @@
     esta rama— rearme el pan en C1 sin activar nunca la
     búsqueda. Sin began/moved intermedio afirmado fuera de los
     declarados (armado + retenido).
+  - SEGUIMIENTO B230 (commit `c3a37363`, tests-only): sonda idle
+    con touchesEnded pendiente sobre un UISearchBar SIN pan
+    armado (`TestIdleEndedSearchSinPanB230`): celda sin-pan del
+    ended sobre search bar, declarada no caracterizada en B227.
+    Verificación previa por lectura del encargo: en esta rama
+    NO existe captura began de search bar ni despachador idle
+    de search bar (sin despacharSearch*/searchActivo en
+    enviarToqueSelector; solo la edición de texto B56 y el
+    enabled B103 tocan UISearchBar en dyld.go, reconfirmado por
+    grep), así que sin pan el ended no tiene consumidor en la
+    cadena idle y su drenado va por la vía genérica. Secuencia
+    real sin ningún began que arme el pan (panActivo==false y
+    origen a cero leídos del modelo, sin manipular
+    latch/`panActivo`): evento ocupado abierto y touchesEnded
+    @C1=(120,172) encolado SIN entregar por `EnviarToque` ended
+    con bucle ocupado, DENTRO del frame efectivo del
+    UISearchBar añadido al fixture verificado POR OBSERVABLE
+    (geometría leída del modelo: search bar `(20,150,200,44)`;
+    C1 dentro re-derivado de esos campos: centro del control;
+    texto PREVIO capturado sin manipularlo: «» vacío); cierre
+    sin preservar ⇒ terminada con latch liberado B138 por camino
+    real. Fixture declarado: search bar añadida al fixture B115
+    por escritura directa del modelo con objeto libre `0x4e00`
+    (distinto del `0x4300` del scroll del fixture B27, como en
+    B227-B229; vista UISearchBar `(20,150,200,44)` con texto
+    vacío y delegate registrado) + stubs: Thumb `bx lr`
+    `0x4770@0x7100` para el IMP touchesEnded de VistaPrueba
+    (ejercido al drenar por la cadena genérica con handler) y
+    ARM `bx lr` `@0x7780` para la acción del search bar (no
+    ejercido en ningún tramo). MEDIDO en sonda (consumidor real
+    trazado con líneas de esta rama): guarda-latch pasa → guard
+    B143 no sale (pendiente no bypass) → guarda solo-began no
+    aplica (sel ended) → bloque pan no corre (sin pan armado) →
+    CADENA IDLE `dyld.go:7598-7610` sin eslabón de search bar:
+    ningún eslabón casa (sin modelos de esos controles en el
+    fixture salvo el botón B27 fuera de C1) → ABSTENCIÓN
+    B160-corrección `dyld.go:7645-7647` (con pendiente
+    touchesEnded sin consumo, salir SIN extraer ni sintetizar).
+    Observables asertados tras la sonda: pan sigue sin armar
+    (`panActivo==false`, origen a cero leídos), sin disparo
+    (arranques sin delta sobre la base), search bar NO activada
+    (texto==previo leído del modelo, Diag UISearchBar sin delta,
+    sin marcas, `EventoActivo==false`), ended intacto en cola
+    por sel/coords reasertadas con espejo a C1,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados contra
+    bases. Log literal: `panActivo=false origen=(0,0) offsetY=0
+    arranques=0 UIControl=0 searchDiag=0 activo=false cola=1
+    entregadosDelta=0 eventosDelta=0 texto=""`. Después drena
+    por producción vía `Ejecutar` en terminada: el ended retenido
+    se entrega exactamente una vez por la cadena genérica con
+    handler —endpoint de `enviarToqueSelector`
+    (`dyld.go:5498-5501`: inicia el evento del IMP e incrementa
+    `ToquesEntregados` sin sumar `EventosBucle` en este tramo,
+    Δ`ToquesEntregados` drenado==1 y Δ`EventosBucle`
+    drenado==0 medidos) SIN activar nunca la búsqueda
+    (condicionado a la captura armada, que no existe para search
+    bar en esta rama; conteo estricto texto==previo y Diag de
+    search bar==0 de principio a fin del drenado del ended). Sin
+    ended adicional afirmado tras el drenado: la secuencia
+    termina con la entrega única del ended retenido —cola
+    vacía, texto intacto, pan nunca armado—. Δ totales por
+    tramos (sonda 0/0 + drenado 1/0), refrescando false sostenido
+    desde el principio (ningún tramo disparó el pull; Diag de
+    arranques TOTAL==0), sin marcas. La vía de cierre del evento
+    genérico al drenar es SOLO `Ejecutar` en terminada, SIN rama
+    fallback de arnés en el código (condición de destino en
+    B189): la aserción de pasos es incondicional en el test
+    (exactamente 419 pasos ASERTADOS —una entrega genérica del
+    ended en terminada recorre el IMP de VistaPrueba, a
+    diferencia del moved de B212/B228 cerrado en 3 pasos;
+    medido—; sin cierre por arnés en este pin ni en el código).
+    Contraste obligatorio en una frase: B103 fijó el search bar
+    sin pan solo por enabled de superficie declarada (sin
+    caracterización del ended en la sonda idle —declarado así
+    sin inventarlo—); B227 fijó el ended sobre SEARCHBAR con pan
+    consumido+extraído por el bloque pan sin activar nunca la
+    búsqueda; aquí, sin ningún began que arme el pan, el ended
+    sobre search bar no tiene consumidor en la sonda idle (sin
+    eslabón en la cadena en esta rama) y solo se entrega una vez
+    al drenar por la vía genérica, sin activar nunca la búsqueda
+    en ningún tramo. Sin began/moved intermedio afirmado fuera
+    del montaje declarado (ningún began previo en este pin).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

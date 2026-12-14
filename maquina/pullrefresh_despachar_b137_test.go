@@ -26298,7 +26298,7 @@ func TestIdleMovedAlertaSinPanB238(t *testing.T) {
 	// producción ni alterar ningún observable medido.
 	m.Memoria.Escribir32(m.eventoRetorno, 0xEF000000|SvcEventoFin)
 	m.Memoria.Escribir32(m.eventoRetorno+4, 0xE12FFF1E)
-	m.Memoria.Escribir16(0x7100, 0x4770) // genérico touchesMoved: bx lr (Thumb, IMP 0x7101; ejercido solo al drenar por la cadena genérica)
+	m.Memoria.Escribir16(0x7100, 0x4770)     // genérico touchesMoved: bx lr (Thumb, IMP 0x7101; ejercido solo al drenar por la cadena genérica)
 	m.Memoria.Escribir32(0x7600, 0xE12FFF1E) // cancelar: del botón 0: bx lr (NO ejercido: sin tracking no hay acción que despachar)
 	m.Memoria.Escribir32(0x7610, 0xE12FFF1E) // aceptar: del botón 1: bx lr (NO ejercido)
 
@@ -26625,7 +26625,7 @@ func TestIdleMovedAlertaPanActivoB239(t *testing.T) {
 	// tocar producción ni alterar ningún observable medido.
 	m.Memoria.Escribir32(m.eventoRetorno, 0xEF000000|SvcEventoFin)
 	m.Memoria.Escribir32(m.eventoRetorno+4, 0xE12FFF1E)
-	m.Memoria.Escribir16(0x7100, 0x4770) // IMP moved 0x7101 (bit Thumb): bx lr @0x7100, ejercido SOLO al drenar por la cadena genérica
+	m.Memoria.Escribir16(0x7100, 0x4770)     // IMP moved 0x7101 (bit Thumb): bx lr @0x7100, ejercido SOLO al drenar por la cadena genérica
 	m.Memoria.Escribir32(0x7600, 0xE12FFF1E) // cancelar: del botón 0 (NO ejercido)
 	m.Memoria.Escribir32(0x7610, 0xE12FFF1E) // aceptar: del botón 1 (NO ejercido)
 

@@ -315,3 +315,87 @@ de cordura esperaba `50001` donde el contador arranca en 0 y debe valer `50000`
   `ok  	nucleo/maquina	1.231s`.
 - `gofmt -l maquina/memoria_larga_test.go` → sin salida (limpio tras `gofmt -w`).
 - `git status -sb` se reporta con salida literal en el mensaje de cierre.
+
+### Corrección obligatoria del crítico (Modo B, 2026-12-21)
+
+El crítico APROBÓ CON CONDICIONES: la afirmación central (crecimiento estable,
+sin fuga demostrada) resiste y el test no es trivial, pero confirmó tres
+defectos. Se corrigen aquí **sin borrar ni reescribir** el bloque E3 anterior.
+
+1. `IOS_MEM_VENTANAS=3` panickaba: el guard `len(mediciones) < 4` permitía
+   `i-2 == -1` en el bucle del criterio. Ahora `criterioFugaMemoria`
+   (`maquina/memoria_larga_test.go:82`) exige `len(mediciones) >= 5` (cuatro
+   ventanas más la línea base) y devuelve una razón con el mínimo real; el test
+   principal se salta antes de medir con un mensaje explícito (`:124`).
+2. La resta del criterio era `uint64`: si el heap bajaba, envolvía y podía
+   leerse como un crecimiento gigante. `incrementosMemoria` (`:70`) convierte a
+   `int64` antes de restar. `TestCriterioFugaMemoria` (`:221`) fija cinco series
+   sintéticas: descenso (`-100`), descenso brusco (`-400`), fuga sostenida
+   (`true`), estable e insuficientes (razón con «4 ventanas»).
+3. Las cifras varían entre ejecuciones. La tabla anterior quedó como registro
+   histórico; la medición actual se reproduce abajo y se declara el rango.
+
+Salida literal para ventanas cortas (sin pánico, `ok`/`SKIP`):
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_MEM_VENTANAS=3 go test -count=1 -p 1 -run '^TestMemoriaSesionLarga$' ./maquina
+ok  	nucleo/maquina	0.003s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_MEM_VENTANAS=1 go test -count=1 -p 1 -run '^TestMemoriaSesionLarga$' ./maquina -v
+=== RUN   TestMemoriaSesionLarga
+    memoria_larga_test.go:125: IOS_MEM_VENTANAS=1: el criterio necesita al menos 4 ventanas (5 mediciones contando la línea base); se omiten las mediciones
+--- SKIP: TestMemoriaSesionLarga (0.00s)
+PASS
+ok  	nucleo/maquina	0.002s
+```
+`IOS_MEM_VENTANAS=2` da el mismo `SKIP` con su valor. `IOS_MEM_VENTANAS=4`
+ejecuta cuatro ventanas y da `ok  	nucleo/maquina	0.084s` con veredicto
+«crecimiento estable».
+
+Salida literal del test del descenso (extraído de la ejecución conjunta):
+
+```
+=== RUN   TestCriterioFugaMemoria/descenso
+    memoria_larga_test.go:262: heaps=[1000 1200 1400 1300 1250] incrementos=[200 200 -100 -50] fuga=false razón=ventana 3: incremento -100 KiB (margen 128 KiB, anterior 200 KiB)
+=== RUN   TestCriterioFugaMemoria/descenso_brusco
+    memoria_larga_test.go:262: heaps=[100 300 500 100 300] incrementos=[200 200 -400 200] fuga=false razón=ventana 3: incremento -400 KiB (margen 128 KiB, anterior 200 KiB)
+=== RUN   TestCriterioFugaMemoria/fuga_sostenida
+    memoria_larga_test.go:262: heaps=[100 200 400 600 800] incrementos=[100 200 200 200] fuga=true razón=crecimiento monotónico y sostenido por encima del margen en las tres últimas ventanas
+=== RUN   TestCriterioFugaMemoria/estable
+    memoria_larga_test.go:262: heaps=[100 300 301 302 302] incrementos=[200 1 1 0] fuga=false razón=ventana 2: incremento 1 KiB (margen 128 KiB, anterior 200 KiB)
+=== RUN   TestCriterioFugaMemoria/insuficientes
+    memoria_larga_test.go:262: heaps=[100 300 500] incrementos=[200 200] fuga=false razón=se necesitan al menos 4 ventanas (5 mediciones contando la línea base), hay 2
+--- PASS: TestCriterioFugaMemoria (0.00s)
+```
+
+Tabla actual (5 ventanas × 200.000 pasos), comando literal:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run '^TestMemoriaSesionLarga$' -v ./maquina
+=== RUN   TestMemoriaSesionLarga
+    memoria_larga_test.go:184: demo=demo.nucleo.sesion-larga ventanas=5 pasos/ventana=200000 total=1000000 duración=161.729759ms
+    memoria_larga_test.go:186: ventana | pasos     | HeapAlloc | HeapObjs | TotalAlloc | NumGC | diag | SVCs | msgs | heapMapa | bloques | cola | marcos
+    memoria_larga_test.go:188:       0 |         0 |      1177 KiB |      547 |       2154 KiB |     2 |    4 |    0 |    0 |        0 |       0 |    0 |    0
+    memoria_larga_test.go:188:       1 |    200000 |      1368 KiB |     4642 |       2799 KiB |     4 | 4096 |    0 |    0 |        0 |       0 |    0 |    0
+    memoria_larga_test.go:188:       2 |    400000 |      1374 KiB |     4651 |       3038 KiB |     6 | 4096 |    0 |    0 |        0 |       0 |    0 |    0
+    memoria_larga_test.go:188:       3 |    600000 |      1374 KiB |     4652 |       3271 KiB |     8 | 4096 |    0 |    0 |        0 |       0 |    0 |    0
+    memoria_larga_test.go:188:       4 |    800000 |      1375 KiB |     4654 |       3504 KiB |    10 | 4096 |    0 |    0 |        0 |       0 |    0 |    0
+    memoria_larga_test.go:188:       5 |   1000000 |      1375 KiB |     4655 |       3738 KiB |    12 | 4096 |    0 |    0 |        0 |       0 |    0 |    0
+    memoria_larga_test.go:213: VEREDICTO: crecimiento estable (no se demuestra fuga). Margen=128 KiB/ventana; caché acotada conocida: core/diagnostico.go:25 (maxEventos=4096) y maquina/maquina.go:1595,1604 (recorte a 1024); ventana 3: incremento 0 KiB (margen 128 KiB, anterior 6 KiB)
+--- PASS: TestMemoriaSesionLarga (0.16s)
+PASS
+ok  	nucleo/maquina	0.164s
+```
+
+**Variabilidad observada** en cuatro ejecuciones (incluidas la del crítico):
+línea base 1175–1182 KiB, ventanas 1–5 entre 1367–1375 KiB, HeapObjects
+final 4642–4655, NumGC final 12. El GC y el estado del proceso hacen que las
+cifras absolutas cambien; lo estable es la **tendencia** (un solo salto al
+llenar la caché de diag y después incrementos de 0–6 KiB, muy por debajo
+del margen de 128 KiB). El veredicto no depende de la cifra absoluta.
+
+Gate tras la corrección: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test
+-count=1 -p 1 ./maquina` → `ok  	nucleo/maquina	0.756s`;
+`gofmt -l maquina/memoria_larga_test.go` → sin salida. Sin push,
+sin tocar `docs/BACKLOG.json` ni `docs/REGISTRO.md`. Commit nuevo del test:
+`157e723d`; la documentación va en el commit siguiente.

@@ -509,3 +509,19 @@ fuga demostrada.** `Diag` se recicla en 4096; `SVCs`, `Mensajes`, `heapMapa`,
 `heapBloques`, `colaToques` y `pilaMarcos` quedan vacíos. Tabla, comando y
 salida literal, límites del método y correcciones del test en
 `docs/agents/E.md` §«E3».
+
+**Aclaración y corrección obligatoria (Modo B, 2026-12-21).** Las cifras
+absolutas de arriba son de una ejecución concreta y varían con el GC y el
+estado del proceso: se han observado líneas base de 1175–1182 KiB, ventanas
+1–5 de 1367–1375 KiB y HeapObjects finales de 4642–4655. Lo que no varía es la
+tendencia: un único salto al llenarse la caché de diag (4096 eventos) y
+después incrementos de 0–6 KiB, muy por debajo del margen de 128 KiB. Además,
+el criterio se extrajo a `criterioFugaMemoria`
+(`maquina/memoria_larga_test.go:82`) con resta firmada `int64`
+(`incrementosMemoria`, `:70`), para que un descenso del heap no se lea como
+un crecimiento gigante por desbordamiento; `TestCriterioFugaMemoria` (`:221`)
+lo fija con series sintéticas, incluidos descensos de −100 y −400 KiB. El
+guard exige ahora al menos 4 ventanas (`:124`), con lo que
+`IOS_MEM_VENTANAS=1,2` dan `SKIP` explícito y `=3,4` pasan sin pánico. Tabla
+actual, salidas literales y gate en `docs/agents/E.md` §«E3», bloque
+«Corrección obligatoria del crítico».

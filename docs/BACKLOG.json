@@ -6042,12 +6042,25 @@
       "prioridad": 4,
       "dependencias": ["E10-TOPE-LECTURA-SIO2-INDICES"],
       "criterios_aceptacion": ["indicesDeObjeto ignora sin panico lineas i() / i( ) / i(campo) y sigue devolviendo los mismos indices para lineas validas (test de regresion con esos casos y el objeto real de mm3freeipad.ipa)", "el test zipQueMiente de sio2_robustez_test.go no registra ErrFormat como observado si no lo captura (captura el error real o ajusta el texto a lo que se verifica)", "suite ./maquina ./loader verde, go build ./cmd/ipaejecutar ./cmd/engine, go vet ./maquina y gofmt limpios; docs en docs/agents/E.md y docs/PLAN-TESTS.md sin tocar BACKLOG/REGISTRO"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "E",
       "archivos": ["maquina/maquina.go", "maquina/sio2_robustez_test.go", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
       "commit_base": "2ffabd72",
-      "evidencia": "Critico de E10 lo CONFIRMO por codigo (identico en la base c1a550d9): contenido de linea 'i()' es vacio, strings.Fields devuelve slice vacio y campos[1:] pana; el builder de E10 ya lo habia reportado como hallazgo preexistente fuera de alcance",
+      "evidencia": "Integrada en main (daacb04c, 52a7af10) tras critica APROBAR: guard len(campos)<2 en indicesDeObjeto evita slice bounds out of range con i()/i( )/i(\\t) sin cambiar lineas validas; TestIndicesDeObjetoLineasVacias cubre i(), i( ), i(\\t), i(solo) y lineas validas; zipQueMiente captura el error real con errors.Is (ErrFormat=true); gate ./maquina ./loader verde, build/vet/gofmt limpios",
       "proxima_accion": "Anadir guard len(campos)<2 continue con test de regresion de i() y ajustar el log del test zipQueMiente"
+    },
+    {
+      "id": "V52-BUILD-WASM-REPRODUCIBLE",
+      "objetivo": "Verificar si el build js/wasm del proyecto es reproducible byte a byte: compilar dos veces el mismo commit con go build (con y sin -trimpath -buildvcs=false) y comparar sha256; comprobar si scripts/build.sh necesita -trimpath/-buildvcs=false para no variar entre rutas o commits sucios; documentar el resultado con salidas literales y, si el build actual no es reproducible, corregir scripts/build.sh solo si no cambia el comportamiento funcional (y si reconstruye web/sonda.wasm, pasar el gate CDP completo)",
+      "prioridad": 4,
+      "dependencias": ["E11-PANIC-INDICES-SIN-CAMPOS"],
+      "criterios_aceptacion": ["dos builds consecutivos del mismo commit comparados con sha256 (y con -trimpath -buildvcs=false); se documenta si coinciden o difieren y por que (VCS/embed/paths)", "si se toca scripts/build.sh o web/sonda.wasm se justifica, se reconstruye web/sonda.wasm con tcr y se verifica la vista con node scripts/cdp-check.mjs (ok true, errores []) y trama canonica 567405AB997D13CF si aplica; si no se toca, se dice", "gate ./... o al menos paquetes tocados no aplica si solo docs/scripts; gofmt/vet limpios; documentar en docs/PLAN-TESTS.md y docs/agents/V.md sin tocar BACKLOG/REGISTRO"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["scripts/build.sh", "docs/PLAN-TESTS.md", "docs/agents/V.md"],
+      "commit_base": "52a7af10",
+      "evidencia": "H9 builds reproducibles: scripts/build.sh hace go build sin -trimpath/-buildvcs=false; no hay verificacion documentada de reproducibilidad byte a byte del wasm",
+      "proxima_accion": "Medir sha256 de dos builds y decidir si hace falta ajustar scripts/build.sh"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

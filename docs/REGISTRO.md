@@ -22891,3 +22891,10 @@
 - Comando: `node --check scripts/cdp-web-check.mjs`; `node scripts/cdp-web-check.mjs http://127.0.0.1:8766/` (×3); `node ~/Develop/.tmp/diag-backend.mjs` (lee `backendWebGL2()` antes/después de pulsar `#btn-backend-webgl2`).
 - Salida: `check=0`; `"ok": true` tres veces; `antes: {"activo":false,"backend":"software",…}`; `despues: {"activo":true,"backend":"webgl2",…}`; `estado px: 20451`.
 - Estado: HECHO. Con esto la fase 4 queda cerrada: código, UI, wasm servido, gate estable, conmutación observable y paridad de trama con el software.
+
+### 2026-12-21 01:12 — A210 integrada (ausencia de ==133); A211 asignada; ventana de costes sigue ocupada por trabajo ajeno
+- Objetivo: integrar A210 y dejar lista la siguiente tarea tras el parón.
+- Hecho: cherry-pick `8b2ae9f4`+`41e96902`+`cac9df47` (aditivo: 80+135+144, 0 borrados) → `main` (`23fed72f`..`7408c8b1`). Resultado: **ausencia medida de ==133** (546+9 líneas, controles intactos), reconciliación 23/818 y 26/1172 en **123 términos**, y **ventana derivada del resumen** (`125..133 = 0/1/0/0/0/0/0/0/0`, el 1 en la segunda posición = ==126), que el crítico comprobó coincidente con su histograma y distinta de la de A209. El único punto no re-falsificado por el crítico es el determinismo entre dos corridas (116/28/0), que queda como medición declarada del builder con hashes reproducidos. Gate en destino verde (`3.583s/0.009s`). Creada A211 (==134) con la regla de ventana derivada. **Ventana de costes**: load 3,84 por trabajo ajeno (`tests/browser/consolidation/verify-a.mjs` + Chromium en 8977); `scripts/c14-costes.py` sigue listo y se niega a medir mientras el load ≥ 2,0.
+- Comando: `git cherry-pick 8b2ae9f4 41e96902 cac9df47`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; `cat /proc/loadavg`; `ps -eo … --sort=-%cpu | grep -E 'node|go run|tcr |go test|chrome'`.
+- Salida: tres commits aplicados; gate `ok nucleo/recompilador 3.583s`, `ok nucleo/cpu 0.009s`; load 3,84; procesos ajenos `verify-a.mjs`.
+- Estado: HECHO. Siguiente vía: A211 en curso; la medición de costes espera ventana con load < 2,0 (runner y vigilante preparados).

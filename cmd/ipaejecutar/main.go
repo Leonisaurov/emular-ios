@@ -186,6 +186,9 @@ var (
 	autoguiaAmp         float64 = 0.5
 	autoguiaObjX        float64 = 137.36
 	autoguiaObjY        float64 = -79.29
+	autoguiaObj2X       float64
+	autoguiaObj2Y       float64
+	autoguiaObj2        bool
 	autoguiaTheta       float64
 	autoguiaAcel        [2]float64
 	autoguiaPos         [2]float64
@@ -214,6 +217,10 @@ var (
 	autoguiaVelModos  bool
 	autoguiaVelModo   int
 	autoguiaVelCuenta int
+	// Modo impulso: fuerza en fase con la velocidad (bombea energía en el
+	// cuenco) sesgada hacia el objetivo, con el mapeo cruzado medido
+	// (acel X mueve +y; acel Y mueve −x con ganancia ~4×).
+	autoguiaImpulso bool
 	// Modo thumb pad: en vez de escribir el acelerómetro, entrega toques reales
 	// al pad virtual con coordenadas calculadas en el bucle a partir de la
 	// posición de la bola y la puerta. El pad guarda (touch_y, touch_x) enteros
@@ -698,6 +705,7 @@ func init() {
 	autoguiaDiscreto = os.Getenv("IOS_AUTOGUIA_DISCRETO") != ""
 	autoguiaModos = os.Getenv("IOS_AUTOGUIA_MODOS") != ""
 	autoguiaVelModos = os.Getenv("IOS_AUTOGUIA_VELMODOS") != ""
+	autoguiaImpulso = os.Getenv("IOS_AUTOGUIA_IMPULSO") != ""
 	autoguiaPad = os.Getenv("IOS_AUTOGUIA_PAD") != ""
 	autoguiaPadBusca = os.Getenv("IOS_AUTOGUIA_PAD_BUSCA") != ""
 	if s := os.Getenv("IOS_AUTOGUIA_PAD_SIGNO"); s != "" {
@@ -707,6 +715,13 @@ func init() {
 	}
 	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO"); s != "" {
 		fmt.Sscanf(s, "%f,%f", &autoguiaObjX, &autoguiaObjY)
+	}
+	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO2"); s != "" {
+		// Segundo objetivo (meta del nivel) al que se conmuta cuando la app
+		// publica la posición de la bola en _ballx/_bally (fuera del hub).
+		if _, err := fmt.Sscanf(s, "%f,%f", &autoguiaObj2X, &autoguiaObj2Y); err == nil {
+			autoguiaObj2 = true
+		}
 	}
 	if s := os.Getenv("IOS_AUTOGUIA_THETA"); s != "" {
 		if v, err := strconv.ParseFloat(s, 64); err == nil {
@@ -1507,7 +1522,38 @@ func main() {
 						}
 					}
 					dist := math.Hypot(autoguiaObjX-px, autoguiaObjY-py)
-					if autoguiaVelModos {
+					if autoguiaImpulso {
+						// Bombeo: fuerza en fase con la velocidad para ganar
+						// amplitud y sesgo hacia el objetivo; se saturan los
+						// ejes y se deriva z para que el vector sea físico.
+						// En el nivel (fuera del hub) el objetivo pasa a ser la
+						// meta que la app publica en _ballx/_bally.
+						objX, objY := autoguiaObjX, autoguiaObjY
+						if autoguiaObj2 {
+							if mx, okX := m.LeerSimbolo("_ballx"); okX {
+								if my, okY := m.LeerSimbolo("_bally"); okY {
+									if mx != 0 || my != 0 {
+										// La app ya publica la bola del nivel: la
+										// meta es el segundo objetivo.
+										objX, objY = autoguiaObj2X, autoguiaObj2Y
+									}
+								}
+							}
+						}
+						wx, wy := 0.0, 0.0
+						if vv := math.Hypot(vx, vy); vv > 1e-6 {
+							wx += 0.7 * vx / vv
+							wy += 0.7 * vy / vv
+						}
+						if dd := math.Hypot(objX-px, objY-py); dd > 1e-6 {
+							wx += 0.5 * (objX - px) / dd
+							wy += 0.5 * (objY - py) / dd
+						}
+						ax := math.Max(-1, math.Min(1, wy))
+						ay := math.Max(-1, math.Min(1, -4*wx))
+						m.AcelX, m.AcelY = float32(ax), float32(ay)
+						m.AcelZ = -float32(math.Sqrt(math.Max(0, 1-float64(ax*ax+ay*ay))))
+					} else if autoguiaVelModos {
 						// Modos dominantes medidos; se conmuta si la velocidad
 						// observada no apunta al objetivo (el modo no ayuda).
 						modos := [4][2]float64{{0.5, 0}, {0, -2}, {-0.5, 0}, {0, 2}}

@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"hash/crc32"
 	"image"
+	"image/color"
 	"image/png"
 	"runtime"
 	"testing"
@@ -16,7 +17,12 @@ import (
 // las dimensiones que se pidan. El IDAT describe una imagen 1x1: basta para
 // que png.DecodeConfig lea el IHDR y para que png.Decode reserve el mapa
 // completo antes de descubrir que no hay datos de píxel.
-func pngConIHDR(t *testing.T, ancho, alto uint32) []byte {
+type probadorPNG interface {
+	Helper()
+	Fatalf(format string, args ...any)
+}
+
+func pngConIHDR(t probadorPNG, ancho, alto uint32) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
@@ -178,5 +184,37 @@ func TestRobustezJPEGSio2SinTope(t *testing.T) {
 			t.Fatalf("ZIP que declara %d y expande más fue aceptado: ok=%v bytes=%d", declarado, ok, len(original))
 		}
 		t.Logf("ZIP mentido omitido (ErrFormat de archive/zip)")
+	})
+}
+
+// FuzzDecodificarPNG comprueba que ninguna entrada arbitraria rompe los
+// invariantes del decodificador: error sin imagen, o imagen dentro de los
+// límites con Ancho*Alto*4 píxeles exactos. Semillas generadas por código,
+// sin corpus versionado.
+func FuzzDecodificarPNG(f *testing.F) {
+	var semilla bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.SetRGBA(0, 0, color.RGBA{255, 0, 0, 255})
+	if err := png.Encode(&semilla, img); err != nil {
+		f.Fatalf("codificar semilla PNG: %v", err)
+	}
+	f.Add(semilla.Bytes())
+	f.Add([]byte("basura"))
+	f.Add(pngConIHDR(f, 20000, 20000))
+
+	f.Fuzz(func(t *testing.T, datos []byte) {
+		img, err := decodificarPNG(datos)
+		if err != nil {
+			if img != nil {
+				t.Fatalf("error %v con imagen no nil: %+v", err, img)
+			}
+			return
+		}
+		if img.Ancho <= 0 || img.Alto <= 0 || img.Ancho > 4096 || img.Alto > 4096 {
+			t.Fatalf("dimensiones fuera de límites aceptadas: %+v", img)
+		}
+		if esperado := img.Ancho * img.Alto * 4; len(img.Pixeles) != esperado {
+			t.Fatalf("píxeles = %d, esperado %d", len(img.Pixeles), esperado)
+		}
 	})
 }

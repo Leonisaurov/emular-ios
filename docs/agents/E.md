@@ -1658,3 +1658,132 @@ gofmt -l maquina/maquina.go maquina/sio2_robustez_test.go
 
 Commits: arreglo+test y documentación, pequeños y en ese orden (sin push).
 Estado: **HECHO**. Sin deuda abierta en este frente.
+
+## E12 — prevalidación de dimensiones JPEG antes de `jpeg.Decode` (2026-12-21)
+
+Cierra en JPEG el mismo patrón que E9 cerró en PNG (`imagen.go:22`):
+`decodificarJPEGSio2` llamaba a `jpeg.Decode` con los bytes de la app y sólo
+después miraba `foto.Bounds()`. Un SOF con dimensiones enormes hace que
+`image/jpeg` reserve el mapa completo antes de descubrir que faltan datos
+entrópicos. El fallback con el original del `.sio2` tenía el mismo orden.
+
+### Antes / después (rutas absolutas)
+
+- `/data/home/Develop/Emular/IOS/maquina/jpeg_sio2.go:80` (antes):
+  `foto, err := jpeg.Decode(bytes.NewReader(fuente))` como primera lectura del
+  búfer; comprobación de `ancho > 4096 || alto > 4096` en la línea 98.
+- `/data/home/Develop/Emular/IOS/maquina/jpeg_sio2.go:85-89` (después):
+  `jpeg.DecodeConfig` y rechazo por dimensiones antes del `jpeg.Decode` de la
+  línea 92; la comprobación posterior sobre `foto.Bounds()` se conserva en la
+  línea 114 usando el mismo helper.
+- `/data/home/Develop/Emular/IOS/maquina/jpeg_sio2.go:102-103` (después): el
+  original devuelto por `jpegDelNivel` pasa por `DecodeConfig` antes de su
+  `jpeg.Decode`.
+- `/data/home/Develop/Emular/IOS/maquina/jpeg_sio2.go:147`: helper
+  `dimensionesJPEGValidas(image.Config)`; límites `> 0` y `<= 4096` por eje,
+  idénticos a los que ya aplicaba el código. No se tocó el tope de entrada de
+  `16<<20` (`jpeg_sio2.go:73`) ni `asignarArena`.
+- `/data/home/Develop/Emular/IOS/maquina/jpeg_robustez_test.go:22` genera un
+  JPEG mínimo (SOI + SOF0 + SOS + EOI) sin datos entrópicos; `DecodeConfig`
+  devuelve las dimensiones pedidas y `Decode` falla al usarlas. El test
+  `TestRobustezJPEGDimensionesSOF` cubre 20000x20000, 5000x5000, un JPEG válido
+  de 4x4 y el fallback con un `.sio2` en memoria; `TestDimensionesJPEGValidas`
+  (línea 246) cubre los bordes del helper.
+
+### Rojo (antes del arreglo)
+
+Commit `a67d2644`. Comando literal:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run TestRobustezJPEGDimensionesSOF -v ./maquina
+```
+
+Salida literal (fragmento; el motivo es de `image/jpeg`, no de dimensiones):
+
+```
+=== RUN   TestRobustezJPEGDimensionesSOF/enorme20000
+    jpeg_robustez_test.go:116: motivo=["hle: sio2ImageLoadJPEG nativo: invalid JPEG format: uninitialized Huffman table (tam=37, datos=0x4000)"], esperado «dimensiones no válidas» (sin decodificar el mapa)
+=== RUN   TestRobustezJPEGDimensionesSOF/sobreLimite5000
+    jpeg_robustez_test.go:137: motivo=["hle: sio2ImageLoadJPEG nativo: invalid JPEG format: uninitialized Huffman table (tam=37, datos=0x4000)"], esperado «dimensiones no válidas» (sin decodificar el mapa)
+=== RUN   TestRobustezJPEGDimensionesSOF/valido4x4
+=== RUN   TestRobustezJPEGDimensionesSOF/fallbackOriginalValido
+--- FAIL: TestRobustezJPEGDimensionesSOF (0.02s)
+    --- FAIL: TestRobustezJPEGDimensionesSOF/enorme20000 (0.00s)
+    --- FAIL: TestRobustezJPEGDimensionesSOF/sobreLimite5000 (0.01s)
+    --- PASS: TestRobustezJPEGDimensionesSOF/valido4x4 (0.00s)
+    --- PASS: TestRobustezJPEGDimensionesSOF/fallbackOriginalValido (0.01s)
+FAIL
+FAIL	nucleo/maquina	0.023s
+FAIL
+```
+
+Antes de reordenar las aserciones se midió también la reserva: `el rechazo
+reservó 600021544 bytes (> 8 MiB)` para 20000x20000 y `37640760 bytes` para
+5000x5000, contra un umbral de 8 MiB. Esa medición quedó en el test como
+invariante del arreglo.
+
+### Verde (tras el arreglo)
+
+Mismo comando, con `TestDimensionesJPEGValidas` añadido al patrón `-run`:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run 'TestRobustezJPEGDimensionesSOF|TestDimensionesJPEGValidas' -v ./maquina
+```
+
+```
+=== RUN   TestRobustezJPEGDimensionesSOF/enorme20000
+    jpeg_robustez_test.go:123: SOF 20000x20000 rechazado en 13.461µs; heap asignado: 14440 bytes
+=== RUN   TestRobustezJPEGDimensionesSOF/sobreLimite5000
+    jpeg_robustez_test.go:141: SOF 5000x5000 rechazado; heap asignado: 14440 bytes
+=== RUN   TestRobustezJPEGDimensionesSOF/valido4x4
+=== RUN   TestRobustezJPEGDimensionesSOF/fallbackOriginalValido
+--- PASS: TestRobustezJPEGDimensionesSOF (0.01s)
+    --- PASS: TestRobustezJPEGDimensionesSOF/enorme20000 (0.00s)
+    --- PASS: TestRobustezJPEGDimensionesSOF/sobreLimite5000 (0.00s)
+    --- PASS: TestRobustezJPEGDimensionesSOF/valido4x4 (0.00s)
+    --- PASS: TestRobustezJPEGDimensionesSOF/fallbackOriginalValido (0.00s)
+=== RUN   TestDimensionesJPEGValidas
+--- PASS: TestDimensionesJPEGValidas (0.00s)
+PASS
+ok  	nucleo/maquina	0.013s
+```
+
+El motivo del rechazo pasa a ser `dimensiones no válidas (20000x20000)` y la
+reserva cae de ~600 MB a 14 KB. El JPEG válido sigue escribiendo ancho, alto,
+3 componentes y los RGB en la dirección de píxeles, con su evento
+`hle: sio2ImageLoadJPEG nativo`, `GanchosJpeg=1` y `GanchosFallo=0`. El fallback
+sigue activándose (`se usa el original del nivel`) y decodificando el original
+del ZIP.
+
+### Gates
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+ok  	nucleo/maquina	0.489s
+ok  	nucleo/loader	0.055s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build ./cmd/ipaejecutar ./cmd/engine
+(sin salida, exit 0)
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./maquina
+(sin salida, exit 0)
+
+gofmt -l maquina/jpeg_sio2.go maquina/jpeg_robustez_test.go
+(sin salida)
+```
+
+### Qué queda fuera
+
+- No se cubre por separado el rechazo del original del `.sio2` por dimensiones:
+  `jpegDelNivel` exige que los primeros 4096 bytes del búfer y del original
+  coincidan, así que un SOF enorme ya se rechaza en el búfer y el fallback no
+  se alcanza. La prevalidación del original (`jpeg_sio2.go:102`) queda cubierta
+  por el test de fallback válido en lo que respecta a no alterar el camino
+  normal.
+- No se probó `js/wasm` ni se usó CDP, por restricciones del encargo. Tampoco
+  se lanzaron procesos en segundo plano.
+- Disco `df -h /data`: 565 M libres al 98 % al empezar, 524 M al terminar; sin
+  ENOSPC y sin `go clean -cache`.
+
+Commits: `a67d2644` (test rojo), `e8ca36e5` (arreglo + test del helper) y el
+de documentación (sin push). Estado: **HECHO**.

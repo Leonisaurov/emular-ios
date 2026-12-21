@@ -888,3 +888,25 @@ Disco 571→451 M libres (98 %), sin ENOSPC, sin `go clean -cache`. Sin suite Go
 ni `gofmt`/`vet`. Límites: las banderas no se aislaron una a una en V54; no se
 probó variación por ruta absoluta por el disco al 98 %. Comandos literales,
 hashes completos y detalle en `docs/agents/V.md` §«V54».
+
+### 10.18 E12 — SOF JPEG con dimensiones enormes: rojo/verde
+
+Mismo patrón que el §10.x de E9 en PNG, trasladado a
+`maquina/jpeg_sio2.go`: `jpeg.Decode` reservaba el mapa completo antes de
+comprobar `foto.Bounds()`. El test genera un JPEG mínimo con SOI + SOF0 + SOS
++ EOI y sin datos entrópicos: `jpeg.DecodeConfig` devuelve las dimensiones
+declaradas, mientras `jpeg.Decode` reserva el mapa y luego falla.
+
+| Fase | Comando literal | Salida literal (campos clave) |
+| --- | --- | --- |
+| Rojo | `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run TestRobustezJPEGDimensionesSOF -v ./maquina` | `jpeg_robustez_test.go:116: motivo=["hle: sio2ImageLoadJPEG nativo: invalid JPEG format: uninitialized Huffman table (tam=37, datos=0x4000)"], esperado «dimensiones no válidas»`; antes de reordenar aserciones: `el rechazo reservó 600021544 bytes (> 8 MiB)` para 20000x20000 y `37640760 bytes` para 5000x5000; `FAIL nucleo/maquina 0.023s` |
+| Verde | `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run 'TestRobustezJPEGDimensionesSOF\|TestDimensionesJPEGValidas' -v ./maquina` | `SOF 20000x20000 rechazado en 13.461µs; heap asignado: 14440 bytes`; mismos 14440 bytes para 5000x5000; `PASS` en los cuatro subtests y en `TestDimensionesJPEGValidas`; `ok nucleo/maquina 0.013s` |
+
+Límites: `> 0` y `<= 4096` por eje, aplicados por `dimensionesJPEGValidas`
+(`maquina/jpeg_sio2.go:147`) a la cabecera y al mapa decodificado. Sin cambios
+en el tope de entrada de 16 MiB ni en la arena. El camino válido (4x4) y el
+fallback con `.sio2` en memoria siguen pasando y se comprueban en el mismo
+test. No se cubre por separado un original del ZIP con SOF enorme: el
+prefijo de 4096 bytes que exige `jpegDelNivel` haría que el búfer ya hubiera
+sido rechazado. Sin CDP, sin `js/wasm`, sin procesos en segundo plano. Detalle
+y gates completos en `docs/agents/E.md` §«E12».

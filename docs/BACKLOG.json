@@ -6003,7 +6003,7 @@
       "prioridad": 4,
       "dependencias": ["A219-CIENTOCUARENTAYDOS-PASOS-142"],
       "criterios_aceptacion": ["predicado exacto ==143 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==143 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO y del handoff, 0 borrados, 133 términos si la cadena llega a ==143, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "e744173b",
@@ -6022,6 +6022,19 @@
       "commit_base": "9f8f6c54",
       "evidencia": "El critico de E9 hallo por grep maquina/maquina.go:1375 (indicesDeObjeto) con buf.ReadFrom(rc) sin tope ni comprobacion de error; E9 solo acoto jpeg_sio2.go:231; es el mismo patron del defecto de E2",
       "proxima_accion": "Acotar indicesDeObjeto con io.LimitReader, test de tope y revisar el resto de lecturas en maquina/"
+    },
+    {
+      "id": "A221-CIENTOCUARENTAYCUATRO-PASOS-144",
+      "objetivo": "Bloques con exactamente 144 pasos propios: claves con pasosPropios==144 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-143",
+      "prioridad": 4,
+      "dependencias": ["A220-CIENTOCUARENTAYTRES-PASOS-143"],
+      "criterios_aceptacion": ["predicado exacto ==144 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==144 (26/1172 si ausencia) con dentroDeRango=false; la cadena de conteos debe sumar 26 de verdad término a término", "sección solo al final de DISENO y del handoff, 0 borrados, 134 términos si la cadena llega a ==144, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum)"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "916d21ff",
+      "evidencia": "A220 integrada con corrección del orquestador (conteos 108/120/126 corregidos a 1; suma 26): ausencia de 143, 133 términos = 26/1172, ventana derivada 135..143 a cero con el último 1 en ==126",
+      "proxima_accion": "Emitir las claves con pasosPropios==144 (o ausencia) y reconciliar la cadena hasta ==144"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

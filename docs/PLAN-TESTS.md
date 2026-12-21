@@ -753,3 +753,36 @@ versionado. Gates: `go test -count=1 -p 1 ./maquina ./loader` (0,581 s /
 `gofmt -l` sobre los cuatro ficheros tocados, todos limpios. Sin ENOSPC
 (disco 911→736→781 MB libres, 96→97 %). Detalles, salidas literales y
 límites en `docs/agents/E.md` §«E9».
+
+### 10.13 E10 — tope a la lectura de índices del `.sio2`
+
+El crítico de E9 localizó por grep un segundo `buf.ReadFrom(rc)` sin tope en
+`indicesDeObjeto` (`maquina.go:1375`), fuera del alcance de aquel frente.
+Antes: leía el miembro `object/<nombre>` entero en un `bytes.Buffer`, ignoraba
+el error y hacía `strings.Split` sobre todo el contenido. Después
+(`maquina.go:1371,1383,1386`): se rechaza por `f.UncompressedSize64` si el ZIP
+declara más de `limiteEntradaSIO2`, se lee con
+`io.LimitReader(rc, limiteEntradaSIO2+1)` y se omite la entrada si hay error
+de inflate o si `buf.Len()` supera el tope. El parser de `i(...)` no cambia.
+
+Tests nuevos en `maquina/sio2_robustez_test.go`: caso normal con líneas
+`i(...)` y su caché (`:24`); entrada honesta de 16 MiB+1 omitida, con
+`TotalAlloc` y tiempo medidos (`:39`); ZIP que declara 8 y expande 1 MiB,
+rechazado por `ErrFormat` de `archive/zip` (`:69`); y el objeto real
+`object/dfgdsgdfgg` de `level0.sio2` en `web/ipa-ref/mm3freeipad.ipa`, con sus
+36 índices esperados (`:99`), leyendo sólo ese miembro de 242.797 bytes.
+Rojo con el código original: 83.946.064 bytes reservados. Verde: omisión en
+27,792 µs con 6.328 bytes asignados y los 36 índices reales intactos.
+
+Límite: el mismo `limiteEntradaSIO2 = 16 << 20` de E9 y E2
+(`jpeg_sio2.go:196`); ~65× sobre el `.sio2` real mayor (252.188 bytes).
+Grep final sobre `maquina/` (sin tests): los dos únicos `ReadFrom` llevan
+`io.LimitReader` (`maquina.go:1383`, `jpeg_sio2.go:231`) y el `buf.Bytes` de
+`jpeg_sio2.go:236` actúa sobre buffer acotado; no queda ninguna lectura sin
+tope. Como en E2 y E9, `archive/zip` rechaza por sí mismo el ZIP que declara
+poco y expande más, así que el corte propio se demuestra con la entrada
+honesta. Gates: `go test -count=1 -p 1 ./maquina ./loader` (0,524 s / 0,056
+s), `go build ./cmd/ipaejecutar ./cmd/engine`, `go vet ./maquina` y `gofmt -l`
+sobre los dos ficheros tocados, todos limpios. Disco 778M libres (97 %) al
+inicio, sin ENOSPC. Detalles y salidas literales en `docs/agents/E.md`
+§«E10».

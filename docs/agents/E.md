@@ -1405,3 +1405,137 @@ Los documentos se commitieron aparte.
   no se reservó la expansión, no fija un presupuesto de latencia por entrada.
 
 Estado: **HECHO**. Sin deuda abierta en este frente.
+
+## E10 — tope a la lectura de índices del `.sio2` (2026-12-21)
+
+- Objetivo: cerrar el último `buf.ReadFrom(rc)` sin tope que el crítico de E9
+  señaló por grep como fuera de alcance: `indicesDeObjeto`
+  (`maquina.go:1375` antes del arreglo). E9 acotó `jpegDelNivel`, que lee las
+  mismas entradas `.sio2`, pero este segundo lector seguía haciendo
+  `strings.Split` sobre todo el contenido sin controlar longitud ni error.
+  Sin push; no se tocaron `docs/BACKLOG.json` ni `docs/REGISTRO.md`.
+- Restricciones cumplidas: un comando por tool-call de shell, sin `&&` ni `;`;
+  pesadas con `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M`, suites con `-p 1`;
+  sin CDP, sin procesos en segundo plano, temporales en `~/Develop/.tmp`.
+  Disco vigilado: `df -h /data` → 778M libres (97 %) al empezar, **sin
+  ENOSPC** en toda la campaña; no hizo falta `go clean -cache`. HEAD real del
+  repo al empezar: `c1a550d9`, coincidente con el encargo.
+- Decisión: se reutiliza `limiteEntradaSIO2 = 16 << 20` (`jpeg_sio2.go:196`)
+  en vez de introducir otro tope. Los `.sio2` completos de `mm3freeipad.ipa`
+  van de 193.520 a 252.188 bytes, así que 16 MiB deja ~65× de holgura sobre
+  el mayor real; es el mismo límite que ya aplican `jpegDelNivel` (E9) y
+  `loader/ipa.go:280` (E2). Se añade además la precomprobación de
+  `f.UncompressedSize64`, como en E9, para no abrir una entrada que ya anuncia
+  el exceso y no asignar los 16 MiB del `LimitReader` innecesariamente.
+
+### Antes / después (rutas absolutas)
+
+| Archivo | Antes | Después |
+| --- | --- | --- |
+| `/data/home/Develop/Emular/IOS/maquina/maquina.go` | `:1349-1398`: `_, _ = buf.ReadFrom(rc)` sin tope y error ignorado; `strings.Split` sobre todo el contenido; sin control del tamaño declarado | `:15` importa `io`; `:1371` `f.UncompressedSize64 > limiteEntradaSIO2` → `continue`; `:1383` `buf.ReadFrom(io.LimitReader(rc, limiteEntradaSIO2+1))`; `:1386` error de inflate o `buf.Len() > limiteEntradaSIO2` → `continue` |
+| `/data/home/Develop/Emular/IOS/maquina/sio2_robustez_test.go` | no existía | `:24` caso normal con `i(...)` y caché; `:39` sobre tope con `TotalAlloc`; `:69` ZIP mentido; `:99` objeto real de `mm3freeipad.ipa` |
+
+El bucle del parser no cambia: mismas líneas `i(...)`, mismos campos y mismos
+índices. El caso normal de la IPA real devuelve los 36 índices de
+`object/dfgdsgdfgg` en `level0.sio2`, calculados de antemano con `zipfile` de
+Python sobre el fichero versionado (el test sólo lee ese miembro de 242.797
+bytes con `zip.OpenReader`, sin copiar la IPA a memoria).
+
+### Rojo (antes del arreglo)
+
+El arreglo se revirtió temporalmente en el árbol de trabajo (sin tocar
+commits) para ejecutar el test nuevo contra el código original:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run 'TestIndicesDeObjetoSinTope/sobreTope' -v ./maquina
+=== RUN   TestIndicesDeObjetoSinTope
+=== RUN   TestIndicesDeObjetoSinTope/sobreTope
+    sio2_robustez_test.go:61: la lectura reservó 83946064 bytes (> 1 MiB) para una entrada sobre el tope
+--- FAIL: TestIndicesDeObjetoSinTope (0.04s)
+    --- FAIL: TestIndicesDeObjetoSinTope/sobreTope (0.04s)
+FAIL
+FAIL	nucleo/maquina	0.043s
+FAIL
+
+Exit code: 1
+```
+
+### Verde (tras el arreglo)
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run 'TestIndicesDeObjetoSinTope|TestIndicesDeObjetoIPAReal' -v ./maquina
+=== RUN   TestIndicesDeObjetoSinTope
+=== RUN   TestIndicesDeObjetoSinTope/normal
+=== RUN   TestIndicesDeObjetoSinTope/sobreTope
+    sio2_robustez_test.go:66: entrada de 16777217 bytes omitida en 27.792µs; heap asignado: 6328 bytes
+=== RUN   TestIndicesDeObjetoSinTope/zipQueMiente
+    sio2_robustez_test.go:91: ZIP mentido omitido (ErrFormat de archive/zip)
+--- PASS: TestIndicesDeObjetoSinTope (0.01s)
+    --- PASS: TestIndicesDeObjetoSinTope/normal (0.00s)
+    --- PASS: TestIndicesDeObjetoSinTope/sobreTope (0.01s)
+    --- PASS: TestIndicesDeObjetoSinTope/zipQueMiente (0.00s)
+=== RUN   TestIndicesDeObjetoIPAReal
+    sio2_robustez_test.go:139: 36 índices leídos de Payload/mm3freeipad.app/level0.sio2!object/dfgdsgdfgg
+--- PASS: TestIndicesDeObjetoIPAReal (0.00s)
+PASS
+ok  	nucleo/maquina	0.016s
+```
+
+### Grep de lecturas sin tope en `maquina/`
+
+```
+grep -R -n -E 'ReadFrom|io\.ReadAll|ioutil\.ReadAll|buf\.Bytes' maquina --include='*.go'
+maquina/maquina.go:1383:			_, err = buf.ReadFrom(io.LimitReader(rc, limiteEntradaSIO2+1))
+maquina/imagen_robustez_test.go:31:	datos := append([]byte(nil), buf.Bytes()...)
+maquina/imagen_robustez_test.go:107:	return buf.Bytes()
+maquina/sio2_robustez_test.go:117:		sio2, err = io.ReadAll(io.LimitReader(rc, limiteEntradaSIO2+1))
+maquina/imagenview_b18_test.go:33:	return buf.Bytes()
+maquina/jpeg_sio2.go:231:			_, err = buf.ReadFrom(io.LimitReader(rc, limiteEntradaSIO2+1))
+maquina/jpeg_sio2.go:236:			original := buf.Bytes()
+```
+
+**Resultado: no queda ninguna lectura sin tope en código no-test.** Los dos
+`ReadFrom` (`maquina.go:1383`, `jpeg_sio2.go:231`) usan el mismo
+`io.LimitReader(rc, limiteEntradaSIO2+1)`; el `buf.Bytes` de
+`jpeg_sio2.go:236` opera sobre ese buffer ya acotado. El `io.ReadAll` del
+test nuevo también lleva `LimitReader` y actúa sobre un miembro de 242.797
+bytes de la IPA versionada; los tres `buf.Bytes` restantes son helpers de
+construcción en tests (`imagen_robustez_test.go:31,107` e
+`imagenview_b18_test.go:33`). No se encontró ningún otro patrón que acotar.
+
+### Gates
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+ok  	nucleo/maquina	0.524s
+ok  	nucleo/loader	0.056s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build ./cmd/ipaejecutar ./cmd/engine
+(sin salida, exit 0)
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./maquina
+(sin salida, exit 0)
+
+gofmt -l maquina/maquina.go maquina/sio2_robustez_test.go
+(sin salida)
+```
+
+### Qué queda fuera
+
+- Igual que en E2 y E9, `archive/zip` rechaza por sí mismo el ZIP que declara
+  poco y expande más (`ErrFormat` al superar `UncompressedSize64`), así que no
+  se puede demostrar el corte del `LimitReader` con ese ZIP. Se documenta con
+  honestidad y se demuestra el corte propio con la entrada honesta de
+  `limiteEntradaSIO2+1` (`sio2_robustez_test.go:39-67`).
+- El tope se aplica por entrada, no al total del `.sio2` ni al conjunto de
+  recursos; un ZIP con muchas entradas válidas por debajo del tope no se
+  acota aquí.
+- `i()` sin campos provoca un `slice bounds out of range` en el parser
+  (`maquina.go:1392`, preexistente). No se tocó: no forma parte de la lectura
+  sin tope y cambiar el parser alteraría el contrato de líneas aceptadas.
+  Queda como hallazgo reportado al orquestador, no como deuda de E10.
+- No se cubre `js/wasm`: el cambio es equivalente en todos los targets y no
+  hay runtime WASI en esta VM para ejecutarlo; no se usó CDP.
+
+Commits: tests, arreglo y documentación, pequeños y en ese orden (sin push).
+Estado: **HECHO**. Sin deuda abierta en este frente.

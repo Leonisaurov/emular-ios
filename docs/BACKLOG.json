@@ -6055,12 +6055,25 @@
       "prioridad": 4,
       "dependencias": ["E11-PANIC-INDICES-SIN-CAMPOS"],
       "criterios_aceptacion": ["dos builds consecutivos del mismo commit comparados con sha256 (y con -trimpath -buildvcs=false); se documenta si coinciden o difieren y por que (VCS/embed/paths)", "si se toca scripts/build.sh o web/sonda.wasm se justifica, se reconstruye web/sonda.wasm con tcr y se verifica la vista con node scripts/cdp-check.mjs (ok true, errores []) y trama canonica 567405AB997D13CF si aplica; si no se toca, se dice", "gate ./... o al menos paquetes tocados no aplica si solo docs/scripts; gofmt/vet limpios; documentar en docs/PLAN-TESTS.md y docs/agents/V.md sin tocar BACKLOG/REGISTRO"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["scripts/build.sh", "docs/PLAN-TESTS.md", "docs/agents/V.md"],
       "commit_base": "52a7af10",
-      "evidencia": "H9 builds reproducibles: scripts/build.sh hace go build sin -trimpath/-buildvcs=false; no hay verificacion documentada de reproducibilidad byte a byte del wasm",
+      "evidencia": "Integrada en main (99b498db, d00e1c68) tras critica APROBAR CON CONDICIONES: builds js/wasm limpios reproducibles (8372ec33…), -trimpath -buildvcs=false da eb11e2e2… (reproducido por el critico en HEAD) y estabilidad ante VCS sucio (ad66701c… vs 8bcc8b32…); scripts/build.sh rama js actualizada; web/sonda.wasm actual (eb607d33…) desactualizado, no sobrescrito; condiciones a V53 (reconstruir con el script, confirmar hash y pasar CDP)",
       "proxima_accion": "Medir sha256 de dos builds y decidir si hace falta ajustar scripts/build.sh"
+    },
+    {
+      "id": "V53-RECONSTRUIR-SONDA-WASM-CDP",
+      "objetivo": "Reconstruir web/sonda.wasm con scripts/build.sh js (que ya usa -trimpath -buildvcs=false), confirmar sha256 eb11e2e2…, y pasar los gates CDP con el servidor 8766 y el navegador 9222 ya existentes (scripts/cdp-check.mjs con ok true/errores []/solape false/medidasValidas true, y la trama canonica 567405AB997D13CF si aplica), registrando ambos en REGISTRO/BACKLOG",
+      "prioridad": 4,
+      "dependencias": ["V52-BUILD-WASM-REPRODUCIBLE"],
+      "criterios_aceptacion": ["ejecutar scripts/build.sh js (no improvisar go build) y confirmar sha256sum web/sonda.wasm == eb11e2e22fcc4623edbf181e6b98c8ed929caff085aa4b0ed8774fca38271903; commitear web/sonda.wasm", "verificar que 8766 sirve 200 y que 9222 responde; si el navegador no esta vivo usar scripts/lanzar-cdp.sh, nunca un segundo navegador; ejecutar node scripts/cdp-check.mjs con ok true, errores [], solape false, medidasValidas true y exit 0; si se toca la vista o hay dudas, cdp-web-check.mjs y trama canonica 567405AB997D13CF", "si CDP falla, NO dejar el wasm nuevo en main sin diagnostico: reportar salida literal y revertir/decidir con evidencia; no dejar procesos extra ni servidores nuevos", "documentar en docs/agents/V.md y docs/PLAN-TESTS.md (sin tocar BACKLOG/REGISTRO); git status -sb limpio"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/sonda.wasm", "docs/agents/V.md", "docs/PLAN-TESTS.md"],
+      "commit_base": "d00e1c68",
+      "evidencia": "V52 confirmo que web/sonda.wasm (eb607d33…) esta desactualizado respecto al codigo actual; el build reproducible con el script actual da eb11e2e2…",
+      "proxima_accion": "Ejecutar scripts/build.sh js, commitear web/sonda.wasm y pasar los gates CDP en 8766/9222"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

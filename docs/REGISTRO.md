@@ -23066,3 +23066,10 @@
 - Comando: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build ./cmd/ipaejecutar ./cmd/engine`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./maquina`; `gofmt -l maquina/maquina.go maquina/sio2_robustez_test.go`.
 - Salida: `ok nucleo/maquina 0.344s`, `ok nucleo/loader 0.045s`; build y vet sin salida; `gofmt=0`.
 - Estado: HECHO (E11). Siguiente vía: V52 en curso; A221 (==144) en curso.
+
+### 2026-12-21 11:05 — V52 integrada tras crítica APROBAR CON CONDICIONES (build WASM reproducible); V53 abierta (reconstruir sonda.wasm y pasar CDP)
+- Objetivo: cerrar V52 y lanzar la reconstrucción del artefacto visible con gate CDP.
+- Hecho: **V52 en `main`** (`99b498db` script, `d00e1c68` docs) tras crítica **APROBAR CON CONDICIONES**. Medición: builds js/wasm limpios idénticos byte a byte (`8372ec33…`), `-trimpath -buildvcs=false` idéntico (`eb11e2e2…`; el crítico recompiló en HEAD y reprodujo `eb11e2e2…`), `-buildvcs=false` solo `8bcc8b32…`, `-trimpath` solo `17474986…`, con fichero no rastreado `-buildvcs=auto` cambia a `ad66701c…` y `-buildvcs=false` se mantiene; `web/sonda.wasm` actual `eb607d33…` **desactualizado** (12-14 vs `maquina/` 12-21), no se sobrescribió. Cambio: `scripts/build.sh:18` rama `js` con `-trimpath -buildvcs=false` (rama `wasi` intacta y declarada no medida; `sh -n` limpio). Condiciones del crítico: (1) V53 reconstruye `web/sonda.wasm` con `scripts/build.sh js` y confirma `eb11e2e2…`; (2) pasa `node scripts/cdp-check.mjs` (`ok:true`, `errores:[]`) en 8766/9222; (3) se registra. **Abierta V53** para cumplirlas.
+- Comando: `git show --stat 99b498db d00e1c68`; `sed -n '14,30p' scripts/build.sh`; `sh -n scripts/build.sh`; `gofmt -l scripts`; el crítico además `sha256sum ~/Develop/.tmp/v52-{a,b}/*.wasm` y recompilación propia a `~/Develop/.tmp/critico-v52/critico-rebuild.wasm`.
+- Salida: `scripts/build.sh | 2 +-`, docs +116; `sh_n=0`; `gofmt=0`; hashes `eb11e2e2…` ×3 y `eb607d33…` en `web/sonda.wasm`.
+- Estado: HECHO (V52). Siguiente vía: V53 en curso; A221 (==144) en crítica.

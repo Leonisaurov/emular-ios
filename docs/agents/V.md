@@ -3022,3 +3022,108 @@ Gates: `sh -n scripts/build.sh` → sin salida; `git status -sb` →
 `## main...origin/main [ahead 2429]` tras borrar el temporal. Sin suite Go
 porque no se tocó código Go. Sin deuda pendiente de esta entrega; la
 reconstrucción del wasm queda como siguiente vía señalada arriba.
+
+## V53 — Reconstrucción de `web/sonda.wasm` y gates CDP (2026-12-21)
+
+Objetivo: cerrar las tres condiciones que la crítica de V52 dejó para V53:
+(1) reconstruir el wasm servido con el propio `scripts/build.sh js` y confirmar
+el hash reproducible `eb11e2e2…`; (2) pasar el gate CDP en los servidores
+compartidos 8766/9222; (3) documentarlo. El orquestador registra
+BACKLOG/REGISTRO; aquí se documenta la ejecución y se commitea el wasm.
+
+### 1. Rebuild con el script y hash (condición 1)
+
+Antes: `sha256sum web/sonda.wasm` →
+`eb607d339c9be3bb6dfa82962305f411e6bec3c2ee1cf5761ad9b6ad48b27ef8  web/sonda.wasm`
+(desactualizado, como diagnosticó V52).
+
+Comando literal (workdir `/data/home/Develop/Emular/IOS`, sin editar el script;
+usa su `TCR` por defecto `tcr -c 2 -H 512M -m 1G -s 1G -r 256M`):
+
+```
+sh scripts/build.sh js
+```
+
+Salida: **sin salida** (éxito; el script compila `build/sonda.wasm` y lo copia
+a `web/sonda.wasm`). `build/` está ignorado (`.gitignore:2`), así que el
+artefacto intermedio no ensucia el árbol.
+
+Después: `sha256sum web/sonda.wasm` →
+`eb11e2e22fcc4623edbf181e6b98c8ed929caff085aa4b0ed8774fca38271903  web/sonda.wasm`
+— coincide byte a byte con el valor reproducible de V52. No se commiteó un
+wasm inesperado.
+
+### 2. Servidores compartidos (no se lanzó nada nuevo)
+
+```
+curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8766/index.html
+```
+
+Salida: `200 35879`.
+
+```
+curl -s http://127.0.0.1:9222/json/version
+```
+
+Salida:
+
+```
+{
+   "Browser": "Chrome/154.0.8037.57",
+   "Protocol-Version": "1.3",
+   "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/154.0.0.0 Safari/537.36",
+   "V8-Version": "15.4.80.11",
+   "WebKit-Version": "537.36 (@73c14f6228d7cd537c855007e8f88678969cc0eb)",
+   "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/browser/e031c8f7-5a83-48ab-a48a-a769f22608af"
+}
+```
+
+Ambos ya estaban vivos: no se arrancó `scripts/servir.py` ni
+`scripts/lanzar-cdp.sh`, no se mató ni se duplicó ningún proceso.
+
+### 3. Gate CDP (condición 2)
+
+```
+node scripts/cdp-check.mjs
+```
+
+Salida literal (campos clave): `"solape": false`, `"areaSolape": 0`,
+`"medidasValidas": true`, `"errores": []`, `"ok": true`,
+`"url": "http://127.0.0.1:8766/"`,
+`"captura": "/data/home/Develop/.tmp/ui-tools/cdp-check.png"`. Rects:
+`#device-shell` 320×537 en (223,194); `.instrument` 703×599 en (31,827);
+`#panel-registers` 665×294; `#panel-tabs` 701×48; viewport 780×437 con
+scrollHeight 1482. Sin solape. Confirmación de exit: `node scripts/cdp-check.mjs
+>/dev/null; echo "exit=$?"` → `exit=0`.
+
+Complemento (criterio V53 «trama canónica si hay dudas/vista tocada»): como el
+rebuild cambia el motor servido, se ejecutó además:
+
+```
+node scripts/cdp-web-check.mjs http://127.0.0.1:8766/
+```
+
+Salida literal (campos clave): `"inicioVisible": true`,
+`"version": "20451 px · trama 567405AB997D13CF"`,
+`"estado": {"pixeles": 20451, "trama": "567405AB997D13CF", "pasos": 13080362}`,
+`"malla": {"etiqueta": "166 triángulos reales · 20451 px dibujados",
+"dibujados": 10486, "triangulos": 166, ...}`, `"marcadorTrasClics": true`,
+`"ok": true`. La trama canónica sigue intacta con el wasm nuevo: no hay
+regresión funcional del motor.
+
+### 4. Estado, alcance y deuda
+
+Disco: `df -h /data` antes del build `20G 19G 642M 97% /data`; después
+`20G 19G 637M 97% /data`. Sin ENOSPC en ningún momento; no hizo falta
+`go clean -cache`.
+
+Nota de concurrencia: mientras el rebuild se ejecutaba, otros agentes
+integraron en `main` cinco commits de A221 (`552925d2`..`516e6fa7`) que tocan
+`recompilador/perfil/main.go` (herramienta aparte) y documentación; no afectan
+a `cmd/engine`, por lo que el hash esperado sigue vigente. No se reescribió
+ningún commit: el trabajo se añade encima del HEAD compartido.
+
+Sin suite Go: el cambio es un artefacto de build regenerado con el script
+canónico más documentación; no se tocó código Go. Deuda pendiente: ninguna
+para esta entrega; el orquestador actualiza `docs/BACKLOG.json` y
+`docs/REGISTRO.md`.

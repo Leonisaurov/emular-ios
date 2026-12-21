@@ -835,3 +835,30 @@ ya vivos). Decisión: `-trimpath -buildvcs=false` añadidos a la rama `js` de
 funcional y el script rige el próximo build. Gates: `sh -n scripts/build.sh`
 sin salida, `git status -sb` limpio, sin suite Go. Disco 664→552 M (97→98 %),
 sin ENOSPC. Comandos literales y detalle en `docs/agents/V.md` §«V52».
+
+### 10.16 V53 — reconstrucción del wasm servido y gates CDP en 8766/9222
+
+Cierre de las tres condiciones de la crítica de V52. No se midió código Go
+nuevo: se regeneró el artefacto con el script canónico y se verificó en el
+navegador compartido.
+
+| Paso | Comando literal | Salida literal (campos clave) |
+| --- | --- | --- |
+| Hash previo | `sha256sum web/sonda.wasm` | `eb607d339c9be3bb6dfa82962305f411e6bec3c2ee1cf5761ad9b6ad48b27ef8  web/sonda.wasm` (desactualizado) |
+| Rebuild | `sh scripts/build.sh js` | sin salida; `TCR` por defecto del script, sin editarlo |
+| Hash posterior | `sha256sum web/sonda.wasm` | `eb11e2e22fcc4623edbf181e6b98c8ed929caff085aa4b0ed8774fca38271903  web/sonda.wasm` = valor reproducible de V52 |
+| Servidor UI | `curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8766/index.html` | `200 35879` |
+| Navegador | `curl -s http://127.0.0.1:9222/json/version` | `Chrome/154.0.8037.57`, `webSocketDebuggerUrl` vivo |
+| Gate UI (CDP) | `node scripts/cdp-check.mjs` | `"solape": false`, `"medidasValidas": true`, `"errores": []`, `"ok": true`, exit 0 |
+| Gate motor (CDP) | `node scripts/cdp-web-check.mjs http://127.0.0.1:8766/` | `"version": "20451 px · trama 567405AB997D13CF"`, `"estado": {"pixeles": 20451, "trama": "567405AB997D13CF", "pasos": 13080362}`, `"ok": true` |
+
+Criterios: el hash solo se acepta si coincide con `eb11e2e2…` (si no, parar y
+reportar, sin commitear un wasm inesperado); `cdp-check` exige `ok:true` /
+`errores:[]` / `solape:false` / `medidasValidas:true` / exit 0; `cdp-web-check`
+comprueba que la trama canónica no cambia tras sustituir el motor servido.
+`build/sonda.wasm` queda fuera del git porque `build/` está en `.gitignore:2`.
+Disco `df -h /data`: 642 M → 637 M libres al 97 %, sin ENOSPC (no hizo falta
+`go clean -cache`). No se lanzaron ni se mataron servidores ni navegadores:
+8766 y 9222 eran los preexistentes compartidos. Sin suite Go ni `gofmt`/`vet`
+por no tocar código Go; detalle y salidas completas en `docs/agents/V.md`
+§«V53».

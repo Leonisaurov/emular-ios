@@ -225,9 +225,11 @@ func TestMemoriaHeapBloquesCanario(t *testing.T) {
 	}
 
 	var ultimoHeapGo uint64
+	var heapGoSeries []uint64
 	medirCanario := func(ventana int) medicionMemoria {
 		med := medirE4(m, ventana)
 		ultimoHeapGo = med.heapKiB
+		heapGoSeries = append(heapGoSeries, ultimoHeapGo)
 		med.heapKiB = uint64(len(m.heapBloques) * bloqueHeapBytes) // bytes exactos
 		return med
 	}
@@ -260,6 +262,7 @@ func TestMemoriaHeapBloquesCanario(t *testing.T) {
 	t.Logf("canario=IOS_HEAP_CANARIO=1 sizeof(BloqueHeap)=%d bytes bloques/ventana=%d ventanas=%d pasos/ventana=%d duración=%v",
 		bloqueHeapBytes, porVentana, ventanas, pasosPorVentana, time.Since(inicio))
 	logTablaE4(t, mediciones, fmt.Sprintf("bloques*%d", bloqueHeapBytes), "bytes")
+	t.Logf("HeapAlloc de Go por ventana (KiB): %v", heapGoSeries)
 	fuga, razon := criterioFugaConMargen(mediciones, int64(margenKiB)<<10, "bytes")
 	if fuga {
 		t.Logf("VEREDICTO DEL CRITERIO: FUGA/ACUMULACIÓN SOSTENIDA en el registro heapBloques (%s). "+

@@ -4061,6 +4061,19 @@
       "proxima_accion": "Entrada UIKit 45 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
+      "id": "V51-PANEL-C14-REAL",
+      "objetivo": "Mostrar en el centro de desarrollo el estado real medido de C14 (blend 98,51 % a 99,90 %, cull neutro, z real 80,85 % a 99,32 %, costes dentro del ruido) con cifras fijas y fechadas, sin afirmar ventaja, y actualizar las frases del prototipo que decian costes pendientes",
+      "prioridad": 3,
+      "dependencias": ["C14-F4-READBACK"],
+      "criterios_aceptacion": ["bloque en #panel-desarrollo con tabla #desarrollo-c14 y nota; cada cifra coincide con docs/agents/C.md y los JSON de costes; SwiftShader, sin ventaja afirmada; lo no expuesto se dice no expuesto todavia", "gate node --check, cdp-check (solape/medidas/errores/ok) y cdp-web-check (trama canonica software intacta); diff solo web/index.html y docs/agents/V.md"],
+      "estado": "INTEGRADA",
+      "responsable": "V",
+      "archivos": ["web/index.html", "docs/agents/V.md"],
+      "commit_base": "d1d6b466",
+      "evidencia": "Integrada en main (a0d077e0) tras critica APROBAR: el critico contrasto cifra por cifra contra C.md (ablacion, fase 3, C15, costes) y los cinco JSON de ~/Develop/.tmp/c14-costes; honestidad y coherencia del panel confirmadas; cdp-check y cdp-web-check verdes con 20451 px / 567405AB997D13CF",
+      "proxima_accion": "Cerrada"
+    },
+    {
       "id": "A96-DIECINUEVE-PASOS",
       "objetivo": "Bloques con exactamente 19 pasos propios: lista literal de las claves con pasosPropios==19 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar",
       "prioridad": 4,
@@ -5775,6 +5788,19 @@
       "commit_base": "7408c8b1",
       "evidencia": "A210 integrada (ausencia de 133; ventana derivada 125..133 = 0/1/0/0/0/0/0/0/0 con el 1 en ==126; 123 términos = 26/1172 en ambos documentos; dos corridas 546+9 con hashes reproducidos; gate verde)",
       "proxima_accion": "Emitir las claves con pasosPropios==134 (o ausencia) y reconciliar la cadena hasta ==134"
+    },
+    {
+      "id": "A212-CIENTOVEINTICINCO-PASOS-135",
+      "objetivo": "Bloques con exactamente 135 pasos propios: claves con pasosPropios==135 (grupo literal, alcance-por-cierre, patronxk) o ausencia medida, tras el bloque de ==126 y las ausencias 127-134",
+      "prioridad": 4,
+      "dependencias": ["A211-CIENTOVEINTICUATRO-PASOS-134"],
+      "criterios_aceptacion": ["predicado exacto ==135 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliacion 23/818 y total ==11..==135 (26/1172 si ausencia) con dentroDeRango=false", "seccion solo al final de DISENO y del handoff, 0 borrados, 125 terminos si la cadena llega a ==135, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "ce2331a9",
+      "evidencia": "A211 integrada (ausencia de 134, 124 terminos, ventana derivada 126..134 = 1/0/0/0/0/0/0/0/0, gate verde)",
+      "proxima_accion": "Emitir las claves con pasosPropios==135 (o ausencia) y reconciliar la cadena hasta ==135"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

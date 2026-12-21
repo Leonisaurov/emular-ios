@@ -146,8 +146,15 @@ func TestRobustezJPEGDimensionesSOF(t *testing.T) {
 	t.Run("valido4x4", func(t *testing.T) {
 		var buf bytes.Buffer
 		img := image.NewRGBA(image.Rect(0, 0, 4, 4))
-		img.SetRGBA(0, 0, color.RGBA{255, 0, 0, 255})
-		img.SetRGBA(3, 3, color.RGBA{0, 0, 255, 255})
+		for y := 0; y < 4; y++ {
+			for x := 0; x < 4; x++ {
+				if x < 2 {
+					img.SetRGBA(x, y, color.RGBA{255, 0, 0, 255})
+				} else {
+					img.SetRGBA(x, y, color.RGBA{0, 0, 255, 255})
+				}
+			}
+		}
 		if err := jpeg.Encode(&buf, img, nil); err != nil {
 			t.Fatalf("codificar JPEG semilla: %v", err)
 		}
@@ -168,6 +175,26 @@ func TestRobustezJPEGDimensionesSOF(t *testing.T) {
 		if pixeles == 0 || m.Memoria.Rango(pixeles, 4*4*3) == nil {
 			t.Fatalf("puntero a píxeles fuera de memoria: 0x%X", pixeles)
 		}
+		rgb := m.Memoria.Rango(pixeles, 4*4*3)
+		// Aserción de contenido: la semilla tiene la mitad izquierda roja y
+		// la derecha azul. Valores medidos en este mismo camino: (0,0)=
+		// (255,1,2), (1,3)=(252,0,0), (2,0)=(0,3,255), (3,3)=(1,4,255).
+		// Margen ±16 por canal: absorbe el redondeo de YCbCr y el
+		// submuestreo de croma sin acercarse a confundir rojo con azul.
+		const toleranciaRGB = 16
+		comprobarRGB := func(x, y int, esperado [3]uint8) {
+			i := (y*4 + x) * 3
+			for canal, valor := range esperado {
+				obtenido := int(rgb[i+canal])
+				if obtenido < int(valor)-toleranciaRGB || obtenido > int(valor)+toleranciaRGB {
+					t.Errorf("píxel (%d,%d) canal %d = %d, esperado %d ±%d; RGB=%v", x, y, canal, obtenido, valor, toleranciaRGB, rgb)
+				}
+			}
+		}
+		comprobarRGB(0, 0, [3]uint8{255, 0, 0})
+		comprobarRGB(1, 3, [3]uint8{255, 0, 0})
+		comprobarRGB(2, 0, [3]uint8{0, 0, 255})
+		comprobarRGB(3, 3, [3]uint8{0, 0, 255})
 		if m.GanchosJpeg != 1 || m.GanchosFallo != 0 {
 			t.Fatalf("GanchosJpeg=%d GanchosFallo=%d, esperado 1 y 0", m.GanchosJpeg, m.GanchosFallo)
 		}

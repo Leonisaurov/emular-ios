@@ -22975,3 +22975,10 @@
 - Comando: `git` (commits ya en main); `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`; el crítico además ambos tests con `env IOS_TIMER_EVENTS=1` y `env IOS_HEAP_CANARIO=1`, y `-run` con `IOS_MEM_VENTANAS=3`.
 - Salida: `ok nucleo/maquina 0.565s` (mi pasada); crítico `ok nucleo/maquina 0.363s`, Caso A `PASS 0.166s`, Caso B `PASS 0.069s`; `gofmt=0`.
 - Estado: HECHO (E4). Siguiente vía: E5 en curso; A216 (==139) en curso.
+
+### 2026-12-21 05:10 — A216 integrada (ausencia de ==139); A217 asignada
+- Objetivo: integrar A216 tras crítica APROBAR sin condiciones.
+- Hecho: cherry-pick `79e8f359`+`44f08f26`+`40234cf7` (aditivo 80+140+141, 0 borrados) → `main` (`e2f967c0`..`f7c6bf6c`). Resultado: **ausencia medida de ==139** (552+9 líneas, controles intactos, sin bloque), reconciliación 23/818 y 26/1172 en **129 términos**, ventana derivada `131..139` toda a cero con el último 1 comprobado en ==126. El crítico **APROBÓ sin condiciones**: re-ejecutó dos corridas propias, parseó el histograma (126=1, 127–139=0), verificó la ventana derivada, los 129 términos y etiquetas en ambos documentos, los tres hashes con la convención declarada (`f64085dd…`, `e5cfc73d…`, `9ffc9f5c…`), 0 borrados/secciones al final y gate verde. Gate en destino `1.061s/0.011s`. Creada A217 (==140).
+- Comando: `git cherry-pick 79e8f359 44f08f26 40234cf7`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: tres commits aplicados; `ok nucleo/recompilador 1.061s`, `ok nucleo/cpu 0.011s`.
+- Estado: HECHO. Siguiente vía: A217 en curso; E5 en curso.

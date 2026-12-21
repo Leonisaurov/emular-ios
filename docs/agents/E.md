@@ -688,8 +688,12 @@ registra `Longitud: longitud` (`dyld.go:3187-3188`).
 El tamaño reservado **no cambia** para peticiones habituales: `malloc(8)`
 reservaba `alinearHeap(8+16)=32` y ahora `alinearHeap(8)+16=32`. Sólo `malloc(0)`
 pasa de 16 a 32 bytes (antes no cabía el canario: `alinearHeap(0)=16` es caso
-especial en `heap.go:36-42`). Sin el flag (`heapCanario=false`) el camino es
-byte a byte idéntico al anterior. Por eso `TestMemoriaHeapBloquesCanario`
+especial en `heap.go:36-42`). Sin el flag (`heapCanario=false`) la memoria y
+el tamaño reservado son idénticos a los anteriores (re-alineado incluido),
+pero el evento de diagnóstico `hle` de `calloc` imprime ahora la longitud ya
+alineada (`longitud := alinearHeap(uint32(total))`, `dyld.go:3168` y `:3190`),
+así que `calloc(8,1)` registra `calloc 16` donde antes registraba `calloc 8`;
+es solo texto de diagnóstico, no cambia la memoria ni la reserva. Por eso `TestMemoriaHeapBloquesCanario`
 (E4) no agotó su heap de 4 MiB: siguen siendo 32 bytes por bloque. El valor
 registrado en `Longitud` baja de 32 a 16 para `malloc(8)`: es el cambio de
 semántica buscado (`datos` = 16, `canario` = 16) y `BloqueDe`/el volcado de
@@ -760,3 +764,9 @@ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./maquina
 Sin ENOSPC. Árbol limpio tras los tres commits (test, arreglo, documentación);
 el `git status -sb` literal de entrega está en el informe. Sin push y sin
 tocar `docs/BACKLOG.json` ni `docs/REGISTRO.md`.
+
+**E6 sigue pendiente:** E5 no resuelve la acumulación del registro `heapBloques`
+detectada en E4 (`TestMemoriaHeapBloquesCanario` sigue marcando
+`FUGA/ACUMULACIÓN SOSTENIDA en el registro heapBloques`: `append` en
+`malloc`/`calloc` sin retirada en `_free`); se mantiene como tarea separada
+**E6** para acotar ese registro sin romper `CanariosRotos`/`BloqueDe`.

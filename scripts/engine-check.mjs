@@ -5,8 +5,14 @@ import { readFile } from 'node:fs/promises';
 // muestra registros, memoria y desensamblado procedentes del emulador.
 // Uso: node scripts/engine-check.mjs [url]
 const url = process.argv[2] || 'http://127.0.0.1:8766/';
+const origen = new URL(url).origin;
 const targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
-const page = targets.find((t) => t.type === 'page');
+// La primera pestaña puede no ser la del proyecto: se elige la del origen
+// pedido y solo si no existe se cae a la primera (el script navega a url).
+const page = targets.find((t) => {
+  if (t.type !== 'page') return false;
+  try { return new URL(t.url).origin === origen; } catch { return false; }
+}) || targets.find((t) => t.type === 'page');
 if (!page) throw new Error('No hay target de tipo page en 9222/json/list');
 
 const ws = new WebSocket(page.webSocketDebuggerUrl);

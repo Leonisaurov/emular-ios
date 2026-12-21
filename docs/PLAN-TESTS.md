@@ -601,3 +601,47 @@ Gate: `go build ./cmd/ipaejecutar ./cmd/engine` exit 0; `go test -count=1 -p 1
 → `ok 0.132s` (con `TestMemoriaIPARealTimerEventos` en SKIP por falta de
 `IOS_TIMER_EVENTS`); `gofmt -l` sin salida y `go vet ./maquina` sin avisos.
 Salidas literales completas en `docs/agents/E.md` §«E5».
+
+### 10.9 E6 — registro de bloques canario acotado
+
+**Semántica probada.** `heapBloques` contiene solo bloques vivos (datos +
+canario). `free` retira la entrada incluso con asignador bump: `liberarHeap`
+(`maquina/heap.go:142-151`) llama a `olvidarBloqueCanario` antes del `return`
+de bump; el `realloc` bump retira el bloque abandonado en `heap.go:185` y el de
+mapa lo retira vía `liberarHeap`. El borrado es O(1) amortizado por intercambio
+con el último más índice `map[uint32]int` (`Dir→posición`, `maquina.go:311`,
+`heap.go:110-137`). `CanariosRotos` sigue siendo evidencia histórica de hasta
+8 copias y `comprobarCanarios` detecta canarios rotos de bloques vivos;
+`BloqueDe` (`maquina.go:420`) devuelve `datos`/`canario` para vivos y `fuera`
+para liberados, contrato que ya usa el volcado de `IOS_FAULT`.
+
+**Tests nuevos** (`maquina/heap_canario_registro_test.go`): (i) 5.000 ciclos
+malloc/free con máximo 1 vivo e índice coherente; reutilización de dirección
+en modo mapa; (ii) canario roto de bloque vivo detectado y copia histórica
+conservada tras `free`; (iii) `BloqueDe` datos/canario/fuera; (iv) 20.000
+ciclos en **8,18 ms** (408,8 ns/ciclo), descartando el coste cuadrático;
+`realloc` en bump y en mapa deja registro e índice vacíos. Se ajustó la
+comprobación de cordura de `memoria_ipa_canario_test.go:210-225`, que exigía
+lo contrario, y se añadió el pico de vivos por ventana como métrica
+informativa (`:282`), sin alterar la serie del criterio.
+
+**Antes/después** (mismo comando que 10.7/10.8,
+`IOS_HEAP_CANARIO=1 go test -count=1 -p 1 -run '^TestMemoriaHeapBloquesCanario$'
+-v -timeout 300s ./maquina`): antes 12 → 1.200.012 bytes y 1 → 100.001 bloques
+en 5 ventanas, veredicto `FUGA/ACUMULACIÓN SOSTENIDA`; después 0 bytes en cada
+ventana, pico `[1 1 1 1 1]` (12 bytes), veredicto `crecimiento estable`. Duración
+de la medición 36,30 ms antes y 41,41 ms después.
+
+**Gate:** `go test -count=1 -p 1 ./maquina` → `ok 0.357s`; con canario
+`-run 'Canario|Memoria'` → `ok 0.121s` (13 tests PASS, IPA real en SKIP);
+`go build ./cmd/ipaejecutar ./cmd/engine` y `go vet ./maquina` exit 0;
+`gofmt -l` sin salida en los cinco archivos tocados (`maquina.go` tenía deriva
+preexistente de alineación en HEAD y se normalizó, sin cambios semánticos).
+Salidas literales completas en `docs/agents/E.md` §«E6».
+
+**Fuera de alcance:** el bloque nuevo de `realloc` sigue sin canario y un
+`realloc` in situ puede pisar el canario del bloque registrado (limitaciones de
+E5, no agravadas); `heapRotos` no se purga al liberar; no se midió la IPA real
+con `IOS_TIMER_EVENTS=1` (no disponible aquí). El mapa de índice no reduce su
+tabla de buckets al vaciarse, pero su tamaño depende de los vivos
+simultáneos, no del total de asignaciones.

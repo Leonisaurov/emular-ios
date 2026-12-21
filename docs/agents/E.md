@@ -770,3 +770,167 @@ detectada en E4 (`TestMemoriaHeapBloquesCanario` sigue marcando
 `FUGA/ACUMULACIÓN SOSTENIDA en el registro heapBloques`: `append` en
 `malloc`/`calloc` sin retirada en `_free`); se mantiene como tarea separada
 **E6** para acotar ese registro sin romper `CanariosRotos`/`BloqueDe`.
+
+(El párrafo anterior es el estado histórico al cerrar E5. La sección E6 de abajo
+lo sustituye: E6 quedó completado el 2026-12-21.)
+
+## E6 — registro de bloques canario acotado (2026-12-21)
+
+### Semántica decidida (antes de codificar)
+
+`heapBloques` pasa a contener **solo bloques vivos** (datos + canario). La
+entrada se retira al liberar el bloque, de modo que el registro mide el estado
+actual y no el histórico de asignaciones. Decisiones derivadas:
+
+- `_free`, `__ZdlPv` y `__ZdaPv` convergen en `liberarHeap`
+  (`maquina/heap.go:142`). La retirada se hace ahí, **antes** del `return` de
+  bump (`heap.go:150-152`): con el asignador bump no hay reclamación física,
+  pero el bloque está conceptualmente liberado y su canario ya no debe
+  vigilarse. Un único punto cubre las tres rutas y el `realloc` del mapa.
+- `realloc`: en la rama bump (`heap.go:165-186`) no se pasa por `liberarHeap`,
+  así que se retira explícitamente el bloque anterior abandonado
+  (`heap.go:185`); en la rama de mapa lo retira el `liberarHeap` de
+  `heap.go:213`. El bloque **nuevo** de `realloc` sigue sin registro ni canario:
+  `redimensionarHeap` reserva directamente y no pasa por la ruta HLE
+  `malloc`/`calloc`. Es una limitación preexistente de E5 (no agravada) y queda
+  documentada, no se cambia aquí porque alteraría la calibración de la build
+  iPhone.
+- `heapRotos` (`maquina.go:312`) sigue siendo un registro **histórico** de
+  corrupción detectada: son copias, máximo 8, y no se borran al liberar el
+  bloque (se conserva la evidencia). `comprobarCanarios` (`maquina.go:437`)
+  sigue recorriendo solo bloques vivos y detecta igual un canario roto nuevo.
+- `BloqueDe` (`maquina.go:420-435`) devuelve `datos`/`canario` para bloques
+  vivos y `fuera` para un puntero ya liberado. El volcado de `IOS_FAULT`
+  (`cmd/ipaejecutar/main.go:2868`) ya imprime la cadena devuelta, así que no
+  hubo que tocarlo.
+
+### Coste
+
+`map[uint32]int` (`Dir → posición`, `maquina.go:311`) y borrado por
+**intercambio con el último** actualizando su índice
+(`olvidarBloqueCanario`, `heap.go:122-137`): **O(1) amortizado por `free`**,
+frente a la búsqueda lineal que haría cuadrática una serie de
+`malloc`/`free`. Un puntero ausente (`free(NULL)`, ajeno al heap o sin canario)
+no hace nada. `registrarBloqueCanario` (`heap.go:110-118`) centraliza los dos
+`append` que antes había en `dyld.go:3151` y `:3188`. `BloqueDe` y
+`comprobarCanarios` siguen siendo O(vivos), pero `vivos` ya no crece con el
+total de asignaciones de la sesión.
+
+### Arreglo y tests
+
+- `maquina/heap.go:110-151`, `:185`; `maquina/maquina.go:310-312`, `:420-424`;
+  `maquina/dyld.go:3151`, `:3188`.
+- `maquina/heap_canario_registro_test.go` (nuevo, 6 tests): 5.000 ciclos con
+  registro acotado a 1 vivo e índice coherente; reutilización de dirección con
+  asignador de mapa; canario roto detectado en bloque vivo y evidencia
+  histórica conservada tras `free`; `BloqueDe` datos/canario/fuera; 20.000
+  ciclos en **8,18 ms** (408,8 ns/ciclo) frente a segundos del enfoque O(n);
+  `realloc` en bump y en mapa deja el registro vacío.
+- `maquina/memoria_ipa_canario_test.go:210-225`: la comprobación de cordura
+  exigía que `_free` **no** borrara el registro; ahora exige `heapBloques=0` e
+  `índice=0`. El criterio y la tabla no se tocaron. Se añadió una línea
+  informativa de **pico de bloques vivos por ventana** (`:230-232`, `:282-285`)
+  que no entra en la serie que decide el veredicto: al medir siempre tras
+  liberar, la tabla queda a cero y no mostraría que el tope son los vivos.
+
+### Antes (E4, registrado arriba; comando literal)
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 -run '^TestMemoriaHeapBloquesCanario$' -v -timeout 300s ./maquina
+
+=== RUN   TestMemoriaHeapBloquesCanario
+    memoria_ipa_canario_test.go:262: canario=IOS_HEAP_CANARIO=1 sizeof(BloqueHeap)=12 bytes bloques/ventana=20000 ventanas=5 pasos/ventana=200000 duración=36.301969ms
+    memoria_ipa_canario_test.go:264: ventana | pasos     | bloques*12 | HeapObjs | TotalAlloc | NumGC | diag | SVCs | msgs | heapMapa | bloques | cola | marcos
+    memoria_ipa_canario_test.go:264:       0 |         0 |        12 bytes |      564 |      16434 KiB |     4 |    8 |    0 |    0 |        0 |       1 |    0 |      0
+    memoria_ipa_canario_test.go:264:       1 |    200000 |    240012 bytes |     4654 |      18872 KiB |     6 | 4096 |    0 |    0 |        0 |   20001 |    0 |      0
+    memoria_ipa_canario_test.go:264:       2 |    400000 |    480012 bytes |     4656 |      21148 KiB |     8 | 4096 |    0 |    0 |        0 |   40001 |    0 |      0
+    memoria_ipa_canario_test.go:264:       3 |    600000 |    720012 bytes |     4656 |      22745 KiB |    10 | 4096 |    0 |    0 |        0 |   60001 |    0 |      0
+    memoria_ipa_canario_test.go:264:       4 |    800000 |    960012 bytes |     4656 |      25701 KiB |    12 | 4096 |    0 |    0 |        0 |   80001 |    0 |      0
+    memoria_ipa_canario_test.go:264:       5 |   1000000 |   1200012 bytes |     4656 |      28026 KiB |    14 | 4096 |    0 |    0 |        0 |  100001 |    0 |      0
+    memoria_ipa_canario_test.go:265: HeapAlloc de Go por ventana (KiB): [10335 10847 11143 11295 11727 12024]
+    memoria_ipa_canario_test.go:268: VEREDICTO DEL CRITERIO: FUGA/ACUMULACIÓN SOSTENIDA en el registro heapBloques (crecimiento monotónico y sostenido por encima de 131072 bytes en las tres últimas ventanas). CAUSA LOCALIZADA: dyld.go:3143 y dyld.go:3176 hacen append en malloc/calloc; dyld.go:3180-3182 (_free) no elimina entradas. No es fuga del heap simulado: heapMapa=0, heapGo=12024 KiB; es un registro de diagnóstico append-only.
+--- PASS: TestMemoriaHeapBloquesCanario (0.04s)
+PASS
+ok  	nucleo/maquina	0.040s
+```
+
+### Después (mismo comando literal)
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 -run '^TestMemoriaHeapBloquesCanario$' -v -timeout 300s ./maquina
+
+=== RUN   TestMemoriaHeapBloquesCanario
+    memoria_ipa_canario_test.go:272: canario=IOS_HEAP_CANARIO=1 sizeof(BloqueHeap)=12 bytes bloques/ventana=20000 ventanas=5 pasos/ventana=200000 duración=41.410839ms
+    memoria_ipa_canario_test.go:274: ventana | pasos     | bloques*12 | HeapObjs | TotalAlloc | NumGC | diag | SVCs | msgs | heapMapa | bloques | cola | marcos
+    memoria_ipa_canario_test.go:274:       0 |         0 |         0 bytes |      560 |      16429 KiB |     4 |    8 |    0 |    0 |        0 |       0 |    0 |      0
+    memoria_ipa_canario_test.go:274:       1 |    200000 |         0 bytes |     4651 |      17701 KiB |     6 | 4096 |    0 |    0 |        0 |       0 |    0 |      0
+    memoria_ipa_canario_test.go:274:       2 |    400000 |         0 bytes |     4653 |      18561 KiB |     8 | 4096 |    0 |    0 |        0 |       0 |    0 |      0
+    memoria_ipa_canario_test.go:274:       3 |    600000 |         0 bytes |     4660 |      19427 KiB |    10 | 4096 |    0 |    0 |        0 |       0 |    0 |      0
+    memoria_ipa_canario_test.go:274:       4 |    800000 |         0 bytes |     4660 |      20287 KiB |    12 | 4096 |    0 |    0 |        0 |       0 |    0 |      0
+    memoria_ipa_canario_test.go:274:       5 |   1000000 |         0 bytes |     4660 |      21148 KiB |    14 | 4096 |    0 |    0 |        0 |       0 |    0 |      0
+    memoria_ipa_canario_test.go:275: HeapAlloc de Go por ventana (KiB): [10330 10554 10554 10560 10560 10560]
+    memoria_ipa_canario_test.go:282: Pico de bloques vivos por ventana: [1 1 1 1 1] (máximo 1 = 12 bytes): el registro está acotado a los vivos
+    memoria_ipa_canario_test.go:293: VEREDICTO DEL CRITERIO: crecimiento estable en heapBloques (no se demuestra acumulación sostenida): ventana 3: incremento 0 bytes (margen 131072 bytes, anterior 0 bytes)
+--- PASS: TestMemoriaHeapBloquesCanario (0.04s)
+PASS
+ok  	nucleo/maquina	0.047s
+```
+
+De 12 → 1.200.012 bytes (100.001 bloques) en 5 ventanas a 0 bytes en cada
+frontera con pico de 1 bloque vivo (12 bytes). Cambio de veredicto:
+`FUGA/ACUMULACIÓN SOSTENIDA` → `crecimiento estable`.
+
+### Gate
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina
+ok  	nucleo/maquina	0.357s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 -run 'Canario|Memoria' -v ./maquina
+--- PASS: TestRegistroCanarioSoloBloquesVivos (0.00s)
+--- PASS: TestRegistroCanarioMapaReutilizaDireccion (0.00s)
+--- PASS: TestRegistroCanarioRotoBloqueVivo (0.00s)
+--- PASS: TestRegistroCanarioBloqueDeVivoYLibre (0.00s)
+--- PASS: TestRegistroCanarioRendimiento (0.01s)
+--- PASS: TestRegistroCanarioRealloc (0.00s)
+--- PASS: TestCanarioHeapMallocNoSolapaSiguienteBloque (0.00s)
+--- PASS: TestCanarioHeapCallocCanarioDentroDelBloque (0.00s)
+--- PASS: TestMemoriaHLE (0.00s)
+--- SKIP: TestMemoriaIPARealTimerEventos (0.00s)  [sin IOS_TIMER_EVENTS]
+--- PASS: TestMemoriaHeapBloquesCanario (0.04s)
+--- PASS: TestMemoriaSesionLarga (0.06s)
+--- PASS: TestCriterioFugaMemoria (0.00s)
+PASS
+ok  	nucleo/maquina	0.121s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build ./cmd/ipaejecutar ./cmd/engine
+(sin salida, exit 0)
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./maquina
+(sin salida, exit 0)
+
+gofmt -l maquina/maquina.go maquina/heap.go maquina/dyld.go maquina/memoria_ipa_canario_test.go maquina/heap_canario_registro_test.go
+(sin salida)
+```
+
+`maquina.go` ya venía con deriva de `gofmt` en HEAD (tres bloques de
+alineación de comentarios, líneas 260, 322 y 382; verificado con
+`git show HEAD:maquina/maquina.go > … && gofmt -d …`). Se aplicó `gofmt`
+completo a ese archivo para dejar `gofmt -l` limpio: solo realineación, sin
+cambios semánticos. Sin ENOSPC (`df -h /data`: 1,2 GiB libres, 95 %). Sin push
+y sin tocar `docs/BACKLOG.json` ni `docs/REGISTRO.md`.
+
+### Qué queda fuera
+
+- `realloc` no escribe canario en el bloque nuevo y, si crece **in situ** dentro
+  de la reserva, puede pisar el canario del bloque ya registrado: diagnóstico
+  incompleto preexistente de E5, no agravado por E6; cambiarlo alteraría la
+  build iPhone.
+- `CanariosRotos` sigue limitado a 8 copias históricas y no se depura al
+  liberar; es evidencia intencionada, no acumulación del registro de vivos.
+- No se mide IPA real con `IOS_TIMER_EVENTS=1` (sin la IPA de referencia en
+  este entorno): el caso A de E4 queda como estaba.
+- `heapIndice` es un mapa de Go: su tabla de buckets no se reduce al vaciarse,
+  pero su tamaño queda acotado por el máximo de bloques **simultáneamente**
+  vivos, no por el total de asignaciones; no aparece en la serie decidida
+  (`len(heapBloques)*12`).

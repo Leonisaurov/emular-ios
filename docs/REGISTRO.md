@@ -23122,3 +23122,10 @@
 - Comando: `git cherry-pick c7d48257 99369dee 15c14215`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; script de normalización y parseo sobre `~/Develop/.tmp/a223-moGR4e/`.
 - Salida: gate `ok nucleo/recompilador 0.946s`, `ok nucleo/cpu 0.010s`; `lineas 559 559 crudo distintas 116 norm distintas 0 stderr igual True`; `resumen igual crudo True sha dbfc0c60ba1b710e`; `a223 n 136 136 suma 26 1172 prefix c/p True True last 0 0`.
 - Estado: HECHO (A223). Siguiente vía: A224 en curso; frentes E/V sin pendientes.
+
+### 2026-12-21 14:35 — A224 integrada (ausencia de ==147); A225 asignada
+- Objetivo: integrar A224 tras crítica APROBAR y verificar el determinismo no bloqueante.
+- Hecho: **A224 integrada** (`3aa9e4a9`..`85cadbcf`, aditivo 80+177+177, 0 borrados) en `main`. El crítico **APROBÓ** (sin condiciones bloqueantes): corrida propia 560/9, predicado `!=147` y comentario correcto, ausencia 0/0, controles (229/true, 103/1663693, 34), histograma 117 campos suma 26, 126=1 y 127–147=0, rango 23/818, ventana `138..147` a cero, 137 términos, 4 hashes (`fae349ab…`/`886cfa90…`/`08141b0d…`/`9ffc9f5c…`), 0 borrados, A223 intacta, gate y `gofmt` limpios; dejó como no bloqueante confirmar determinismo en integración. **Verificado por mí** sobre `~/Develop/.tmp/a224/salida{1,2}`: **560/560 líneas, 116 crudas distintas, 0 normalizadas**, stderr idéntico, `A224_RESUMEN` idéntico en crudo (`fae349ab371c47f3`). Gate en destino `0.978s`/`0.010s`. Creada **A225** (==148).
+- Comando: `git cherry-pick 71d760fe 9f07c04f 3606574a`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; normalización sobre `~/Develop/.tmp/a224/`.
+- Salida: gate `ok nucleo/recompilador 0.978s`, `ok nucleo/cpu 0.010s`; `lineas 560 560 crudo 116 norm 0 stderr igual True`; `resumen igual True sha fae349ab371c47f3`.
+- Estado: HECHO (A224). Siguiente vía: A225 en curso.

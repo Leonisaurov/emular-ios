@@ -60,7 +60,7 @@ func comprobarBloqueCanario(t *testing.T, m *Maquina, dir, datos, lr uint32) {
 		t.Errorf("LR registrado=0x%X, esperado 0x%X", m.heapBloques[i].LR, lr)
 	}
 	for k := uint32(0); k < 16; k++ {
-		if got := m.Memoria.Leer8(dir+datos+k); got != patronCanario {
+		if got := m.Memoria.Leer8(dir + datos + k); got != patronCanario {
 			t.Errorf("canario[%d] en 0x%X = 0x%X, esperado 0x%X", k, dir+datos+k, got, patronCanario)
 		}
 	}

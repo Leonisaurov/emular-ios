@@ -3317,7 +3317,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Registros.R[0] = encontrado
 	case "_realloc":
 		anterior := m.Registros.R[0]
-		nuevo := m.redimensionarHeap(anterior, m.Registros.R[1])
+		nuevo := m.redimensionarHeap(anterior, m.Registros.R[1], m.Registros.R[14])
 		if nuevo == 0 && depurarRealloc {
 			fmt.Fprintf(os.Stderr, "REALLOC-FALLO paso=%d anterior=0x%X n=%d fin=0x%X lr=0x%X\n",
 				m.Pasos, anterior, m.Registros.R[1], m.Memoria.Tamano(), m.Registros.R[14])

@@ -166,9 +166,20 @@ func (m *Maquina) liberarHeap(dir uint32) {
 	}
 }
 
-// redimensionarHeap implementa realloc: conserva el bloque si crece dentro de
-// su sitio o reserva uno nuevo y copia los bytes vivos.
-func (m *Maquina) redimensionarHeap(dir, n uint32) uint32 {
+// redimensionarHeap implementa realloc. Sin heapCanario va por el camino
+// histórico, byte a byte igual que antes de E7. Con canario (E7) reserva
+// datos+16, copia solo los datos viejos y registra el bloque nuevo: lr es el
+// LR de la llamada, que se usa cuando el bloque anterior no está registrado.
+func (m *Maquina) redimensionarHeap(dir, n, lr uint32) uint32 {
+	if !heapCanario {
+		return m.redimensionarHeapHistorico(dir, n)
+	}
+	return m.reallocConCanario(dir, n, lr)
+}
+
+// redimensionarHeapHistorico conserva la semántica pre-E7 del camino normal:
+// ninguna reserva, copia o traza cambia cuando el canario está desactivado.
+func (m *Maquina) redimensionarHeapHistorico(dir, n uint32) uint32 {
 	if dir == 0 {
 		return m.reservarHeap(n)
 	}
@@ -186,8 +197,8 @@ func (m *Maquina) redimensionarHeap(dir, n uint32) uint32 {
 		}
 		// E6: el bump no pasa por liberarHeap; el bloque anterior queda
 		// abandonado. Se retira del registro para no vigilar su canario.
-		// El bloque nuevo no se registra: realloc no pasa por la ruta HLE
-		// malloc/calloc que escribe canarios (limitación preexistente, E5).
+		// Esta función solo se alcanza sin canario (E7); reallocConCanario
+		// registra el bloque nuevo cuando el diagnóstico está activo.
 		m.olvidarBloqueCanario(dir)
 		return nuevo
 	}
@@ -217,6 +228,55 @@ func (m *Maquina) redimensionarHeap(dir, n uint32) uint32 {
 		m.Memoria.Escribir8(nuevo+k, m.Memoria.Leer8(dir+k))
 	}
 	m.liberarHeap(dir)
+	return nuevo
+}
+
+// reallocConCanario es la rama de realloc con IOS_HEAP_CANARIO=1 (E7).
+// Siempre reubica: reutilizar el sitio en el mapa obligaría a mover el
+// canario y a encoger el bloque de heapMapa, y en un crecimiento dejaría los
+// 0xC5 viejos dentro de los datos. Asignar uno nuevo mantiene una sola
+// invariante (datos + 16 bytes de canario al final) en bump y en mapa, sin
+// cambiar el índice Dir→posición: olvidar y registrar son O(1).
+//
+// La longitud anterior solo se conoce si dir está en el registro; un puntero
+// ajeno o ya liberado se trata como asignación nueva (sin copia, para no leer
+// canarios ni memoria fuera del bloque) y se documenta así. El LR heredado
+// del bloque viejo se conserva; si no hay bloque viejo, se usa el LR de la
+// llamada que pasa dyld.go.
+func (m *Maquina) reallocConCanario(dir, n, lr uint32) uint32 {
+	datos := alinearHeap(n)
+	datosViejos := uint32(0)
+	lrViejo := lr
+	if dir != 0 {
+		if i, ok := m.heapIndice[dir]; ok && i >= 0 && i < len(m.heapBloques) &&
+			m.heapBloques[i].Dir == dir {
+			datosViejos = m.heapBloques[i].Longitud
+			lrViejo = m.heapBloques[i].LR
+		}
+	}
+
+	nuevo := m.reservarHeap(datos + 16)
+	if nuevo == 0 {
+		// realloc fallido: el bloque anterior sigue intacto y registrado.
+		return 0
+	}
+	copia := datosViejos
+	if copia > datos {
+		copia = datos
+	}
+	for k := uint32(0); k < copia; k++ {
+		m.Memoria.Escribir8(nuevo+k, m.Memoria.Leer8(dir+k))
+	}
+	for k := uint32(0); k < 16; k++ {
+		m.Memoria.Escribir8(nuevo+datos+k, patronCanario)
+	}
+	m.olvidarBloqueCanario(dir)
+	if !m.heapEsBump() && nuevo != dir {
+		// En el mapa el bloque viejo se reclama; si la dirección se reutilizó
+		// (puntero ya liberado), liberarla ahora soltaría el bloque nuevo.
+		m.liberarHeap(dir)
+	}
+	m.registrarBloqueCanario(nuevo, datos, lrViejo)
 	return nuevo
 }
 

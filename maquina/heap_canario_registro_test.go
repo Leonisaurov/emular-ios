@@ -251,9 +251,11 @@ func TestRegistroCanarioDirDuplicado(t *testing.T) {
 	t.Logf("Dir duplicada: una sola entrada, swap y free coherentes (%d vivos)", len(m.heapBloques))
 }
 
-// realloc retira el bloque anterior del registro en ambas ramas (bump y mapa).
-// El bloque nuevo no se registra: realloc no pasa por la ruta HLE que escribe
-// canarios (limitación preexistente de E5, no agravada por E6).
+// realloc (E7) retira el bloque anterior y registra el nuevo en ambas ramas
+// (bump y mapa), con Longitud=datos y canario dentro de la reserva. Antes de
+// E7 el registro quedaba vacío: aquí se fija la semántica corregida; el
+// contrato detallado (copia, crecimiento, encogido) está en
+// heap_canario_realloc_test.go.
 func TestRegistroCanarioRealloc(t *testing.T) {
 	defer conCanario(t)()
 
@@ -279,13 +281,18 @@ func TestRegistroCanarioRealloc(t *testing.T) {
 			if nuevo == 0 {
 				t.Fatal("realloc devolvió 0")
 			}
-			if len(m.heapBloques) != 0 || len(m.heapIndice) != 0 {
-				t.Fatalf("tras realloc: heapBloques=%d índice=%d, esperado 0/0",
-					len(m.heapBloques), len(m.heapIndice))
+			if len(m.heapBloques) != 1 || len(m.heapIndice) != 1 ||
+				m.heapBloques[0].Dir != nuevo || m.heapIndice[nuevo] != 0 {
+				t.Fatalf("tras realloc: bloques=%v índice=%v, esperado solo 0x%X",
+					m.heapBloques, m.heapIndice, nuevo)
+			}
+			if m.heapBloques[0].Longitud != 0x40 {
+				t.Errorf("Longitud=%d, esperado datos=0x40", m.heapBloques[0].Longitud)
 			}
 			if blk, donde := m.BloqueDe(anterior); donde != "fuera" || blk.Dir != 0 {
 				t.Fatalf("BloqueDe(bloque anterior 0x%X)=%v/%s, esperado fuera", anterior, blk, donde)
 			}
+			comprobarBloqueCanario(t, m, nuevo, 0x40, 0)
 			t.Logf("%s: realloc 0x%X -> 0x%X; registro=%d índice=%d",
 				caso.nombre, anterior, nuevo, len(m.heapBloques), len(m.heapIndice))
 		})

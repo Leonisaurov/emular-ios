@@ -108,6 +108,12 @@ func (m *Maquina) reservarHeap(n uint32) uint32 {
 // mantiene el índice Dir→posición. E6: heapBloques contiene solo bloques vivos,
 // así que el registro deja de crecer con el total histórico de asignaciones.
 func (m *Maquina) registrarBloqueCanario(dir, longitud, lr uint32) {
+	// C2: si la Dir ya estaba registrada (doble registro por una ruta
+	// inesperada), retirar primero su entrada: olvidarBloqueCanario quita por
+	// intercambio con el último y corrige su índice, O(1). Sin esto el mapa
+	// apuntaría a la copia nueva y la vieja quedaría huérfana en el slice,
+	// sin poder limpiarse al liberar.
+	m.olvidarBloqueCanario(dir)
 	if m.heapIndice == nil {
 		m.heapIndice = make(map[uint32]int)
 	}

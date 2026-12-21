@@ -197,6 +197,60 @@ func TestRegistroCanarioRendimiento(t *testing.T) {
 	}
 }
 
+// C2: registrar dos veces la misma Dir no debe dejar entradas huérfanas. El
+// guard de registrarBloqueCanario retira la anterior con swap por el último
+// (O(1)), incluso si la Dir duplicada no era la última del slice.
+func TestRegistroCanarioDirDuplicado(t *testing.T) {
+	m := registroCanarioMaquina(t, false)
+
+	// Caso simple: una sola Dir registrada dos veces (la segunda gana).
+	m.registrarBloqueCanario(0x2000, 0x10, 0x8000)
+	m.registrarBloqueCanario(0x2000, 0x20, 0x9000)
+	if len(m.heapBloques) != 1 || len(m.heapIndice) != 1 ||
+		m.heapBloques[0].Dir != 0x2000 || m.heapBloques[0].Longitud != 0x20 ||
+		m.heapIndice[0x2000] != 0 {
+		t.Fatalf("doble registro: bloques=%v índice=%v, esperada una sola entrada 0x2000/0x20",
+			m.heapBloques, m.heapIndice)
+	}
+	m.olvidarBloqueCanario(0x2000)
+	if len(m.heapBloques) != 0 || len(m.heapIndice) != 0 {
+		t.Fatalf("tras olvidar: bloques=%v índice=%v, esperado vacío", m.heapBloques, m.heapIndice)
+	}
+
+	// Duplicar la Dir del MEDIO fuerza el swap con el último: el desplazado
+	// debe conservar su índice y la Dir duplicada debe quedar una sola vez.
+	m.registrarBloqueCanario(0x1000, 0x10, 1)
+	m.registrarBloqueCanario(0x2000, 0x10, 2)
+	m.registrarBloqueCanario(0x3000, 0x10, 3)
+	m.registrarBloqueCanario(0x2000, 0x30, 4)
+	if len(m.heapBloques) != 3 || len(m.heapIndice) != 3 {
+		t.Fatalf("doble registro con vivos: bloques=%d índice=%d, esperado 3/3: %v",
+			len(m.heapBloques), len(m.heapIndice), m.heapBloques)
+	}
+	for dir, i := range m.heapIndice {
+		if i < 0 || i >= len(m.heapBloques) || m.heapBloques[i].Dir != dir {
+			t.Fatalf("índice incoherente Dir=0x%X -> %d: %v", dir, i, m.heapBloques)
+		}
+	}
+	if got := m.heapBloques[m.heapIndice[0x2000]].Longitud; got != 0x30 {
+		t.Fatalf("longitud re-registrada=0x%X, esperado 0x30", got)
+	}
+	if m.heapIndice[0x3000] != 1 || m.heapBloques[1].Dir != 0x3000 {
+		t.Fatalf("swap rompió el índice del desplazado: %v / %v", m.heapIndice, m.heapBloques)
+	}
+	m.olvidarBloqueCanario(0x2000)
+	if len(m.heapBloques) != 2 || len(m.heapIndice) != 2 {
+		t.Fatalf("tras olvidar duplicado: bloques=%d índice=%d, esperado 2/2: %v",
+			len(m.heapBloques), len(m.heapIndice), m.heapBloques)
+	}
+	for dir, i := range m.heapIndice {
+		if i < 0 || i >= len(m.heapBloques) || m.heapBloques[i].Dir != dir {
+			t.Fatalf("índice incoherente tras free Dir=0x%X -> %d: %v", dir, i, m.heapBloques)
+		}
+	}
+	t.Logf("Dir duplicada: una sola entrada, swap y free coherentes (%d vivos)", len(m.heapBloques))
+}
+
 // realloc retira el bloque anterior del registro en ambas ramas (bump y mapa).
 // El bloque nuevo no se registra: realloc no pasa por la ruta HLE que escribe
 // canarios (limitación preexistente de E5, no agravada por E6).

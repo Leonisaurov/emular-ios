@@ -1042,6 +1042,19 @@ func TestHeapPorEncimaDeSegmentos(t *testing.T) {
 	}
 }
 
+// avanceReservaHLE es el avance real del heap simulado al reservar datos bytes.
+// Con IOS_HEAP_CANARIO=1 el stub malloc/calloc reserva además los 16 bytes del
+// canario AL FINAL del bloque (E5, dyld.go:3130-3138 y :3170-3172), así que el
+// heap avanza alineado+16. La expectativa condicional valida ambos modos en vez
+// de desactivar el canario en estos tests.
+func avanceReservaHLE(datos uint32) uint32 {
+	avance := alinearHeap(datos)
+	if heapCanario {
+		avance += 16
+	}
+	return avance
+}
+
 func TestOperatorNewHLE(t *testing.T) {
 	m := Nueva(0x10000)
 	heapInicial := m.heap
@@ -1049,10 +1062,11 @@ func TestOperatorNewHLE(t *testing.T) {
 	if err := m.Llamar("__Znwm"); err != nil {
 		t.Fatalf("operator new: %v", err)
 	}
-	// El asignador alinea a 16: 21 bytes ocupan 32.
-	if m.Registros.R[0] != heapInicial || m.heap != heapInicial+0x20 {
-		t.Fatalf("new: dir=0x%X heap=0x%X, esperado 0x%X/0x%X",
-			m.Registros.R[0], m.heap, heapInicial, heapInicial+0x20)
+	// El asignador alinea a 16: 21 bytes ocupan 0x20; con canario, 0x30.
+	avance := avanceReservaHLE(21)
+	if m.Registros.R[0] != heapInicial || m.heap != heapInicial+avance {
+		t.Fatalf("new: dir=0x%X heap=0x%X, esperado 0x%X/0x%X (avance=0x%X canario=%v)",
+			m.Registros.R[0], m.heap, heapInicial, heapInicial+avance, avance, heapCanario)
 	}
 }
 
@@ -1065,12 +1079,24 @@ func TestCallocHLE(t *testing.T) {
 		t.Fatalf("calloc: %v", err)
 	}
 	dir := m.Registros.R[0]
-	if dir != heapInicial || m.heap != heapInicial+0x20 {
-		t.Fatalf("dir=0x%X heap=0x%X, esperado 0x%X/0x%X", dir, m.heap, heapInicial, heapInicial+0x20)
+	// 4*5 = 20 bytes → 0x20 alineados; con canario, 0x30.
+	avance := avanceReservaHLE(20)
+	if dir != heapInicial || m.heap != heapInicial+avance {
+		t.Fatalf("dir=0x%X heap=0x%X, esperado 0x%X/0x%X (avance=0x%X canario=%v)",
+			dir, m.heap, heapInicial, heapInicial+avance, avance, heapCanario)
 	}
 	for k := uint32(0); k < 20; k++ {
 		if m.Memoria.Leer8(dir+k) != 0 {
 			t.Fatalf("byte %d no puesto a cero", k)
+		}
+	}
+	// Con canario, los 16 bytes finales de la reserva deben ser 0xC5 y no
+	// cuentan como datos: la aserción de ceros anterior sigue siendo válida.
+	if heapCanario {
+		for k := uint32(0); k < 16; k++ {
+			if got := m.Memoria.Leer8(dir + avance - 16 + k); got != patronCanario {
+				t.Fatalf("byte de canario %d = 0x%X, esperado 0x%X", k, got, patronCanario)
+			}
 		}
 	}
 }

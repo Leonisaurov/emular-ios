@@ -5951,11 +5951,11 @@
       "prioridad": 4,
       "dependencias": ["E6-REGISTRO-CANARIOS-ACOTADO"],
       "criterios_aceptacion": ["con IOS_HEAP_CANARIO=1, realloc(NULL,n), realloc(ptr, n_mayor) y realloc(ptr, n_menor) dejan el registro/indice coherentes con CanariosRotos/BloqueDe y un bloque nuevo con canario dentro del bloque; sin el flag el comportamiento es identico al actual", "tests nuevos que reproduzcan las limitaciones declaradas en E5/E6 (bloque nuevo sin registrar, copia que arrastra 0xC5 al dato) y pasen tras el arreglo; suite completa ./maquina con y sin IOS_HEAP_CANARIO=1 verde", "gate ./maquina, go build ./cmd/ipaejecutar ./cmd/engine, go vet ./maquina y gofmt limpios; docs en docs/agents/E.md (bloque E7 al final) y docs/PLAN-TESTS.md (seccion nueva al final), sin reescribir historial ni tocar BACKLOG/REGISTRO"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "E",
       "archivos": ["maquina/heap.go", "maquina/dyld.go", "maquina/*_test.go", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
       "commit_base": "cd1b64f0",
-      "evidencia": "E5/E6 declararon dos limitaciones de realloc con canario: el bloque nuevo no se registra ni lleva canario, y un realloc que crece copia bytes del bloque viejo pudiendo arrastrar 0xC5 del canario como dato; E6 retira el bloque viejo pero no registra el nuevo",
+      "evidencia": "Integrada en main (39be4642, 86010e2b, 92bd9343) tras critica APROBAR: reallocConCanario reserva datos+16, copia solo min(datosViejos,datosNuevos), escribe canario dentro, retira/libera viejo con guard nuevo!=dir y registra nuevo con LR heredado; redimensionarHeapHistorico conserva byte a byte el camino sin canario; 6 tests nuevos bump/mapa y TestRegistroCanarioRealloc actualizado; suite ./maquina verde con y sin IOS_HEAP_CANARIO=1",
       "proxima_accion": "Reproducir con tests las dos limitaciones y corregir redimensionarHeap/_realloc con canario dentro del bloque"
     },
     {
@@ -5970,6 +5970,19 @@
       "commit_base": "1b2c99e2",
       "evidencia": "A218 integrada (ausencia de 141, 131 términos = 26/1172, ventana derivada 133..141 toda a cero con el último 1 comprobado en ==126)",
       "proxima_accion": "Emitir las claves con pasosPropios==142 (o ausencia) y reconciliar la cadena hasta ==142"
+    },
+    {
+      "id": "E8-FUZZING-EXTENDIDO-LOADER",
+      "objetivo": "Campaña de fuzzing extendida sobre los 7 targets de loader/fuzz_test.go con mas tiempo y semillas (p. ej. -fuzztime=30s por target), triaje honesto de cada hallazgo (panic, timeout, consumo) y correccion minima con test de regresion en loader/robustez_test.go si aparece un defecto real, sin commitear corpus binario al repo",
+      "prioridad": 4,
+      "dependencias": ["E7-CANARIO-EN-REALLOC"],
+      "criterios_aceptacion": ["ejecutar los 7 targets con -fuzztime mayor y registrar execs, hallazgos y duracion de cada uno; si no hay hallazgos, declararlo con las salidas literales", "si aparece un fallo: guardar el input minimo como test de regresion en loader/robustez_test.go (sin testdata/fuzz versionado), corregir la causa si es local y segura con gate ./loader ./maquina y go vet, o documentar como tarea nueva si requiere rediseno", "la IPA de referencia sigue cargando (34 contenidos, 22 claves, AImagen y Cargador.Cargar OK) y la suite existente ./loader ./maquina queda verde; gofmt y go vet limpios en lo tocado", "no dejar procesos en segundo plano ni corpus gigante en el repo; documentar en docs/agents/E.md y docs/PLAN-TESTS.md sin tocar BACKLOG/REGISTRO"],
+      "estado": "EN_CURSO",
+      "responsable": "E",
+      "archivos": ["loader/fuzz_test.go", "loader/robustez_test.go", "loader/*.go", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
+      "commit_base": "92bd9343",
+      "evidencia": "E1 dejo 7 targets de fuzz y corrio 2 con 5s; E2 paso FuzzLeerIPA 5s; con E7 cerrado este es el siguiente frente de robustez del loader (H9) sin corpus versionado",
+      "proxima_accion": "Lanzar los 7 fuzz targets con tiempo extendido y triar hallazgos"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

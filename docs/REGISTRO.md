@@ -22919,3 +22919,10 @@
 - Comando: `node --check web/arranque.js`; `node scripts/cdp-check.mjs`; `node scripts/cdp-web-check.mjs http://127.0.0.1:8766/`; `git show --stat a0d077e0`.
 - Salida: gates verdes; diff `web/index.html` 15 líneas (13+/2−) y `docs/agents/V.md` 57+; servidor sirve `id="desarrollo-c14"`.
 - Estado: HECHO. Siguiente vía: A212 (==135) en curso.
+
+### 2026-12-21 02:25 — A212 integrada (ausencia de ==135); A213 asignada; E1 activada (fuzzing de loader)
+- Objetivo: cerrar A212, seguir la serie A y abrir el único frente de backlog que quedaba sin activar (E1).
+- Hecho: **A212 integrada** (`d06a59fa`..`2c19c4e4`; aditivo 80+135+145, 0 borrados) tras APROBAR CON CONDICIÓN: las tres condiciones eran verificaciones que **cerré yo** — (1) solo adiciones en el worktree (`145/0`, `135/0`, `80/0`), A212 es la última sección en ambos documentos y A211 queda intacta; (2) **125 términos = 26 y 1172** en ambos y hash `e5cfc73d…` de `A59_CENSO`+`A66_TOTAL_CEROS` coincide; (3) determinismo sobre las dos corridas del builder: **548/548 líneas, 0 distintas tras normalizar**, stderr y `A212_RESUMEN` idénticos en crudo. Ventana derivada `127..135` toda a cero con el `1` comprobado en ==126 (fuera de la ventana). Gate en destino verde (`1.055s/0.015s`). Creada **A213** (==136). **Backlog**: marcado `C14-CORRIDA-LIMPIA` como integrada (la cubren C12 y la medición de costes de C14) y **E1** (`E1-REGRESION-SEGURIDAD`, fuzzing acotado de Mach-O/ZIP/IPA y robustez de loader) pasa a EN_CURSO en un builder propio, que reportará defectos como tareas nuevas sin tocar el backlog.
+- Comando: `git cherry-pick eb9d3145 d9984eed bb5040b5`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; script de normalización sobre `~/Develop/.tmp/a212.1NPwxj/salida{1,2}.txt`; script de términos y hash sobre la misma corrida.
+- Salida: gate `ok nucleo/recompilador 1.055s`, `ok nucleo/cpu 0.015s`; `lineas 548 548 distintas 0`, `stderr iguales True`, `resumen igual crudo True`, `hash censo+A66 e5cfc73d6ba32487`; `terminos [125,125] sumas [26,1172]` en ambos.
+- Estado: HECHO. Siguiente vía: A213 (==136) y E1 en curso.

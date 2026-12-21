@@ -5964,7 +5964,7 @@
       "prioridad": 4,
       "dependencias": ["A218-CIENTOCUARENTAYUNO-PASOS-141"],
       "criterios_aceptacion": ["predicado exacto ==142 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==142 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO y del handoff, 0 borrados, 132 términos si la cadena llega a ==142, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "1b2c99e2",
@@ -5996,6 +5996,19 @@
       "commit_base": "e3170330",
       "evidencia": "H9 seguridad de entradas: maquina/imagen.go:22 decodifica el PNG entero antes de comprobar 4096/16M; maquina/jpeg_sio2.go:192-235 hace buf.ReadFrom(rc) sin tope de bytes reales (mismo patron que el defecto corregido en E2 para el loader)",
       "proxima_accion": "Reproducir ambos riesgos con tests y aplicar el arreglo minimo con gate y fuzz acotado"
+    },
+    {
+      "id": "A220-CIENTOCUARENTAYTRES-PASOS-143",
+      "objetivo": "Bloques con exactamente 143 pasos propios: claves con pasosPropios==143 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-142",
+      "prioridad": 4,
+      "dependencias": ["A219-CIENTOCUARENTAYDOS-PASOS-142"],
+      "criterios_aceptacion": ["predicado exacto ==143 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==143 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO y del handoff, 0 borrados, 133 términos si la cadena llega a ==143, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum)"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "e744173b",
+      "evidencia": "A219 integrada (ausencia de 142, 132 términos = 26/1172, ventana derivada 134..142 toda a cero con el último 1 comprobado en ==126; crítica APROBAR con hashes y corrida propia)",
+      "proxima_accion": "Emitir las claves con pasosPropios==143 (o ausencia) y reconciliar la cadena hasta ==143"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

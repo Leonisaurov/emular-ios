@@ -23031,3 +23031,10 @@
 - Comando: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./loader`; `gofmt -l loader/fuzz_test.go`; `git show --stat e3170330`.
 - Salida: `ok nucleo/loader 0.049s`, `ok nucleo/maquina 0.420s`; vet sin salida; `gofmt=0`; commit con 2 ficheros y 138 inserciones.
 - Estado: HECHO (E8). Siguiente vía: E9 en curso; A219 (==142) en crítica.
+
+### 2026-12-21 08:55 — A219 integrada (ausencia de ==142); A220 asignada
+- Objetivo: integrar A219 tras crítica APROBAR y mantener la serie.
+- Hecho: cherry-pick `e8b8d9e2`+`ea47ca0c`+`1b06c5f9` (aditivo 80+142+142, 0 borrados) → `main` (`f89ecf45`..`e744173b`). Resultado: **ausencia medida de ==142** (555+9 líneas, controles intactos, sin bloque), reconciliación 23/818 y 26/1172 en **132 términos**, ventana derivada `134..142` toda a cero con el último 1 comprobado en ==126. El crítico **APROBÓ**: corrida propia con 555/9, ausencia 0/0, controles (229/true, 103/1663693, 34, 1M), histograma 126=1 y ventana `134..142` a cero, 132 términos/etiquetas en ambos, 0 borrados, A218 intacta, hashes `f82ad365…`/`e5cfc73d…`/`9ffc9f5c…` reproducidos con la convención declarada y gate verde (`0.918s`/`0.009s`); dejó como `incierto` no bloqueante el recuento exacto de claves temporales normalizadas (verificó que las 116 líneas divergentes son solo de tiempo y stderr idéntico). Gate en destino `0.942s/0.013s`. Creada A220 (==143).
+- Comando: `git cherry-pick e8b8d9e2 ea47ca0c 1b06c5f9`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: tres commits aplicados; `ok nucleo/recompilador 0.942s`, `ok nucleo/cpu 0.013s`.
+- Estado: HECHO. Siguiente vía: A220 en curso; E9 en curso.

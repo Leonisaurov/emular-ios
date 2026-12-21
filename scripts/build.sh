@@ -15,7 +15,7 @@ TCR=${TCR:-tcr -c 2 -H 512M -m 1G -s 1G -r 256M}
 case "$objetivo" in
 	js)
 		mkdir -p build
-		$TCR env GOOS=js GOARCH=wasm go build -o build/sonda.wasm ./cmd/engine
+		$TCR env GOOS=js GOARCH=wasm go build -trimpath -buildvcs=false -o build/sonda.wasm ./cmd/engine
 		cp build/sonda.wasm web/sonda.wasm
 		;;
 	wasi)

@@ -23003,3 +23003,10 @@
 - Comando: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 ./maquina`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build ./cmd/ipaejecutar ./cmd/engine`; `gofmt -l`; worktree temporal `git worktree add --detach ~/Develop/.tmp/e6-base 57a43252` y `b731e121` (ya retirado).
 - Salida: sin variable `ok nucleo/maquina 0.374s`; con `IOS_HEAP_CANARIO=1` `ok nucleo/maquina 0.418s`; build sin salida; `gofmt=0`; base `57a43252` y `b731e121` fallaban con `new: dir=0x2000 heap=0x2030, esperado 0x2000/0x2020`.
 - Estado: HECHO (E6). Siguiente vía: A218 (==141) en curso; frente E con E1–E6 cerrados (revisar backlog para la siguiente tarea).
+
+### 2026-12-21 07:25 — E7 activada (canario en realloc)
+- Objetivo: cerrar la deuda que dejaron escritas E5/E6: `redimensionarHeap`/`_realloc` no escribe ni registra canario en el bloque nuevo, y la copia puede arrastrar los `0xC5` del canario viejo como dato (también en mapa y en `realloc(NULL,n)`).
+- Hecho: creada **E7** en `docs/BACKLOG.json` (`d5b52d90`), EN_CURSO; builder lanzado en sesión nueva con encargo de reproducir con tests rojos, corregir con `heapCanario` y mantener el camino sin canario idéntico. Frente E1–E6 todos INTEGRADA (571/571 tareas previas cerradas; quedan EN_CURSO A218 y E7).
+- Comando: edición de `docs/BACKLOG.json` con `json.load` de comprobación; `git add docs/BACKLOG.json`; `git commit -m "E7 (canario en realloc) en curso"`.
+- Salida: `ok 573 EN_CURSO: ['A218-CIENTOCUARENTAYUNO-PASOS-141', 'E7-CANARIO-EN-REALLOC']`.
+- Estado: PENDIENTE→EN_CURSO. Siguiente vía: E7 en ejecución; A218 (==141) en curso.

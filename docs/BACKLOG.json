@@ -6068,11 +6068,11 @@
       "prioridad": 4,
       "dependencias": ["V52-BUILD-WASM-REPRODUCIBLE"],
       "criterios_aceptacion": ["ejecutar scripts/build.sh js (no improvisar go build) y confirmar sha256sum web/sonda.wasm == eb11e2e22fcc4623edbf181e6b98c8ed929caff085aa4b0ed8774fca38271903; commitear web/sonda.wasm", "verificar que 8766 sirve 200 y que 9222 responde; si el navegador no esta vivo usar scripts/lanzar-cdp.sh, nunca un segundo navegador; ejecutar node scripts/cdp-check.mjs con ok true, errores [], solape false, medidasValidas true y exit 0; si se toca la vista o hay dudas, cdp-web-check.mjs y trama canonica 567405AB997D13CF", "si CDP falla, NO dejar el wasm nuevo en main sin diagnostico: reportar salida literal y revertir/decidir con evidencia; no dejar procesos extra ni servidores nuevos", "documentar en docs/agents/V.md y docs/PLAN-TESTS.md (sin tocar BACKLOG/REGISTRO); git status -sb limpio"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/sonda.wasm", "docs/agents/V.md", "docs/PLAN-TESTS.md"],
       "commit_base": "d00e1c68",
-      "evidencia": "V52 confirmo que web/sonda.wasm (eb607d33…) esta desactualizado respecto al codigo actual; el build reproducible con el script actual da eb11e2e2…",
+      "evidencia": "Integrada en main (7a84ffd8, 88d8e1b8) tras critica APROBAR: web/sonda.wasm reconstruido con scripts/build.sh js y sha256 eb11e2e2… (servido por 8766, 7751684 bytes); cdp-check ok true/errores []/solape false/medidasValidas true y cdp-web-check trama 567405AB997D13CF/pasos 13080362/ok true; build/sonda.wasm ignorado y arbol limpio; condiciones de V52 cerradas",
       "proxima_accion": "Ejecutar scripts/build.sh js, commitear web/sonda.wasm y pasar los gates CDP en 8766/9222"
     },
     {
@@ -6087,6 +6087,19 @@
       "commit_base": "7865e87c",
       "evidencia": "A221 integrada con corrección de comentario (64eca46b): ausencia de 144, 134 términos = 26/1172, ventana derivada 136..144 a cero con el último 1 en ==126, hashes y determinismo verificados",
       "proxima_accion": "Emitir las claves con pasosPropios==145 (o ausencia) y reconciliar la cadena hasta ==145"
+    },
+    {
+      "id": "V54-BUILD-WASI-REPRODUCIBLE",
+      "objetivo": "Completar la verificacion de builds reproducibles en el segundo target (D2): compilar ./cmd/sonda para wasip1/wasm dos veces con y sin -trimpath -buildvcs=false, comparar sha256, probar estado sucio si aplica y decidir si scripts/build.sh rama wasi necesita las mismas flags (sin ejecutar el binario: no hay runtime WASI)",
+      "prioridad": 4,
+      "dependencias": ["V53-RECONSTRUIR-SONDA-WASM-CDP"],
+      "criterios_aceptacion": ["dos builds wasip1/wasm del mismo commit comparados con sha256 (normal y con -trimpath -buildvcs=false) y efecto de estado sucio con -buildvcs=auto vs false; documentado con salidas literales", "si el build normal no es reproducible o varia con VCS sucio, actualizar scripts/build.sh rama wasi con -trimpath -buildvcs=false y verificar sh -n; si ya es reproducible, documentarlo y no tocar el script salvo justificacion", "no ejecutar el binario wasi (no hay runtime); gate: sh -n si se toca el script, git status -sb limpio; docs en docs/agents/V.md y docs/PLAN-TESTS.md sin tocar BACKLOG/REGISTRO"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["scripts/build.sh", "docs/agents/V.md", "docs/PLAN-TESTS.md"],
+      "commit_base": "88d8e1b8",
+      "evidencia": "V52 midio solo la rama js de scripts/build.sh (-trimpath -buildvcs=false) y dejo wasi sin medir por prudencia; completar el segundo target cierra H9 builds reproducibles",
+      "proxima_accion": "Medir sha256 de dos builds wasip1/wasm (normal y con flags) y decidir sobre scripts/build.sh"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

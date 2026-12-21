@@ -5899,11 +5899,11 @@
       "prioridad": 3,
       "dependencias": ["E4-MEMORIA-IPA-Y-CANARIO"],
       "criterios_aceptacion": ["reproducir primero el solapamiento con un test (dos malloc con IOS_HEAP_CANARIO=1 y comprobar que el primero no altera los bytes del segundo; o el layout que corresponda) y demostrar que falla antes del arreglo", "arreglo mínimo en maquina/dyld.go y/o maquina/heap.go: canario sin invadir el bloque de la siguiente asignación, conservando el comportamiento de CanariosRotos/BloqueDe que usa cmd/ipaejecutar/main.go:2868 (comprobar que sigue compilando y con tests verdes)", "TestMemoriaHeapBloquesCanario y la suite ./maquina verdes con y sin IOS_HEAP_CANARIO=1; go vet ./maquina y gofmt limpios; doc en docs/agents/E.md y PLAN-TESTS", "sin reescribir historial ni tocar BACKLOG/REGISTRO"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "E",
       "archivos": ["maquina/dyld.go", "maquina/heap.go", "maquina/*_test.go", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
       "commit_base": "63fac40a",
-      "evidencia": "E4 lo declaro como hallazgo secundario sin tocar y el critico lo CONFIRMO por codigo: dyld.go:3129,3139-3142 escribe fuera del bloque reservado por heap.go:47,53; con bump esa direccion es la siguiente asignacion",
+      "evidencia": "Integrada en main (0274a330 test rojo, e80f596c arreglo, 623d892e docs, ab44c223 correccion de prosa) tras critica APROBAR CON CONDICION: canario movido dentro del bloque reservado (dir+longitud..+15, reserva longitud+16), Longitud=datos para BloqueDe/CanariosRotos, calloc escribe canario; test rojo reproducido en checkout 0274a330; sin regresion en ./maquina ni en build cmd/ipaejecutar/cmd/engine; condicion de prosa cerrada (el evento hle de calloc imprime longitud alineada)",
       "proxima_accion": "Reproducir con test el solapamiento del canario con la asignacion siguiente y corregir la ubicacion dentro del bloque"
     },
     {
@@ -5912,10 +5912,10 @@
       "prioridad": 4,
       "dependencias": ["E5-CANARIO-FUERA-DEL-BLOQUE"],
       "criterios_aceptacion": ["decision documentada: o bien retirar el bloque del registro al liberar manteniendo la deteccion de canarios rotos ya reportados (si CanariosRotos debe seguir viendo roturas tras free, justificarlo y acotar de otra forma), o cota explicita con semantica declarada", "test que demuestre que en sesiones largas el registro no crece sin limite (o que la cota se respeta) y que CanariosRotos/BloqueDe siguen funcionando en el uso real de cmd/ipaejecutar/main.go:2868", "TestMemoriaHeapBloquesCanario con IOS_HEAP_CANARIO=1 vuelve a crecimiento estable o el veredicto documenta exactamente el nuevo comportamiento; suite ./maquina y build de ./cmd/ipaejecutar verdes, gofmt/vet limpios", "docs en docs/agents/E.md y PLAN-TESTS; sin tocar BACKLOG/REGISTRO"],
-      "estado": "PENDIENTE",
+      "estado": "EN_CURSO",
       "responsable": "E",
       "archivos": ["maquina/dyld.go", "maquina/*_test.go", "cmd/ipaejecutar/*", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
-      "commit_base": "63fac40a",
+      "commit_base": "ab44c223",
       "evidencia": "E4 midio 240.000 B/ventana (12 a 1.200.012 B) y el critico confirmo el append sin borrado en _free; no es fuga del heap simulado (heapMapa=0), pero si acumulacion sin tope del registro",
       "proxima_accion": "Disenar el registro acotado tras resolver E5 y volver a medir"
     },

@@ -407,11 +407,22 @@
             <ul class="fw-list" id="desarrollo-mejoras"></ul>
             <p class="counter-note">Desde el manifiesto (entradas con mejora: true). Sin fechas: el manifiesto no declara fechas y no se inventan.</p>
             <div class="desarrollo-titulo">PROTOTIPO WEBGL2 (ARNÉS C2)</div>
-            <p class="counter-note">Backend WebGL2 experimental tras `BackendGL`, opt-in en su propia página de arnés (escena propia, comparativa software/WebGL2): la vista principal sigue dibujando con el backend software por defecto. Sin afirmar ventaja ni costes de WebGL2 (corrida limpia C12 pendiente en el backlog). El modo con IPA (`?ipa=1`) necesita el fichero del IPA junto a la página y no se sirve desde aquí.</p>
+            <p class="counter-note">Backend WebGL2 experimental tras `BackendGL`, opt-in en su propia página de arnés (escena propia, comparativa software/WebGL2): la vista principal sigue dibujando con el backend software por defecto. Costes medidos después en C14 (bloque «ESTADO REAL DE C14» más abajo): sin afirmar ventaja, sin GPU real (SwiftShader). El modo con IPA (`?ipa=1`) necesita el fichero del IPA junto a la página y no se sirve desde aquí.</p>
             <p><a class="controles__btn" href="c2-webgl.html" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">Abrir prototipo WebGL2 (C2)</a></p>
             <div class="desarrollo-titulo">PROTOTIPO WEBGL2 EN LA VISTA (READBACK · OPT-IN)</div>
-            <p class="counter-note">Opción A: el backend WebGL2 dibuja en un canvas propio y se vuelca por readback a <code>UltimoFramebuffer</code>/<code>putImageData</code>. HUD, debugger y vistas 2D siguen sobre el canvas 2D; el defecto sigue siendo software y la fábrica global no cambia. Etiqueta honesta: «prototipo WebGL2 (readback) — sin ventaja medida; defecto software». El readback añade su coste conocido (38,9 ms/captura medido en el arnés); la medición de costes sigue pendiente de ventana limpia y no hay GPU real.</p>
+            <p class="counter-note">Opción A: el backend WebGL2 dibuja en un canvas propio y se vuelca por readback a <code>UltimoFramebuffer</code>/<code>putImageData</code>. HUD, debugger y vistas 2D siguen sobre el canvas 2D; el defecto sigue siendo software y la fábrica global no cambia. Etiqueta honesta: «prototipo WebGL2 (readback) — sin ventaja medida; defecto software». El readback añade su coste conocido (38,9 ms/captura medido en C12); en la ventana limpia de C14 (2026-12-21) quedó en 2,6–18,8 ms por captura, siempre en SwiftShader y sin afirmar ventaja (detalle en el bloque de estado real de C14, más abajo).</p>
             <p><button class="controles__btn" id="btn-backend-webgl2" type="button">Activar prototipo WebGL2 (readback)</button> <span id="backend-webgl2-estado">defecto software activo</span></p>
+            <div class="desarrollo-titulo">ESTADO REAL DE C14 (MEDICIÓN FIJA · 2026-12-21)</div>
+            <table class="desarrollo-tabla" id="desarrollo-c14">
+              <thead><tr><th scope="col">Variante</th><th scope="col">Exactos (chunk 17)</th><th scope="col">Nota</th></tr></thead>
+              <tbody>
+                <tr><td>base (sin banderas)</td><td>98,51 %</td><td>referencia · hash WebGL <code>A8866AC70B02DEBD</code></td></tr>
+                <tr><td><code>?blend=1</code></td><td>98,51 % → <strong>99,90 %</strong></td><td>hash <code>5E4D56E3AC064290</code> · 3/3 pasadas con el mismo hash</td></tr>
+                <tr><td><code>?cull=1</code></td><td>98,51 % (neutro)</td><td>mismo hash y mismos píxeles que la base</td></tr>
+                <tr><td><code>?prof=1</code> → <code>?prof=1&amp;z=1</code></td><td>80,85 % → <strong>99,32 %</strong></td><td>z real en la escena de profundidad · 3/3 pasadas; el hash software no cambia</td></tr>
+              </tbody>
+            </table>
+            <p class="counter-note">Medido en el arnés C2 con SwiftShader (sin GPU real) el 2026-12-21: con <code>?blend=1</code> los exactos suben de 98,51 % a 99,90 % (hash WebGL <code>5E4D56E3AC064290</code> frente a <code>A8866AC70B02DEBD</code>) y el z real en la escena de profundidad de 80,85 % a 99,32 %; <code>?cull=1</code> es neutro. Coste: mediana software 102,1 ms frente a 105,9 ms de la base, WebGL 127,2 frente a 140,7 ms, y readback por captura 2,6–18,8 ms; las diferencias quedan dentro del ruido medido. Sin GPU real, sin ventaja afirmada. Cifras fijas y fechadas, no valores dinámicos: lo que el motor no expone (coste en vivo) se dice «no expuesto todavía»; el backend de la sesión puede consultarse con <code>NucleoMotor.backendWebGL2()</code>. Fuente: docs/agents/C.md §§ «C14 — ablación medida», «C14 fase 3 aplicada», «C15 aplicada» y «C14 — costes medidos en ventana con load &lt; 2,0 (2026-12-21)».</p>
           </div>
 
         </div>

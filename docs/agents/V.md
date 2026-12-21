@@ -2875,3 +2875,60 @@ Verificación V50 (literal): `node --check web/demos.js` y
 clave `"UIKit 45": "uikit45"` y de la opción `value="uikit45"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V51 — Bloque de estado real de C14 en el centro de desarrollo (2026-12-21)
+
+Trabajo directo en `main` del repo principal, sin worktree. Alcance:
+solo `web/index.html` (panel `#panel-desarrollo`) y este handoff.
+`web/arranque.js` no necesitó cambios: el botón opt-in
+`#btn-backend-webgl2` y `#backend-webgl2-estado` ya existían (fase 4 de
+C14). No se tocaron `docs/BACKLOG.json`, `docs/REGISTRO.md`, `maquina/`,
+`cmd/` ni `scripts/`. Sin push.
+
+### Qué se añadió
+
+- Al final de `#panel-desarrollo`, tras el bloque del prototipo WebGL2
+  (readback, opt-in), sección nueva `ESTADO REAL DE C14 (MEDICIÓN FIJA ·
+  2026-12-21)` con tabla `#desarrollo-c14`, reutilizando las clases del
+  centro (`desarrollo-titulo`, `desarrollo-tabla`, `counter-note`;
+  `web/styles.css:708-736`). Cuatro filas: base 98,51 % (hash WebGL
+  `A8866AC70B02DEBD`), `?blend=1` 98,51 % → **99,90 %** (hash
+  `5E4D56E3AC064290`, 3/3 pasadas con el mismo hash), `?cull=1` neutro
+  (mismo hash y píxeles que la base) y `?prof=1` → `?prof=1&z=1`
+  80,85 % → **99,32 %** (z real en la escena de profundidad, 3/3, hash
+  software intacto).
+- Nota `counter-note` con el coste medido (mediana software 102,1 ms
+  frente a 105,9 de base; WebGL 127,2 frente a 140,7; readback por
+  captura 2,6–18,8 ms), «dentro del ruido medido», «sin GPU real
+  (SwiftShader), sin ventaja afirmada» y aviso explícito de que son
+  cifras **fijas y fechadas**, no dinámicas: el coste en vivo no está
+  expuesto («no expuesto todavía») y el backend de la sesión puede
+  consultarse con `NucleoMotor.backendWebGL2()` (API ya existente en
+  `cmd/engine/main.go:755`, no tocada).
+- Corrección mínima de dos frases del bloque WebGL2 que decían «sin
+  costes de WebGL2 (corrida limpia pendiente)» y «medición de costes
+  pendiente de ventana limpia»: ahora remiten al bloque C14 y conservan
+  «sin ventaja». Evita que un mismo panel diga a la vez «pendiente» y
+  «medido».
+
+### Procedencia de las cifras
+
+Todas transcritas de `docs/agents/C.md`, sin recálculo ni inventario:
+§«C14 — ablación medida» (`C.md:1045-1083`, 98,51 % → 99,90 % y hashes),
+§«C14 fase 3 aplicada» (`C.md:1085-1111`), §«C15 aplicada»
+(`C.md:1113-1132`, 80,85 % → 99,32 %) y §«C14 — costes medidos en
+ventana con load < 2,0 (2026-12-21)» (`C.md:1134-1164`, medianas,
+readback y la conclusión literal «no se afirma ventaja» con SwiftShader
+sin GPU real).
+
+### Gates literales (todos en verde)
+
+- `node --check web/arranque.js` → (sin salida).
+- `curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8766/index.html` → `200 35879` (servidor 8766 vivo; no se mató).
+- `curl -s http://127.0.0.1:9222/json/version` → `"Browser": "Chrome/154.0.8037.57"` (CDP 9222 vivo; no hizo falta `bash scripts/lanzar-cdp.sh`).
+- `node scripts/cdp-check.mjs` → `"solape": false`, `"areaSolape": 0`, `"medidasValidas": true`, `"errores": []`, `"ok": true`, exit 0; captura `/data/home/Develop/.tmp/ui-tools/cdp-check.png`.
+- `node scripts/cdp-web-check.mjs http://127.0.0.1:8766/` → `"ok": true`, `"version": "20451 px · trama 567405AB997D13CF"`, `"pixeles": 20451` (defecto software inalterado).
+- `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader` → `ok  	nucleo/maquina	0.694s`, `ok  	nucleo/loader	0.002s`.
+- Extra: `curl -s http://127.0.0.1:8766/index.html | grep -o 'id="desarrollo-c14"\|99,90 %\|99,32 %\|no expuesto todavía' | sort | uniq -c` → `1 id="desarrollo-c14"`, `2 99,90 %`, `2 99,32 %`, `5 no expuesto todavía`.
+
+Sin deuda pendiente de esta entrega.

@@ -14290,4 +14290,4 @@
       `9ffc9f5c60b1e92713fb2ab0e466b559dc9bcbc7f48ab2e750e0d04b01810f44`. Los cuatro
       son idénticos en las dos corridas sanas.
 
-      Gate literal: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` → `ok  	nucleo/recompilador	0.894s` / `ok  	nucleo/cpu	0.009s`.
+      Gate literal: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` → `ok  	nucleo/recompilador	1.012s` / `ok  	nucleo/cpu	0.011s`.

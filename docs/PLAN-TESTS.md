@@ -862,3 +862,28 @@ Disco `df -h /data`: 642 M → 637 M libres al 97 %, sin ENOSPC (no hizo falta
 8766 y 9222 eran los preexistentes compartidos. Sin suite Go ni `gofmt`/`vet`
 por no tocar código Go; detalle y salidas completas en `docs/agents/V.md`
 §«V53».
+
+### 10.17 V54 — reproducibilidad del build `wasip1/wasm`
+
+Dos builds normales de `./cmd/sonda` con
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=wasip1 GOARCH=wasm go build -o ~/Develop/.tmp/v54-{a,b}/sonda.wasi.wasm ./cmd/sonda`
+dieron el mismo `sha256sum`
+`15450aa7ae880216b9db018280b73e43dd38bdb342cd30b28ca66f4db6d8cafe` (limpio,
+7,2 MiB). Con `-trimpath -buildvcs=false`, dos builds (c, d) dieron
+`e12ffc591cbc294247a1198d8d48036193d33cd762e5e8bbbd237f90f155132a`:
+idénticos entre sí, distintos del normal. Con un fichero no rastreado temporal
+(`?? v54-sucio.tmp`, borrado con `rm -f`), `-buildvcs=auto` cambió el hash a
+`dffe4265db1c87fefb900e18b0ed4240ac736e46c1b8e89a63d4da8767ed405c`
+(`vcs.modified=true`), mientras `-buildvcs=false` se mantuvo en
+`8cad5626b375a31980ea02215b5f4dd7cf5ad7b0086c2803eda0af109def9ef4`
+tanto en sucio como en limpio: reproducible en limpio pero no resistente al VCS sucio.
+Decisión: `-trimpath -buildvcs=false` añadidos a la rama `wasi` de
+`scripts/build.sh:23` (una línea, igual que V52 en la rama `js`); el próximo
+build debe dar `e12ffc59…`. No se tocó la rama `js` ni `web/sonda.wasm`; no se
+ejecutó el binario WASI (no hay runtime) y no se usó CDP, por encargo. Gates:
+`sh -n scripts/build.sh` sin salida, `git status -sb` limpio (sin ficheros
+modificados; `## main...origin/main [ahead 2440]` antes de los commits).
+Disco 571→451 M libres (98 %), sin ENOSPC, sin `go clean -cache`. Sin suite Go
+ni `gofmt`/`vet`. Límites: las banderas no se aislaron una a una en V54; no se
+probó variación por ruta absoluta por el disco al 98 %. Comandos literales,
+hashes completos y detalle en `docs/agents/V.md` §«V54».

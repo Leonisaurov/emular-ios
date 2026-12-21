@@ -3127,3 +3127,99 @@ Sin suite Go: el cambio es un artefacto de build regenerado con el script
 canónico más documentación; no se tocó código Go. Deuda pendiente: ninguna
 para esta entrega; el orquestador actualiza `docs/BACKLOG.json` y
 `docs/REGISTRO.md`.
+
+## V54 — Reproducibilidad del build `wasip1/wasm` (2026-12-21)
+
+Trabajo directo en `main` del repo principal, sin worktree, sin push y sin
+tocar código Go. Alcance: medir si `./cmd/sonda` compilado a `wasip1/wasm` es
+byte a byte reproducible y si varía con VCS sucio; decidir, con esa evidencia,
+si la rama `wasi` de `scripts/build.sh` necesita las mismas banderas que V52
+aplicó a la rama `js`. Por restricción del encargo no se actualizaron
+`docs/BACKLOG.json` ni `docs/REGISTRO.md`, no se usó CDP y no se ejecutó el
+binario WASI (no hay runtime WASI en la VM). HEAD medido:
+`910902fcadb21a813518a04e3cce862503476f1e`.
+
+### 1. Medición en estado limpio (comandos literales y hashes)
+
+`df -h /data` → `/dev/vdb 20G 19G 571M 98% /data` al inicio; antes de cada
+build se volvió a medir: `518M`, `473M`, `465M`, `458M` y `451M` libres (98 %).
+Sin ENOSPC en ningún momento; no hizo falta `go clean -cache`.
+
+1. Dos builds normales (VCS por defecto, `auto`), rutas temporales
+   `~/Develop/.tmp/v54-{a,b}/sonda.wasi.wasm`:
+
+   ```
+   tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=wasip1 GOARCH=wasm go build -o ~/Develop/.tmp/v54-a/sonda.wasi.wasm ./cmd/sonda
+   tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=wasip1 GOARCH=wasm go build -o ~/Develop/.tmp/v54-b/sonda.wasi.wasm ./cmd/sonda
+   sha256sum ~/Develop/.tmp/v54-a/sonda.wasi.wasm ~/Develop/.tmp/v54-b/sonda.wasi.wasm
+   ```
+
+   Salida: `15450aa7ae880216b9db018280b73e43dd38bdb342cd30b28ca66f4db6d8cafe`
+   en ambos. **Sí: byte a byte idénticos** en estado limpio (7,2 MiB cada uno).
+
+2. Dos builds con `-trimpath -buildvcs=false`, rutas
+   `~/Develop/.tmp/v54-{c,d}/sonda.wasi.wasm`:
+
+   ```
+   tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -o ~/Develop/.tmp/v54-c/sonda.wasi.wasm ./cmd/sonda
+   tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -o ~/Develop/.tmp/v54-d/sonda.wasi.wasm ./cmd/sonda
+   sha256sum ~/Develop/.tmp/v54-a/sonda.wasi.wasm ~/Develop/.tmp/v54-b/sonda.wasi.wasm ~/Develop/.tmp/v54-c/sonda.wasi.wasm ~/Develop/.tmp/v54-d/sonda.wasi.wasm
+   ```
+
+   Salida: a y b `15450aa7…`; c y d
+   `e12ffc591cbc294247a1198d8d48036193d33cd762e5e8bbbd237f90f155132a`.
+   Idénticos entre sí, **distintos del build normal**.
+
+### 2. Estado sucio sin tocar el repo versionado
+
+Fichero no rastreado `v54-sucio.tmp` en la raíz: `git status -sb` →
+`## main...origin/main [ahead 2440]` + `?? v54-sucio.tmp`. Se borró con
+`rm -f v54-sucio.tmp` y `git status -sb` volvió a
+`## main...origin/main [ahead 2440]`.
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=wasip1 GOARCH=wasm go build -buildvcs=auto -o ~/Develop/.tmp/v54-e/sonda.wasi.wasm ./cmd/sonda
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=wasip1 GOARCH=wasm go build -buildvcs=false -o ~/Develop/.tmp/v54-f/sonda.wasi.wasm ./cmd/sonda
+sha256sum ~/Develop/.tmp/v54-a/sonda.wasi.wasm ~/Develop/.tmp/v54-c/sonda.wasi.wasm ~/Develop/.tmp/v54-e/sonda.wasi.wasm ~/Develop/.tmp/v54-f/sonda.wasi.wasm
+```
+
+Salida: a (auto, limpio) `15450aa7…`; c (trimpath + false, limpio)
+`e12ffc59…`; e (auto, sucio)
+`dffe4265db1c87fefb900e18b0ed4240ac736e46c1b8e89a63d4da8767ed405c`;
+f (false, sucio) `8cad5626b375a31980ea02215b5f4dd7cf5ad7b0086c2803eda0af109def9ef4`.
+**El build normal sí cambia con VCS sucio** (`15450aa7…` → `dffe4265…`):
+el stamp pasa a `vcs.modified=true`. Para confirmar que `-buildvcs=false` es
+inmune, ya limpio se repitió:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=wasip1 GOARCH=wasm go build -buildvcs=false -o ~/Develop/.tmp/v54-g/sonda.wasi.wasm ./cmd/sonda
+sha256sum ~/Develop/.tmp/v54-e/sonda.wasi.wasm ~/Develop/.tmp/v54-f/sonda.wasi.wasm ~/Develop/.tmp/v54-g/sonda.wasi.wasm
+```
+
+Salida: e `dffe4265…`; f (sucio) y g (limpio) ambos `8cad5626…`. Por tanto
+`-buildvcs=false` aísla del estado VCS; `-trimpath` elimina además las rutas
+absolutas, como en V52.
+
+### 3. Decisión sobre `scripts/build.sh`
+
+El build normal `wasip1/wasm` es reproducible en limpio pero **no resiste un
+VCS sucio**, así que se añadieron `-trimpath -buildvcs=false` a la rama `wasi`
+(`scripts/build.sh:23`, una línea), igual que V52 hizo en la rama `js`. El
+hash que debe dar el próximo `sh scripts/build.sh wasi` es `e12ffc59…`
+(medido dos veces en limpio). No cambia el comportamiento funcional: son
+metadatos de compilación y rutas de depuración, mismo código y mismo target.
+La rama `js` (`scripts/build.sh:18`) y `web/sonda.wasm` no se tocaron. El
+artefacto `build/sonda.wasi.wasm` no se generó ni se ejecutó: el script
+cambia **para el próximo build** y no hay runtime WASI en esta VM.
+
+Gates: `sh -n scripts/build.sh` → sin salida; `git status -sb` →
+`## main...origin/main [ahead 2440]`, sin ficheros modificados ni
+no rastreados, justo antes de los commits de esta entrega. Sin suite Go,
+`gofmt`, `vet` ni CDP: no se tocó código Go y el encargo excluye CDP.
+
+Límites: las dos banderas no se aislaron individualmente en V54 (solo se
+midieron juntas, `e12ffc59…`); `-buildvcs=false` sí se midió solo, en sucio y
+en limpio (`8cad5626…`). Tampoco se probó la variación por ruta absoluta
+copiando el repo, por el disco al 98 %: la justificación de `-trimpath` es la
+misma evidencia ya medida en V52. Deuda pendiente: ninguna para esta entrega;
+el orquestador actualiza `docs/BACKLOG.json` y `docs/REGISTRO.md`.

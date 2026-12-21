@@ -522,6 +522,6 @@ el criterio se extrajo a `criterioFugaMemoria`
 un crecimiento gigante por desbordamiento; `TestCriterioFugaMemoria` (`:221`)
 lo fija con series sintéticas, incluidos descensos de −100 y −400 KiB. El
 guard exige ahora al menos 4 ventanas (`:124`), con lo que
-`IOS_MEM_VENTANAS=1,2` dan `SKIP` explícito y `=3,4` pasan sin pánico. Tabla
+`IOS_MEM_VENTANAS=1,2,3` dan `SKIP` explícito (el criterio pide 4 ventanas = 5 mediciones) y `=4` ejecuta sin pánico. Tabla
 actual, salidas literales y gate en `docs/agents/E.md` §«E3», bloque
 «Corrección obligatoria del crítico».

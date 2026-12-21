@@ -20,7 +20,7 @@ case "$objetivo" in
 		;;
 	wasi)
 		mkdir -p build
-		$TCR env GOOS=wasip1 GOARCH=wasm go build -o build/sonda.wasi.wasm ./cmd/sonda
+		$TCR env GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -o build/sonda.wasi.wasm ./cmd/sonda
 		;;
 	*)
 		echo "uso: $0 js|wasi" >&2

@@ -2932,3 +2932,93 @@ sin GPU real).
 - Extra: `curl -s http://127.0.0.1:8766/index.html | grep -o 'id="desarrollo-c14"\|99,90 %\|99,32 %\|no expuesto todavía' | sort | uniq -c` → `1 id="desarrollo-c14"`, `2 99,90 %`, `2 99,32 %`, `5 no expuesto todavía`.
 
 Sin deuda pendiente de esta entrega.
+
+## V52 — Reproducibilidad del build WASM `js/wasm` (2026-12-21)
+
+Trabajo directo en `main` del repo principal, sin worktree, sin push y sin
+tocar código Go. Alcance: medir si `./cmd/engine` compilado a `js/wasm` es
+byte a byte reproducible y si `web/sonda.wasm` corresponde al código actual.
+Por restricción del encargo no se actualizaron `docs/BACKLOG.json` ni
+`docs/REGISTRO.md`. HEAD medido: `dbf07818749141207c2ffdb23ab8a0502bc0351d`.
+
+### Medición (comandos literales y hashes)
+
+`df -h /data` → `/dev/vdb 20G 19G 664M 97% /data` al inicio y
+`/dev/vdb 20G 19G 552M 98% /data` al final. Sin ENOSPC.
+
+1. Dos builds normales, mismo comando, dos rutas en `~/Develop/.tmp/v52-{a,b}/`:
+
+   ```
+   tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=js GOARCH=wasm go build -o /data/home/Develop/.tmp/v52-a/sonda.wasm ./cmd/engine
+   tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=js GOARCH=wasm go build -o /data/home/Develop/.tmp/v52-b/sonda.wasm ./cmd/engine
+   sha256sum /data/home/Develop/.tmp/v52-a/sonda.wasm /data/home/Develop/.tmp/v52-b/sonda.wasm
+   ```
+
+   Salida: `8372ec338fe7e1b523dd0b91ad2bc5ec16e734291f1e4c68cd7ade9b8e401618`
+   para ambos. Un tercer build limpio de recheck
+   (`.../v52-a/sonda-limpio-recheck.wasm`) repitió el mismo hash.
+   **Sí: byte a byte idénticos** en estado limpio.
+
+2. Dos builds con `-trimpath -buildvcs=false` (mismas rutas, sufijo
+   `sonda-trim.wasm`):
+
+   ```
+   tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=js GOARCH=wasm go build -trimpath -buildvcs=false -o /data/home/Develop/.tmp/v52-a/sonda-trim.wasm ./cmd/engine
+   tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=js GOARCH=wasm go build -trimpath -buildvcs=false -o /data/home/Develop/.tmp/v52-b/sonda-trim.wasm ./cmd/engine
+   sha256sum /data/home/Develop/.tmp/v52-a/sonda-trim.wasm /data/home/Develop/.tmp/v52-b/sonda-trim.wasm
+   ```
+
+   Salida: `eb11e2e22fcc4623edbf181e6b98c8ed929caff085aa4b0ed8774fca38271903`
+   para ambos: idénticos entre sí, **distintos del build normal**.
+
+3. Aislamiento de cada flag en estado limpio: `-buildvcs=false` sin trimpath
+   → `8bcc8b320cb8fb16a24b21f6581e6e09f6e29bca8ca7bb8436ec92a3dd8ce70b`;
+   `-trimpath` con VCS por defecto →
+   `174749865e2a342005f5c8b34553014d37084637d9b40ced4e9a1e4b66804437`;
+   ambos juntos → `eb11e2e2…`. `-buildvcs=false` quita el stamp VCS y
+   `-trimpath` quita las rutas absolutas del módulo: cada flag aporta su
+   parte del cambio de hash.
+
+4. Estado sucio sin tocar el repo versionado: fichero no rastreado
+   `v52-sucio.tmp` en la raíz (`git status -sb` → `?? v52-sucio.tmp`),
+   eliminado con `rm -f /data/home/Develop/Emular/IOS/v52-sucio.tmp`;
+   `git status -sb` volvió a `## main...origin/main [ahead 2429]`.
+
+   ```
+   tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=js GOARCH=wasm go build -buildvcs=auto -o /data/home/Develop/.tmp/v52-a/sonda-sucio-auto.wasm ./cmd/engine
+   tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=js GOARCH=wasm go build -buildvcs=false -o /data/home/Develop/.tmp/v52-a/sonda-sucio-false.wasm ./cmd/engine
+   sha256sum /data/home/Develop/.tmp/v52-a/sonda-sucio-auto.wasm /data/home/Develop/.tmp/v52-a/sonda-sucio-false.wasm
+   ```
+
+   Salida: `-buildvcs=auto` →
+   `ad66701c018ba3dd1c490db3299feb2ffbaf9f57f3fd22dfe2a94653675de4b9`
+   (≠ `8372ec33…` limpio: el stamp pasa a `vcs.modified=true` y cambia el
+   binario); `-buildvcs=false` → `8bcc8b32…`, idéntico al `-buildvcs=false`
+   limpio medido en el punto 3: **inmune al estado VCS**.
+
+### Comparación con `web/sonda.wasm`
+
+`sha256sum web/sonda.wasm` →
+`eb607d339c9be3bb6dfa82962305f411e6bec3c2ee1cf5761ad9b6ad48b27ef8`.
+No coincide con el build normal (`8372ec33…`) ni con el de flags
+(`eb11e2e2…`): **`web/sonda.wasm` está desactualizado** respecto al código
+actual (`maquina/`, `loader/` y otros cambiaron desde el 2026-12-14). No se
+sobrescribió en esta tarea. Siguiente vía concreta: reconstruir con
+`scripts/build.sh js` y pasar los gates CDP con el servidor 8766 y el
+navegador 9222 ya vivos (sin lanzar un segundo servidor ni navegador).
+
+### Decisión sobre `scripts/build.sh`
+
+Se añadieron `-trimpath -buildvcs=false` a la rama `js`
+(`scripts/build.sh:18`) porque aportan reproducibilidad real medida: quitan
+la variación por VCS sucio (`8bcc8b32…` en ambos estados) y la dependencia
+de la ruta absoluta (`17474986…` frente a `8372ec33…`). No cambian el
+comportamiento funcional: son metadatos de compilación y rutas de
+depuración, con el mismo código fuente y el mismo target. La rama `wasi`
+(`scripts/build.sh:23`) no se tocó: no fue medida en V52. `web/sonda.wasm`
+no se reconstruye aquí: el script cambia **para el próximo build**.
+
+Gates: `sh -n scripts/build.sh` → sin salida; `git status -sb` →
+`## main...origin/main [ahead 2429]` tras borrar el temporal. Sin suite Go
+porque no se tocó código Go. Sin deuda pendiente de esta entrega; la
+reconstrucción del wasm queda como siguiente vía señalada arriba.

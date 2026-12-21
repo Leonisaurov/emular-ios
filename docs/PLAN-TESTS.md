@@ -809,3 +809,29 @@ Gates: `go test -count=1 -p 1 ./maquina ./loader` (0,486 s / 0,058 s),
 sobre los dos ficheros tocados, todos limpios. Disco 734M libres (97 %) al
 inicio, sin ENOSPC. Detalles y salidas literales en `docs/agents/E.md`
 §«E11».
+
+### 10.15 V52 — reproducibilidad byte a byte del build `js/wasm`
+
+Dos compilaciones limpias de `./cmd/engine` con
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env GOOS=js GOARCH=wasm go build -o … ./cmd/engine`
+a `~/Develop/.tmp/v52-{a,b}/sonda.wasm` dieron el mismo `sha256sum`
+`8372ec338fe7e1b523dd0b91ad2bc5ec16e734291f1e4c68cd7ade9b8e401618`
+(tercer recheck idéntico). Con `-trimpath -buildvcs=false`, dos builds
+dieron `eb11e2e22fcc4623edbf181e6b98c8ed929caff085aa4b0ed8774fca38271903`:
+idénticos entre sí, distintos del normal. Aislados en limpio:
+`-buildvcs=false` → `8bcc8b320cb8fb16a24b21f6581e6e09f6e29bca8ca7bb8436ec92a3dd8ce70b`;
+`-trimpath` → `174749865e2a342005f5c8b34553014d37084637d9b40ced4e9a1e4b66804437`.
+
+Con un fichero no rastreado temporal (`?? v52-sucio.tmp`, borrado con
+`rm -f`), `-buildvcs=auto` cambió el hash a
+`ad66701c018ba3dd1c490db3299feb2ffbaf9f57f3fd22dfe2a94653675de4b9`
+(`vcs.modified=true`), mientras `-buildvcs=false` se mantuvo en `8bcc8b32…`,
+igual que en limpio. `web/sonda.wasm` es
+`eb607d339c9be3bb6dfa82962305f411e6bec3c2ee1cf5761ad9b6ad48b27ef8`: no
+coincide con ningún build actual, así que está desactualizado y no se
+sobrescribió (siguiente vía: `scripts/build.sh js` + gates CDP en 8766/9222
+ya vivos). Decisión: `-trimpath -buildvcs=false` añadidos a la rama `js` de
+`scripts/build.sh:18` (rama `wasi` no medida, sin tocar); sin cambio
+funcional y el script rige el próximo build. Gates: `sh -n scripts/build.sh`
+sin salida, `git status -sb` limpio, sin suite Go. Disco 664→552 M (97→98 %),
+sin ENOSPC. Comandos literales y detalle en `docs/agents/V.md` §«V52».

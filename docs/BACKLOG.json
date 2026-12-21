@@ -5990,11 +5990,11 @@
       "prioridad": 4,
       "dependencias": ["E8-FUZZING-EXTENDIDO-LOADER"],
       "criterios_aceptacion": ["test que demuestre que un PNG con cabecera de dimensiones enormes (p. ej. miles de megapixeles) se rechaza sin intentar reservar el mapa completo (medir/validar via DecodeConfig o tamano de memoria; sin panic ni OOM)", "decodificarPNG valida dimensiones con png.DecodeConfig antes de png.Decode y conserva la aceptacion de PNG validos (probar con un PNG real generado en el test); jpegDelNivel lee con io.LimitReader/control de tamano real y devuelve error/omite la entrada al superar el limite, con test de entrada honesta por encima del tope y documentacion del limite elegido", "si procede, 1-2 fuzz targets en maquina/ o loader/ con input acotado y sin corpus binario versionado; suite ./maquina ./loader verde, go vet y gofmt limpios; docs en docs/agents/E.md y docs/PLAN-TESTS.md sin tocar BACKLOG/REGISTRO", "sin el flag de diagnostico el comportamiento normal de las demos/IPA no cambia"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "E",
       "archivos": ["maquina/imagen.go", "maquina/jpeg_sio2.go", "maquina/*_test.go", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
       "commit_base": "e3170330",
-      "evidencia": "H9 seguridad de entradas: maquina/imagen.go:22 decodifica el PNG entero antes de comprobar 4096/16M; maquina/jpeg_sio2.go:192-235 hace buf.ReadFrom(rc) sin tope de bytes reales (mismo patron que el defecto corregido en E2 para el loader)",
+      "evidencia": "Integrada en main (516f190c, 5186d6b6, 65bee1c3, 9f8f6c54) tras critica APROBAR: decodificarPNG prevalida IHDR con DecodeConfig antes de png.Decode (4096/eje, 16M pixeles, uint64) y rechaza 5000x5000 en ~99us; jpegDelNivel acota entradas .sio2 a 16 MiB con io.LimitReader y descarta exceso y error de inflate; prepararImagenFuente compara w*h*4 en uint64; tests nuevos, FuzzDecodificarPNG 10s sin corpus; el critico hallo maquina.go:1375 ReadFrom sin tope -> E10",
       "proxima_accion": "Reproducir ambos riesgos con tests y aplicar el arreglo minimo con gate y fuzz acotado"
     },
     {
@@ -6009,6 +6009,19 @@
       "commit_base": "e744173b",
       "evidencia": "A219 integrada (ausencia de 142, 132 términos = 26/1172, ventana derivada 134..142 toda a cero con el último 1 comprobado en ==126; crítica APROBAR con hashes y corrida propia)",
       "proxima_accion": "Emitir las claves con pasosPropios==143 (o ausencia) y reconciliar la cadena hasta ==143"
+    },
+    {
+      "id": "E10-TOPE-LECTURA-SIO2-INDICES",
+      "objetivo": "Cerrar el ultimo ReadFrom sin tope detectado por el critico de E9 en maquina/maquina.go:1375 (indicesDeObjeto, lee miembros de .sio2): acotar la lectura real con io.LimitReader al mismo limite de E9 (o uno justificado), comprobar error/longitud y omitir la entrada si se supera, con test de entrada honesta sobre el tope y sin romper los indices validos de los niveles de la IPA de referencia",
+      "prioridad": 4,
+      "dependencias": ["E9-ROBUSTEZ-IMAGENES-PNG-JPEG"],
+      "criterios_aceptacion": ["leer con io.LimitReader y comprobar longitud/error en indicesDeObjeto (maquina.go:1375) usando limiteEntradaSIO2 o constante justificada; sin panic ni memoria desbocada ante ZIP hostil", "tests nuevos: entrada normal devuelve los indices esperados; entrada honesta sobre el tope se omite; el ZIP que declara poco y expande mas lo rechaza archive/zip (declarado con honestidad como en E2/E9)", "revisar con grep si queda algun otro ReadFrom/ReadAll sin tope en maquina/ (salvo los acotados) y declarar su estado", "suite ./maquina ./loader verde, go build ./cmd/ipaejecutar ./cmd/engine, go vet ./maquina y gofmt limpios; docs en docs/agents/E.md y docs/PLAN-TESTS.md sin tocar BACKLOG/REGISTRO"],
+      "estado": "EN_CURSO",
+      "responsable": "E",
+      "archivos": ["maquina/maquina.go", "maquina/*_test.go", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
+      "commit_base": "9f8f6c54",
+      "evidencia": "El critico de E9 hallo por grep maquina/maquina.go:1375 (indicesDeObjeto) con buf.ReadFrom(rc) sin tope ni comprobacion de error; E9 solo acoto jpeg_sio2.go:231; es el mismo patron del defecto de E2",
+      "proxima_accion": "Acotar indicesDeObjeto con io.LimitReader, test de tope y revisar el resto de lecturas en maquina/"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

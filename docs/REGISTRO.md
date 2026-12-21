@@ -23136,3 +23136,10 @@
 - Comando: `git cherry-pick 3bd6e3f4 d4ae22d7 6eadd9a9 c69de584`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; scripts de parseo/normalización.
 - Salida: gate `ok nucleo/recompilador 1.038s`, `ok nucleo/cpu 0.010s`; `n138 138 138 suma 26 1172 prefix137 True True last 0 0 frase False`; `lineas 561 561 crudo 116 norm 0 keys 28 stderr igual True`; `resumen igual True sha 780193191b5d0163`.
 - Estado: HECHO (A225). Siguiente vía: A226 en curso.
+
+### 2026-12-21 15:45 — A226 integrada (ausencia de ==149); A227 asignada (==150)
+- Objetivo: integrar A226 tras cerrar las verificaciones no bloqueantes que el crítico no pudo lanzar.
+- Hecho: **A226 integrada** (`8239e110`..`c39bc569`, aditivo 80+171+171, 0 borrados) en `main`. El crítico **APROBÓ CON CONDICIONES no bloqueantes**: corrida propia 562+9, predicado `!=149`, ausencia 0/0, controles, histograma 139 términos suma 26/1172 recomputado desde las 103 líneas `A59_BLOQUE`, ventana `140..149` a cero con último 1 en 126, 23/818, 4 hashes (`ca39fbf3…`/`886cfa90…`/`08141b0d…`/`9ffc9f5c…`), 0 borrados, sección única al final, `gofmt` limpio; quedó pendiente determinismo, gate y cadena literal. **Cerrado por mí**: en `docs/agents/A.md` y `DISENO-A1.md` **139/139 términos, suma 26/1172**, prefijo de 138 idéntico a A225, último ==149 = 0/0, frase prohibida ausente; sobre `~/Develop/.tmp/a226/salida{,2}`: **562/562 líneas, 116 crudas distintas, 0 normalizadas (28 claves temporales)**, stderr idéntico, `A226_RESUMEN` idéntico (`ca39fbf3b654bdc0`); gate en worktree `1.100s`/`0.012s` y en destino `1.137s`/`0.009s`. Creada **A227** (==150).
+- Comando: `git cherry-pick a6128363 b0287cf0 b3355413`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; scripts de parseo/normalización sobre `~/Develop/.tmp/a226/`.
+- Salida: gate `ok nucleo/recompilador 1.137s`, `ok nucleo/cpu 0.009s`; `n 139 139 suma 26 1172 prefix True True last 0 0 frase False`; `lineas 562 562 crudo 116 norm 0 keys 28 stderr igual True`; `resumen igual True sha ca39fbf3b654bdc0`.
+- Estado: HECHO (A226). Siguiente vía: A227 (==150) en curso.

@@ -6159,12 +6159,25 @@
       "prioridad": 4,
       "dependencias": ["A225-CIENTOCUARENTAYOCHO-PASOS-148"],
       "criterios_aceptacion": ["predicado exacto ==149 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==149 (26/1172 si ausencia) con dentroDeRango=false; la cadena de conteos debe sumar 26 de verdad término a término y la de pasos 1172", "sección solo al final de DISENO y del handoff, 0 borrados, 139 términos si la cadena llega a ==149, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum); comentario del predicado sin residuos de la sección anterior"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "6fc1be75",
       "evidencia": "A225 integrada: ausencia de 148, 138 términos = 26/1172, ventana derivada 139..148 a cero con el último 1 en ==126, hashes y determinismo verificados",
       "proxima_accion": "Emitir las claves con pasosPropios==149 (o ausencia) y reconciliar la cadena hasta ==149"
+    },
+    {
+      "id": "A227-CIENTOCINCUENTA-PASOS-150",
+      "objetivo": "Bloques con exactamente 150 pasos propios: claves con pasosPropios==150 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-149",
+      "prioridad": 4,
+      "dependencias": ["A226-CIENTOCUARENTAYNUEVE-PASOS-149"],
+      "criterios_aceptacion": ["predicado exacto ==150 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==150 (26/1172 si ausencia) con dentroDeRango=false; la cadena de conteos debe sumar 26 de verdad término a término y la de pasos 1172", "sección solo al final de DISENO y del handoff, 0 borrados, 140 términos si la cadena llega a ==150, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum); comentario del predicado sin residuos de la sección anterior"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "c39bc569",
+      "evidencia": "A226 integrada: ausencia de 149, 139 términos = 26/1172, ventana derivada 140..149 a cero con el último 1 en ==126, hashes y determinismo verificados",
+      "proxima_accion": "Emitir las claves con pasosPropios==150 (o ausencia) y reconciliar la cadena hasta ==150"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

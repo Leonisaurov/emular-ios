@@ -399,3 +399,192 @@ Gate tras la corrección: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test
 `gofmt -l maquina/memoria_larga_test.go` → sin salida. Sin push,
 sin tocar `docs/BACKLOG.json` ni `docs/REGISTRO.md`. Commit nuevo del test:
 `157e723d`; la documentación va en el commit siguiente.
+
+## E4 — criterio de memoria en IPA real y en `heapBloques` con canario (2026-12-21)
+
+- Objetivo: llevar el criterio de E3 a los dos casos que E3 declaró fuera de
+  alcance: IPA real con `IOS_TIMER_EVENTS=1` y `heapBloques` con
+  `IOS_HEAP_CANARIO=1`.
+- Alcance: `main`, sin push, sin tocar `docs/BACKLOG.json` ni
+  `docs/REGISTRO.md`, sin CDP, sin procesos en segundo plano, un comando por
+  tool-call, pesadas con `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M`.
+- Commits: `63e47e39` (`maquina: medir memoria de IPA real con timer y
+  heapBloques canario (E4)`), `5483a665` (registrar HeapAlloc de Go por ventana
+  en el test del canario) y el de esta documentación. No se han reescrito
+  commits.
+
+### Viabilidad de la IPA real (no hizo falta la demo alternativa)
+
+Sí fue viable cargar `web/ipa-ref/mm3freeipad.ipa` de forma nativa: el mismo
+camino que `cmd/ipaejecutar/main.go:801-910` (`loader.LeerIPA` en
+`loader/ipa.go:42`, `loader.CargarMachO` en `loader/macho.go:771`,
+`Maquina.Cargar` en `maquina.go:724-752`, `CargarRecursos` en
+`maquina.go:782` y perfil iPad 768×1024 en `main.go:899-905`). Sin wasm, sin
+GPU (render HLE software) y sin red: 3.363 símbolos, entrada `0x3FD8`,
+68.360.128 bytes de RAM emulada (margen `0x4000000` de `main.go:826`) y
+800.352 pasos en 93–134 ms. Con el timer, `maquina.go:1024-1041` inició UIKit
+y la vista real `EAGLView`; por tanto **no se usó la demo de sustitución** que
+E3 preveía para el caso inviable.
+
+Dos condiciones de medición que importan:
+
+1. `IOS_TIMER_EVENTS` se lee en `maquina.go:141` al inicializar el paquete y
+   `IOS_HEAP_CANARIO` en `dyld.go:126`: hay que pasarlos con `env ... go test`,
+   no con `t.Setenv`. Los tests se omiten con `SKIP` explícito si faltan.
+2. `web/ipa-ref/` está en `.gitignore:16,20`: si la IPA privada no está en el
+   checkout, el test se omite con `Skipf` y la razón literal
+   (`maquina/memoria_ipa_canario_test.go:127-134`).
+
+### Criterio predeclarado (E4)
+
+Escrito en `maquina/memoria_ipa_canario_test.go:16-49` antes de mirar las
+mediciones. Se reutiliza sin cambios el de E3: doble `runtime.GC()` y
+`ReadMemStats` entre ventanas, resta firmada `int64`, margen 128 KiB y al
+menos 4 ventanas; hay fuga sólo si los tres últimos incrementos superan el
+margen y no bajan. Para `heapBloques` la serie se mide en **bytes exactos** y
+el margen se convierte a 131.072 bytes: la lógica del criterio
+(`criterioFugaConMargen`, `:93`) es idéntica a `criterioFugaMemoria`
+(`memoria_larga_test.go:82`). Los tests se omiten con `testing.Short()` y
+aceptan `IOS_MEM_VENTANAS`, `IOS_MEM_PASOS` e `IOS_CANARIO_BLOQUES`.
+
+### Caso A — IPA real con `IOS_TIMER_EVENTS=1` (sin canario)
+
+Comando literal:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_TIMER_EVENTS=1 go test -count=1 -p 1 -run '^TestMemoriaIPARealTimerEventos$' -v -timeout 300s ./maquina
+```
+
+Salida literal:
+
+```
+=== RUN   TestMemoriaIPARealTimerEventos
+    memoria_ipa_canario_test.go:154: ipa=mm3freeipad.ipa bundle=mm3freeipad entrada=0x3FD8 memoria=68360128 símbolos=3363 timerEventos=true vista="EAGLView" ventanas=5 pasos/ventana=200000 total=800352 duración=93.452898ms
+    memoria_ipa_canario_test.go:157: ventana | pasos     | HeapAlloc | HeapObjs | TotalAlloc | NumGC | diag | SVCs | msgs | heapMapa | bloques | cola | marcos
+    memoria_ipa_canario_test.go:157:       0 |         0 |    117749 KiB |    14015 |     149644 KiB |     7 | 3997 |    0 |    0 |        0 |       0 |    0 |      0
+    memoria_ipa_canario_test.go:157:       1 |       355 |    117755 KiB |    14113 |     149653 KiB |     9 | 4096 |   32 |    0 |        0 |       0 |    0 |      0
+    memoria_ipa_canario_test.go:157:       2 |    200354 |    117748 KiB |    13916 |     149711 KiB |    11 | 4096 |  176 |    0 |       52 |       0 |    0 |      0
+    memoria_ipa_canario_test.go:157:       3 |    400352 |    117606 KiB |    12854 |     150136 KiB |    13 | 4096 | 5300 |    0 |       66 |       0 |    0 |      0
+    memoria_ipa_canario_test.go:157:       4 |    600352 |    117662 KiB |    12855 |     151041 KiB |    15 | 4096 | 1835 |    0 |       66 |       0 |    0 |      0
+    memoria_ipa_canario_test.go:157:       5 |    800352 |    117734 KiB |    12856 |     152000 KiB |    17 | 4096 | 5247 |    0 |       66 |       0 |    0 |      0
+    memoria_ipa_canario_test.go:162: VEREDICTO: crecimiento estable (no se demuestra fuga) en IPA real con IOS_TIMER_EVENTS=1. Margen=128 KiB/ventana, resta int64, 5 ventanas; ventana 3: incremento -142 KiB (margen 128 KiB, anterior -7 KiB)
+--- PASS: TestMemoriaIPARealTimerEventos (0.17s)
+PASS
+ok  	nucleo/maquina	0.176s
+```
+
+**Veredicto A: crecimiento estable; no se demuestra fuga.** HeapAlloc tras GC
+sigue 117.606–117.755 KiB en las cinco ventanas (variación 149 KiB, con un
+descenso de 142 KiB en la ventana 3); los tres últimos incrementos son
+−142, +56 y +72 KiB, así que el primero ya cae bajo el margen de 128 KiB.
+HeapObjects baja de 14.113 a 12.854 en la ventana 3 y luego se mantiene en
+12.854–12.856 con 400.000 pasos más. `Diag` se fija en 4.096
+(`core/diagnostico.go:25`); `heapMapa` se estabiliza en 66; `SVCs` oscila
+entre 176 y 5.300 pero la cola se recorta a 1.024 al superar 8.192
+(`maquina.go:1591-1596`), así que está acotada. `TotalAlloc` sube
+~500–900 KiB por ventana: es acumulado, no retención. La primera ventana
+avanza 355 pasos de los 200.000 pedidos (arranque de UIKit/resources; las
+cuatro siguientes sí suman 200.000 cada una): es warm-up y el criterio lo
+excluye al decidir sobre los tres últimos incrementos.
+
+Con ambas variables activas (`IOS_TIMER_EVENTS=1 IOS_HEAP_CANARIO=1`) la IPA
+da la misma tendencia de HeapAlloc (117.742 → 117.753 → 117.748 → 117.606 →
+117.662 → 117.734 KiB) y `heapBloques` 0 → 53 → 66 → 70 → 70 → 70: el registro
+de canario de la IPA se llena y se estabiliza, sin crecimiento sostenido.
+
+### Caso B — `heapBloques` con `IOS_HEAP_CANARIO=1`
+
+Comando literal:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 -run '^TestMemoriaHeapBloquesCanario$' -v -timeout 300s ./maquina
+```
+
+Salida literal tras la corrección de unidades (ver más abajo):
+
+```
+=== RUN   TestMemoriaHeapBloquesCanario
+    memoria_ipa_canario_test.go:262: canario=IOS_HEAP_CANARIO=1 sizeof(BloqueHeap)=12 bytes bloques/ventana=20000 ventanas=5 pasos/ventana=200000 duración=54.559128ms
+    memoria_ipa_canario_test.go:264: ventana | pasos     | bloques*12 | HeapObjs | TotalAlloc | NumGC | diag | SVCs | msgs | heapMapa | bloques | cola | marcos
+    memoria_ipa_canario_test.go:264:       0 |         0 |        12 bytes |      566 |      16434 KiB |     4 |    8 |    0 |    0 |        0 |       1 |    0 |      0
+    memoria_ipa_canario_test.go:264:       1 |    200000 |    240012 bytes |     4656 |      18872 KiB |     6 | 4096 |    0 |    0 |        0 |   20001 |    0 |      0
+    memoria_ipa_canario_test.go:264:       2 |    400000 |    480012 bytes |     4658 |      21149 KiB |     8 | 4096 |    0 |    0 |        0 |   40001 |    0 |      0
+    memoria_ipa_canario_test.go:264:       3 |    600000 |    720012 bytes |     4658 |      22745 KiB |    10 | 4096 |    0 |    0 |        0 |   60001 |    0 |      0
+    memoria_ipa_canario_test.go:264:       4 |    800000 |    960012 bytes |     4658 |      25701 KiB |    12 | 4096 |    0 |    0 |        0 |   80001 |    0 |      0
+    memoria_ipa_canario_test.go:264:       5 |   1000000 |   1200012 bytes |     4659 |      28026 KiB |    14 | 4096 |    0 |    0 |        0 |  100001 |    0 |      0
+    memoria_ipa_canario_test.go:265: HeapAlloc de Go por ventana (KiB): [10335 10847 11143 11295 11727 12024]
+    memoria_ipa_canario_test.go:268: VEREDICTO DEL CRITERIO: FUGA/ACUMULACIÓN SOSTENIDA en el registro heapBloques (crecimiento monotónico y sostenido por encima de 131072 bytes en las tres últimas ventanas). CAUSA LOCALIZADA: dyld.go:3143 y dyld.go:3176 hacen append en malloc/calloc; dyld.go:3180-3182 (_free) no elimina entradas. No es fuga del heap simulado: heapMapa=0, heapGo=12024 KiB; es un registro de diagnóstico append-only.
+--- PASS: TestMemoriaHeapBloquesCanario (0.06s)
+PASS
+ok  	nucleo/maquina	0.067s
+```
+
+Variabilidad observada: otra ejecución del mismo comando dio 4.665 objetos en
+la ventana 5 y 106,9 ms de duración. Lo estable es la tendencia, no la cifra
+absoluta.
+
+**Veredicto B: el criterio marca FUGA/ACUMULACIÓN SOSTENIDA en el registro, con
+240.000 bytes por ventana en las cinco ventanas** (12 → 240.012 → 480.012 →
+720.012 → 960.012 → 1.200.012; incrementos de 240.000 bytes, casi el doble del
+margen de 131.072 bytes). La causa está localizada y es de diseño: `malloc`
+(`dyld.go:3128-3145`) y `calloc` (`dyld.go:3162-3177`) hacen `append` a
+`m.heapBloques` sin límite, y `_free` (`dyld.go:3180-3182`) no elimina la
+entrada. El heap de Go también sube de 10.335 a 12.024 KiB (+512, +296, +152,
++432, +297 KiB por ventana), compatible con los 240 KiB de datos del registro
+más la sobreasignación de `append` y la caché de diag; **no es una fuga del
+heap simulado**: con el asignador bump de la demo (`heap.go:26-34`) `free` no
+libera (`heap.go:110-112`) y `heapMapa` queda en 0, sin bloques vivos
+creciendo. No se aplicó arreglo: acotar el registro (anillo de N entradas) o
+borrar al liberar cambiaría la semántica de `CanariosRotos`/`BloqueDe`
+(`maquina.go:417-431`), usada por `cmd/ipaejecutar/main.go:2868`. Se propone
+como tarea específica con test, no como cambio local seguro.
+
+Hallazgo secundario sin arreglar: con canario, `pedido += 16`
+(`dyld.go:3129`) y el canario se escribe en `dir+longitud .. +16`
+(`dyld.go:3139-3142`), donde `longitud = alinearHeap(pedido)` es ya el tamaño
+reservado por `reservarHeap` (`heap.go:47,53`). Con el asignador bump esa
+franja es la siguiente asignación. No se toca porque es diagnóstico ajeno a
+esta medición y merece su propio test de regresión.
+
+### Corrección durante la medición (no oculta)
+
+La primera ejecución del caso B expresó el registro en KiB truncados: 20.000
+bloques × 12 bytes = 240.000 bytes = 234,375 KiB, que el redondeo alternó
+234/235. Como el criterio exige incrementos no decrecientes, los incrementos
+234/235/234 dieron **falso negativo** («crecimiento estable»):
+
+```
+    memoria_ipa_canario_test.go:247: VEREDICTO DEL CRITERIO: crecimiento estable en heapBloques (no se demuestra acumulación sostenida): ventana 4: incremento 234 KiB (margen 128 KiB, anterior 235 KiB)
+```
+
+La medición se repitió en bytes exactos con el margen convertido (131.072
+bytes), sin tocar la lógica del criterio; `TestCriterioFugaConMargen`
+(`maquina/memoria_ipa_canario_test.go:281`) fija ahora los tres casos:
+acumulación constante → fuga, descenso → no fuga, serie corta → no fuga. Es un
+cambio de unidad de medida, no un reintento con otra semilla.
+
+### Gate y límites
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina
+ok  	nucleo/maquina	0.709s
+
+gofmt -l maquina/memoria_ipa_canario_test.go
+(sin salida)
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_TIMER_EVENTS=1 IOS_HEAP_CANARIO=1 IOS_MEM_VENTANAS=3 go test -count=1 -p 1 -run 'TestMemoriaIPARealTimerEventos|TestMemoriaHeapBloquesCanario' -v ./maquina
+=== RUN   TestMemoriaIPARealTimerEventos
+    memoria_ipa_canario_test.go:160: IOS_MEM_VENTANAS=3: el criterio necesita 4 ventanas (5 mediciones); se omiten las mediciones
+--- SKIP: TestMemoriaIPARealTimerEventos (0.08s)
+=== RUN   TestMemoriaHeapBloquesCanario
+    memoria_ipa_canario_test.go:200: IOS_MEM_VENTANAS=3: el criterio necesita 4 ventanas (5 mediciones); se omiten las mediciones
+--- SKIP: TestMemoriaHeapBloquesCanario (0.00s)
+PASS
+ok  	nucleo/maquina	0.092s
+```
+
+Límites: es una prueba de tendencia con margen de 128 KiB (o 131.072 bytes),
+no una garantía de ausencia de fugas ni un benchmark absoluto; no cubre
+concurrencia ni sessions de millones de pasos con más de una IPA cargada. La
+IPA es un artefacto no versionado (`.gitignore:16,20`), así que el test se
+omite si falta. Sin push, sin tocar `docs/BACKLOG.json` ni `docs/REGISTRO.md`.

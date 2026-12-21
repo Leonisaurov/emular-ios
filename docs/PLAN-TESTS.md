@@ -525,3 +525,39 @@ guard exige ahora al menos 4 ventanas (`:124`), con lo que
 `IOS_MEM_VENTANAS=1,2,3` dan `SKIP` explícito (el criterio pide 4 ventanas = 5 mediciones) y `=4` ejecuta sin pánico. Tabla
 actual, salidas literales y gate en `docs/agents/E.md` §«E3», bloque
 «Corrección obligatoria del crítico».
+
+### 10.7 E4 — criterio de memoria en IPA real y en `heapBloques` con canario
+
+Nuevo test en `maquina/memoria_ipa_canario_test.go`, con el mismo criterio
+predeclarado que E3 (doble GC, resta `int64`, margen 128 KiB y al menos 4
+ventanas) aplicado a los dos casos que E3 dejó fuera de alcance. `testing.Short()`
+omite ambos; se controlan con `IOS_MEM_VENTANAS`, `IOS_MEM_PASOS` e
+`IOS_CANARIO_BLOQUES`. `IOS_TIMER_EVENTS` y `IOS_HEAP_CANARIO` se leen al
+inicializar el paquete (`maquina.go:141` y `dyld.go:126`), así que deben pasarse
+con `env ... go test`.
+
+- **IPA real**: sí se pudo cargar de forma nativa `web/ipa-ref/mm3freeipad.ipa`
+  por el camino de `cmd/ipaejecutar/main.go:801-910`, sin wasm/GPU/red, con
+  UIKit real (`EAGLView`) y 800.352 pasos en 93–134 ms. No hizo falta la demo
+  de sustitución prevista. HeapAlloc tras GC se mantiene en 117.606–117.755 KiB
+  en 5 ventanas × 200.000 pasos; los tres últimos incrementos son −142, +56 y
+  +72 KiB. **Veredicto: crecimiento estable, sin fuga demostrada.** La IPA no
+  está versionada (`.gitignore:16,20`): si falta, el test da `SKIP`.
+- **`heapBloques` con canario**: el registro crece 12 → 240.012 → 480.012 →
+  720.012 → 960.012 → 1.200.012 bytes (240.000 bytes por ventana). Con el
+  margen convertido a 131.072 bytes, **el criterio marca FUGA/ACUMULACIÓN
+  SOSTENIDA del registro**. Causa localizada: `append` en `malloc`/`calloc`
+  (`dyld.go:3143,3176`) sin que `_free` borre entradas (`dyld.go:3180-3182`).
+  No es fuga del heap simulado (`heapMapa` queda en 0); el heap de Go sube de
+  10.335 a 12.024 KiB, compatible con el registro y la sobreasignación. No se
+  aplicó arreglo porque acotar el registro cambiaría `CanariosRotos`/`BloqueDe`
+  (`maquina.go:417-431`): se propone como tarea con test propio.
+- **Corrección de unidad**: la primera medición en KiB truncados dio un falso
+  negativo porque 240.000 bytes = 234,375 KiB alternaban 234/235 y el guard
+  «no decreciente» lo descartaba. Se repitió en bytes exactos con margen
+  131.072 bytes; `TestCriterioFugaConMargen` fija los tres casos. Tablas,
+  comandos, salidas literales, hallazgo secundario y gate en
+  `docs/agents/E.md` §«E4».
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+→ `ok  	nucleo/maquina	0.709s`; `gofmt -l` limpio en el archivo tocado.

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -220,5 +221,108 @@ func TestRobustezMachOCabecerasTruncadas(t *testing.T) {
 			_, _ = LeerMachO(valido[:n])
 			_, _ = CargarMachO(valido[:n])
 		}()
+	}
+}
+
+// Frente E2: tope a los bytes realmente descomprimidos por entrada. El helper
+// reescribe el campo de tamaño sin comprimir del directorio central (offset 24
+// de la cabecera PK\x01\x02) para construir un ZIP que declara poco y expande
+// mucho, sin depender de IPA de terceros.
+func zipConTamanoDeclarado(nombre string, contenido []byte, declarado uint32) []byte {
+	datos := zipConEntradas(entradaZIP{nombre, contenido})
+	idx := bytes.Index(datos, []byte{'P', 'K', 0x01, 0x02})
+	if idx < 0 || idx+28 > len(datos) {
+		panic("no se encontró la cabecera del directorio central del ZIP")
+	}
+	binary.LittleEndian.PutUint32(datos[idx+24:idx+28], declarado)
+	return datos
+}
+
+func archivoZIP(t *testing.T, datos []byte) *zip.File {
+	t.Helper()
+	lector, err := zip.NewReader(bytes.NewReader(datos), int64(len(datos)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lector.File) != 1 {
+		t.Fatalf("se esperaba una entrada, hay %d", len(lector.File))
+	}
+	return lector.File[0]
+}
+
+func TestRobustezEntradaDentroDelTope(t *testing.T) {
+	// Caso normal: una entrada pequeña se acepta y se devuelve intacta.
+	contenido := bytes.Repeat([]byte("B"), 4096)
+	obtenido, err := leerEntrada(archivoZIP(t, zipConEntradas(
+		entradaZIP{"Payload/Demo.app/Demo", contenido},
+	)))
+	if err != nil {
+		t.Fatalf("entrada de 4 KiB rechazada: %v", err)
+	}
+	if !bytes.Equal(obtenido, contenido) {
+		t.Fatalf("contenido alterado: %d bytes", len(obtenido))
+	}
+}
+
+func TestRobustezEntradaSobreElTope(t *testing.T) {
+	// El tope se aplica aunque el ZIP declare honestamente su tamaño.
+	contenido := bytes.Repeat([]byte("C"), limiteEntradaIPA+1)
+	f := archivoZIP(t, zipConEntradas(entradaZIP{"Payload/Demo.app/Demo", contenido}))
+	if f.UncompressedSize64 != uint64(len(contenido)) {
+		t.Fatalf("tamaño declarado = %d, esperado %d", f.UncompressedSize64, len(contenido))
+	}
+	obtenido, err := leerEntrada(f)
+	if !errors.Is(err, ErrIPANoValido) {
+		t.Fatalf("entrada de %d bytes devolvió %v", len(contenido), err)
+	}
+	if len(obtenido) != 0 {
+		t.Fatalf("se devolvieron %d bytes de una entrada rechazada", len(obtenido))
+	}
+	t.Logf("entrada sobre el tope rechazada: %v", err)
+}
+
+func TestRobustezEntradaQueMienteTamano(t *testing.T) {
+	// ZIP que declara 1 MiB pero descomprime por encima del tope de 16 MiB.
+	// Con el arreglo la entrada se rechaza sin crecer sin control ni colgar.
+	const declarado = 1 << 20
+	contenido := bytes.Repeat([]byte("A"), limiteEntradaIPA+1)
+	f := archivoZIP(t, zipConTamanoDeclarado("Payload/Demo.app/Demo", contenido, declarado))
+	if f.UncompressedSize64 != declarado {
+		t.Fatalf("el ZIP no miente: declarado = %d", f.UncompressedSize64)
+	}
+	inicio := time.Now()
+	obtenido, err := leerEntrada(f)
+	if err == nil {
+		t.Fatalf("se aceptaron %d bytes declarando %d", len(contenido), declarado)
+	}
+	if len(obtenido) > 0 {
+		t.Fatalf("se devolvieron %d bytes de una entrada rechazada", len(obtenido))
+	}
+	if transcurrido := time.Since(inicio); transcurrido > 2*time.Second {
+		t.Fatalf("el corte tardó %s", transcurrido)
+	}
+	t.Logf("entrada mentida rechazada: %v", err)
+}
+
+func TestRobustezIPAConEntradaExpandida(t *testing.T) {
+	// Un Mach-O válido con relleno compresible por encima del tope: antes del
+	// arreglo LeerIPA lo aceptaba; ahora la entrada se rechaza y no hay
+	// ejecutable, así que LeerIPA devuelve error sin panicar ni colgarse.
+	relleno := bytes.Repeat([]byte{0}, limiteEntradaIPA+1)
+	binario := append(machoDePrueba(), relleno...)
+	datos := zipConEntradas(entradaZIP{"Payload/Demo.app/Demo", binario})
+	inicio := time.Now()
+	func() {
+		defer func() {
+			if p := recover(); p != nil {
+				t.Errorf("LeerIPA panicó con una entrada expandida: %v", p)
+			}
+		}()
+		if _, err := LeerIPA(datos); !errors.Is(err, ErrIPANoValido) {
+			t.Errorf("LeerIPA aceptó una entrada de %d bytes: %v", len(binario), err)
+		}
+	}()
+	if transcurrido := time.Since(inicio); transcurrido > 2*time.Second {
+		t.Fatalf("LeerIPA tardó %s con una entrada expandida", transcurrido)
 	}
 }

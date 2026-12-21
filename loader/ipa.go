@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"path"
 	"sort"
 	"strings"
@@ -269,10 +270,22 @@ func parsearBPlist(datos []byte) map[string]string {
 	return resultado
 }
 
-// leerEntrada acota la lectura para no abrir un archivo desproporcionado.
+// limiteEntradaIPA es el tope de bytes por entrada, tanto declarados como
+// reales. Medido sobre las IPA de referencia (web/ipa-ref/), la entrada más
+// grande es el ejecutable de manic2free.ipa con 2.653.904 bytes (~2,5 MiB);
+// en mm3freeipad.ipa el mayor es de 1.238.976 bytes y la suma de todas sus
+// entradas es de 4.634.012 bytes. 16 MiB deja más de 6x de holgura sobre la
+// entrada real más grande y reduce el tope anterior de 64 MiB, que permitía
+// asignaciones desproporcionadas por entrada.
+const limiteEntradaIPA = 16 << 20
+
+// leerEntrada acota la lectura real, no sólo el tamaño declarado: el campo
+// UncompressedSize64 del ZIP puede mentir, así que el flujo descomprimido se
+// limita explícitamente con io.LimitReader y se comprueba la longitud leída.
 func leerEntrada(f *zip.File) ([]byte, error) {
-	if f.UncompressedSize64 > 64<<20 {
-		return nil, fmt.Errorf("entrada demasiado grande")
+	if f.UncompressedSize64 > limiteEntradaIPA {
+		return nil, fmt.Errorf("%w: entrada declarada de %d bytes supera el límite de %d",
+			ErrIPANoValido, f.UncompressedSize64, limiteEntradaIPA)
 	}
 	lector, err := f.Open()
 	if err != nil {
@@ -280,8 +293,14 @@ func leerEntrada(f *zip.File) ([]byte, error) {
 	}
 	defer lector.Close()
 	var buf bytes.Buffer
-	if _, err := buf.ReadFrom(lector); err != nil {
+	// Leer un byte por encima del tope permite detectar el exceso sin dejar
+	// que la memoria crezca más allá del límite + 1.
+	if _, err := buf.ReadFrom(io.LimitReader(lector, limiteEntradaIPA+1)); err != nil {
 		return nil, err
+	}
+	if buf.Len() > limiteEntradaIPA {
+		return nil, fmt.Errorf("%w: entrada descomprimida supera el límite de %d bytes",
+			ErrIPANoValido, limiteEntradaIPA)
 	}
 	return buf.Bytes(), nil
 }

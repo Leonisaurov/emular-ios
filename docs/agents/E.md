@@ -1002,3 +1002,148 @@ gofmt -l maquina/maquina_test.go maquina/heap.go maquina/heap_canario_registro_t
 La suite **completa** queda verde con y sin `IOS_HEAP_CANARIO=1`: ya no se
 usa `-run` parcial para esquivar estos dos tests. Sin ENOSPC; sin push; sin
 tocar `docs/BACKLOG.json` ni `docs/REGISTRO.md`.
+
+## E7 — diagnóstico de canario completo en realloc (2026-12-21)
+
+### Semántica decidida antes de codificar
+
+`realloc` con `IOS_HEAP_CANARIO=1` debe dejar el mismo invariante que
+`malloc`/`calloc` (E5/E6): bloque con `alinearHeap(n)` bytes de datos y 16
+bytes de `0xC5` al final de la reserva, registro con `Longitud=datos`, `LR`
+del bloque anterior si se conoce (si no, el de la llamada), viejo retirado y
+`BloqueDe`/`comprobarCanarios` coherentes. Se decidieron tres cosas antes de
+tocar el código:
+
+1. **Reubicar siempre**, también al encoger y también en el asignador de mapa.
+   La alternativa (crecer en sitio) obligaría a mover el canario cuando
+   `nuevos_datos > viejos_datos`, a rellenar con cero la franja que antes era
+   canario y a encoger/partir el bloque de `heapMapa`: demasiados estados para
+   una ruta de diagnóstico. Con reubicación hay una sola invariante en bump y
+   en mapa, y `olvidar`/`registrar` siguen siendo O(1) sobre `heapIndice`.
+2. **Copiar `min(datos_viejos, datos_nuevos)` bytes**, nunca `alinearHeap(n)`
+   del camino histórico: la longitud vieja solo se conoce si `dir` está en
+   `heapBloques`; si no está, se copia 0 bytes (puntero ajeno o ya liberado)
+   en vez de leer el canario o memoria de otro bloque. No hay pánico: se
+   devuelve un bloque nuevo, registrado, con el `LR` de la llamada.
+3. **Sin canario, nada cambia.** El histórico se aisló en
+   `redimensionarHeapHistorico` (`maquina/heap.go:180-232`) y se conserva
+   byte a byte; un test compara los bytes copiados y el avance del heap en
+   ambos asignadores.
+
+### Antes — tests en rojo (commit `39be4642`)
+
+Comando literal:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 -run 'Realloc' -v ./maquina
+```
+
+Salida literal (fragmentos que fallan; el resto de la suite de `-run Realloc`
+pasa):
+
+```
+--- FAIL: TestReallocCanarioNuloRegistraBloque (0.00s)
+    --- FAIL: TestReallocCanarioNuloRegistraBloque/bump (0.00s)
+    heap_canario_realloc_test.go:113: realloc(NULL): bloques=[] índice=map[], esperado un bloque
+    --- FAIL: TestReallocCanarioNuloRegistraBloque/mapa (0.00s)
+    heap_canario_realloc_test.go:113: realloc(NULL): bloques=[] índice=map[], esperado un bloque
+--- FAIL: TestReallocCanarioCreceCopiaDatosSinCanario (0.01s)
+    heap_canario_realloc_test.go:142: registro tras realloc: bloques=[] índice=map[], esperado solo 0x2020
+--- FAIL: TestReallocCanarioCreceSinArrastrarCanarioNiFuera (0.00s)
+    heap_canario_realloc_test.go:184: BloqueDe(0x2020)={0 0 0}/fuera, esperado 0x2020/96/datos
+--- FAIL: TestReallocCanarioEncogeMantieneRegistro (0.00s)
+    --- FAIL: TestReallocCanarioEncogeMantieneRegistro/mapa (0.00s)
+    heap_canario_realloc_test.go:214: BloqueDe(0x2000)={8192 64 0}/datos, esperado 0x2000/16/datos
+--- FAIL: TestReallocCanarioPunteroNoRegistrado (0.00s)
+    heap_canario_realloc_test.go:242: BloqueDe(0x2000)={0 0 0}/fuera, esperado 0x2000/16/datos
+FAIL	nucleo/maquina	0.021s
+```
+
+La línea `BloqueDe(0x2000)={8192 64 0}/datos` confirma el caso de la
+limitación 2: al encoger en el mapa se devolvía la misma `Dir` con la
+`Longitud` vieja (64), sin mover canario ni registro. Durante la escritura del
+test del camino normal hubo dos expectativas equivocadas (se suponía copia sin
+solapamiento en bump y avance de heap en `realloc(NULL,8)` con mapa); se
+corrigieron **antes del arreglo** y ese test ya pasaba en rojo, documentando
+la copia desplazada 16 B del bump y la reutilización del hueco en el mapa.
+
+### Arreglo (commit `86010e2b`)
+
+- `maquina/heap.go:169-178`: `redimensionarHeap(dir, n, lr)` reparte entre la
+  rama histórica y `reallocConCanario`.
+- `maquina/heap.go:234-281`: la rama con canario consulta `heapIndice[dir]` en
+  O(1) para `datosViejos`/`lrViejo`, reserva `alinearHeap(n)+16`, copia solo
+  `min(datosViejos, datosNuevos)`, escribe los 16 bytes `0xC5`, retira el
+  viejo, libera el bloque de mapa (con guard `nuevo != dir` para no liberar el
+  bloque recién reutilizado) y registra el nuevo.
+- `maquina/dyld.go:3318-3321`: pasa `m.Registros.R[14]` como `LR` de la llamada.
+- `maquina/heap_canario_registro_test.go:259-299`: `TestRegistroCanarioRealloc`
+  dejó de esperar registro vacío y ahora exige el bloque nuevo registrado.
+- `maquina/heap_canario_realloc_test.go:13-327`: seis tests (bump y mapa),
+  con el helper `comprobarBloqueCanario` para registro, `BloqueDe`, canario
+  dentro de la reserva y `CanariosRotos` limpio.
+
+### Después — verde
+
+Mismo comando que en «Antes», sin cambiar el filtro:
+
+```
+=== RUN   TestReallocCanarioNuloRegistraBloque
+--- PASS: TestReallocCanarioNuloRegistraBloque (0.01s)
+=== RUN   TestReallocCanarioCreceCopiaDatosSinCanario
+--- PASS: TestReallocCanarioCreceCopiaDatosSinCanario (0.01s)
+=== RUN   TestReallocCanarioCreceSinArrastrarCanarioNiFuera
+--- PASS: TestReallocCanarioCreceSinArrastrarCanarioNiFuera (0.00s)
+=== RUN   TestReallocCanarioEncogeMantieneRegistro
+--- PASS: TestReallocCanarioEncogeMantieneRegistro (0.00s)
+=== RUN   TestReallocCanarioPunteroNoRegistrado
+--- PASS: TestReallocCanarioPunteroNoRegistrado (0.01s)
+=== RUN   TestReallocSinCanarioCaminoNormal
+    heap_canario_realloc_test.go:267: este test describe el camino sin IOS_HEAP_CANARIO
+--- SKIP: TestReallocSinCanarioCaminoNormal (0.00s)
+=== RUN   TestRegistroCanarioRealloc
+--- PASS: TestRegistroCanarioRealloc (0.00s)
+PASS
+ok  	nucleo/maquina	0.037s
+```
+
+### Gate
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina
+ok  	nucleo/maquina	0.573s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 ./maquina
+ok  	nucleo/maquina	0.409s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./...
+ok  	nucleo/maquina	0.493s  (resto de paquetes ok / sin tests)
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build ./cmd/ipaejecutar ./cmd/engine
+(sin salida, exit 0)
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./maquina
+(sin salida, exit 0)
+
+gofmt -l maquina/heap.go maquina/dyld.go maquina/heap_canario_realloc_test.go maquina/heap_canario_registro_test.go
+(sin salida)
+```
+
+Sin ENOSPC (`df -h /data`: 1,1 GiB libres, 95 %). Sin push; sin tocar
+`docs/BACKLOG.json` ni `docs/REGISTRO.md`.
+
+### Qué queda fuera
+
+- Con canario, un `realloc` que crece dentro del sitio ahora gasta una reserva
+  nueva: es decisión deliberada para no mover canarios ni partir `heapMapa`.
+  Solo afecta al modo de diagnóstico; el camino normal conserva el reuso en
+  sitio del mapa.
+- Puntero no registrado: se decide no copiar (longitud anterior desconocida).
+  Si en el mapa había un bloque vivo en esa dirección, se libera; el registro
+  del nuevo queda con el `LR` de la llamada.
+- `liberarHeap` en mapa sigue siendo una búsqueda lineal en `heapMapa`
+  (preexistente, compartida con `free`); la parte nueva (índice y registro)
+  es O(1).
+- `heapRotos` sigue siendo evidencia histórica de hasta 8 copias y no se purga
+  al liberar; no se midió una IPA real con `IOS_TIMER_EVENTS=1` (no disponible
+  aquí).

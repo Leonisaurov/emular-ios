@@ -664,3 +664,33 @@ del medio con swap entre tres vivos. Gate: `go test -count=1 -p 1 ./maquina`
 → `ok 0.442s` sin variable y `ok 0.379s` con `IOS_HEAP_CANARIO=1` (suite
 completa, sin `-run` parcial); build y `go vet` exit 0; `gofmt -l` sin salida.
 Detalles y salidas literales en `docs/agents/E.md` §«E6», apéndice C1/C2.
+
+### 10.10 E7 — canario completo en `realloc`
+
+**Antes/después.** Con `IOS_HEAP_CANARIO=1`, los tests nuevos
+(`maquina/heap_canario_realloc_test.go`) fallaban en rojo: `realloc(NULL,n)`
+dejaba `bloques=[] índice=map[]`, el crecimiento dejaba
+`BloqueDe(0x2020)={0 0 0}/fuera` y el encogido en mapa devolvía la misma
+`Dir` con `Longitud=64` en vez de 16. Tras el arreglo, los seis tests pasan en
+bump y en mapa: `ok nucleo/maquina 0.037s` con `-run 'Realloc' -v`. El test
+`TestReallocSinCanarioCaminoNormal` (`:265`) se omite con canario y verifica
+sin él la copia y el avance del heap
+históricos (en bump la copia de 64 B se solapa con desplazamiento de 16 B; en
+mapa se copian 16 B y `realloc(NULL,8)` reutiliza el hueco).
+
+**Diseño.** `redimensionarHeap(dir, n, lr)` (`maquina/heap.go:173`) separa la
+rama histórica (`:182-232`, sin ningún cambio) de `reallocConCanario`
+(`:246-281`): reserva `alinearHeap(n)+16`, copia `min(datos_viejos,
+datos_nuevos)` usando la longitud del registro, escribe `0xC5` al final,
+retira el bloque viejo, libera el hueco del mapa con guard contra reutilizar
+la misma `Dir` y registra el nuevo con `Longitud=datos` y el LR viejo (o el de
+la llamada, pasado desde `dyld.go:3320`). Siempre reubica: así no hay que
+mover el canario en sitio ni partir bloques de `heapMapa`; el índice sigue
+siendo O(1). Un `dir` no registrado se trata como asignación nueva sin copia,
+sin pánico. Si la reserva falla, se devuelve 0 y el bloque anterior queda
+intacto y registrado.
+
+**Límites.** Solo diagnóstico: con canario, crecer dentro del sitio consume
+memoria nueva; la búsqueda libre de `heapMapa` sigue siendo lineal (como en
+`free`); `heapRotos` no se purga; no se midió IPA real. Detalles, salidas
+literales y gates en `docs/agents/E.md` §«E7».

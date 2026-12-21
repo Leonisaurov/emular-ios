@@ -23129,3 +23129,10 @@
 - Comando: `git cherry-pick 71d760fe 9f07c04f 3606574a`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; normalización sobre `~/Develop/.tmp/a224/`.
 - Salida: gate `ok nucleo/recompilador 0.978s`, `ok nucleo/cpu 0.010s`; `lineas 560 560 crudo 116 norm 0 stderr igual True`; `resumen igual True sha fae349ab371c47f3`.
 - Estado: HECHO (A224). Siguiente vía: A225 en curso.
+
+### 2026-12-21 15:05 — A225 integrada (ausencia de ==148); A226 asignada
+- Objetivo: integrar A225 tras cerrar la condición bloqueante de la crítica (cadena de 138 términos).
+- Hecho: **A225 integrada** (`3ce0ab8f`..`6245d986` + corrección `6fc1be75`, aditivo 80+178+177, 0 borrados netos) en `main`. El crítico **APROBÓ CON CONDICIÓN**: confirmó con dos corridas predicado `!=148` y comentario correcto, ausencia 0/0, 561+9, controles (229/true, 103/1663693, 34, A27=1M), ventana `139..148` a cero con 126=1, rango 23/818, 4 hashes (`78019319…`/`886cfa90…`/`08141b0d…`/`9ffc9f5c…`), 0 borrados, gate `1.031s`/`0.010s` y `gofmt` limpio; su parser de la tabla falló (capturó 25 filas) y dejó como condición bloqueante la cadena de 138 términos y el determinismo normalizado. **Cerrado por mí**: en `docs/agents/A.md` y `DISENO-A1.md`, **138/138 términos, suma conteos 26, pasos 1172**, prefijo de 137 idéntico a A224 (conteos y pasos), último ==148 = 0/0, frase prohibida ausente; sobre `~/Develop/.tmp/a225-d2mALq/run{1,2}`: **561/561 líneas, 116 crudas distintas, 0 normalizadas (28 claves temporales)**, stderr idéntico, `A225_RESUMEN` idéntico (`780193191b5d0163`). Gate en destino `1.038s`/`0.010s`. Creada **A226** (==149).
+- Comando: `git cherry-pick 3bd6e3f4 d4ae22d7 6eadd9a9 c69de584`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; scripts de parseo/normalización.
+- Salida: gate `ok nucleo/recompilador 1.038s`, `ok nucleo/cpu 0.010s`; `n138 138 138 suma 26 1172 prefix137 True True last 0 0 frase False`; `lineas 561 561 crudo 116 norm 0 keys 28 stderr igual True`; `resumen igual True sha 780193191b5d0163`.
+- Estado: HECHO (A225). Siguiente vía: A226 en curso.

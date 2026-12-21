@@ -5912,7 +5912,7 @@
       "prioridad": 4,
       "dependencias": ["E5-CANARIO-FUERA-DEL-BLOQUE"],
       "criterios_aceptacion": ["decision documentada: o bien retirar el bloque del registro al liberar manteniendo la deteccion de canarios rotos ya reportados (si CanariosRotos debe seguir viendo roturas tras free, justificarlo y acotar de otra forma), o cota explicita con semantica declarada", "test que demuestre que en sesiones largas el registro no crece sin limite (o que la cota se respeta) y que CanariosRotos/BloqueDe siguen funcionando en el uso real de cmd/ipaejecutar/main.go:2868", "TestMemoriaHeapBloquesCanario con IOS_HEAP_CANARIO=1 vuelve a crecimiento estable o el veredicto documenta exactamente el nuevo comportamiento; suite ./maquina y build de ./cmd/ipaejecutar verdes, gofmt/vet limpios", "docs en docs/agents/E.md y PLAN-TESTS; sin tocar BACKLOG/REGISTRO"],
-      "estado": "EN_CURSO",
+      "estado": "PENDIENTE",
       "responsable": "E",
       "archivos": ["maquina/dyld.go", "maquina/*_test.go", "cmd/ipaejecutar/*", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
       "commit_base": "63fac40a",

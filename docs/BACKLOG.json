@@ -6094,11 +6094,11 @@
       "prioridad": 4,
       "dependencias": ["V53-RECONSTRUIR-SONDA-WASM-CDP"],
       "criterios_aceptacion": ["dos builds wasip1/wasm del mismo commit comparados con sha256 (normal y con -trimpath -buildvcs=false) y efecto de estado sucio con -buildvcs=auto vs false; documentado con salidas literales", "si el build normal no es reproducible o varia con VCS sucio, actualizar scripts/build.sh rama wasi con -trimpath -buildvcs=false y verificar sh -n; si ya es reproducible, documentarlo y no tocar el script salvo justificacion", "no ejecutar el binario wasi (no hay runtime); gate: sh -n si se toca el script, git status -sb limpio; docs en docs/agents/V.md y docs/PLAN-TESTS.md sin tocar BACKLOG/REGISTRO"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["scripts/build.sh", "docs/agents/V.md", "docs/PLAN-TESTS.md"],
       "commit_base": "88d8e1b8",
-      "evidencia": "V52 midio solo la rama js de scripts/build.sh (-trimpath -buildvcs=false) y dejo wasi sin medir por prudencia; completar el segundo target cierra H9 builds reproducibles",
+      "evidencia": "Integrada en main (22748ee1, cc8306a8, 824b7b85) tras critica APROBAR CON CONDICION: builds wasip1/wasm limpios reproducibles (15450aa7…), con -trimpath -buildvcs=false reproducibles (e12ffc59…), -buildvcs=auto cambia con VCS sucio (dffe4265…) y -buildvcs=false no (8cad5626…); scripts/build.sh rama wasi actualizada; critico verifico 7/7 hashes y condicion de prosa corregida en PLAN-TESTS (la no resistencia es del build auto)",
       "proxima_accion": "Medir sha256 de dos builds wasip1/wasm (normal y con flags) y decidir sobre scripts/build.sh"
     },
     {

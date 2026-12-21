@@ -1539,3 +1539,122 @@ gofmt -l maquina/maquina.go maquina/sio2_robustez_test.go
 
 Commits: tests, arreglo y documentación, pequeños y en ese orden (sin push).
 Estado: **HECHO**. Sin deuda abierta en este frente.
+
+## E11 — guard para líneas `i()` sin campos y honestidad en `zipQueMiente` (2026-12-21)
+
+- Objetivo: cerrar el hallazgo que el crítico Modo B de E10 **confirmó por
+  código** tras el APROBAR de aquel frente: en `indicesDeObjeto`, una línea
+  `i()` o `i( )` deja `strings.Fields(contenido)` vacío y `campos[1:]`
+  dispara `slice bounds out of range`. Era preexistente en la base `c1a550d9`
+  y E10 lo había reportado sin tocarlo para no alterar el contrato del parser.
+  Además, ajustar el log de `zipQueMiente`, que afirmaba `ErrFormat` como
+  texto fijo sin capturar el error real.
+- Restricciones cumplidas: un comando por tool-call de shell, sin `&&` ni `;`;
+  pesadas con `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M`, suites con `-p 1`;
+  sin CDP, sin procesos en segundo plano, temporales en `~/Develop/.tmp`.
+  Disco vigilado: `df -h /data` → 734M libres (97 %) al empezar, **sin
+  ENOSPC**; no hizo falta `go clean -cache`. HEAD real al empezar:
+  `1e0d991c`. Sin push; no se tocaron `docs/BACKLOG.json` ni
+  `docs/REGISTRO.md`; no se reescribieron los commits de E10 ni los de A221
+  intercalados en `main`.
+
+### Antes / después (rutas absolutas)
+
+| Archivo | Antes | Después |
+| --- | --- | --- |
+| `/data/home/Develop/Emular/IOS/maquina/maquina.go` | `:1394-1395`: `campos := strings.Fields(contenido)` seguido directamente de `for _, campo := range campos[1:]` | `:1395-1397`: `if len(campos) < 2 { continue }`; el bucle y el parseo a `uint16` en `[0,65535]` quedan idénticos |
+| `/data/home/Develop/Emular/IOS/maquina/sio2_robustez_test.go` | `:91` `t.Log("ZIP mentido omitido (ErrFormat de archive/zip)")` afirmaba el tipo sin comprobarlo; no había cobertura de líneas `i()` | `:7` importa `errors`; `:70-107` reproduce la lectura del ZIP mentido, exige que haya error y registra `err` y `errors.Is(err, zip.ErrFormat)`; `:116` test de regresión con `i()`, `i( )`, `i(\t)`, `i(solo)` y cinco líneas válidas |
+
+La semántica de las líneas válidas no cambia: el primer campo se sigue
+ignorando y el resto se parsea con `strconv.Atoi`, descartando enteros fuera
+de `[0,65535]` y campos no numéricos. Una línea con un solo campo antes no
+aportaba índices (y no paniqueaba); ahora se omite igual. Sólo cambia el caso
+de cero campos, que antes paniqueaba.
+
+### Rojo (antes del guard)
+
+El guard se añadió después del test de regresión, sin revertir ningún commit:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run 'TestIndicesDeObjetoLineasVacias' -v ./maquina
+=== RUN   TestIndicesDeObjetoLineasVacias
+--- FAIL: TestIndicesDeObjetoLineasVacias (0.00s)
+panic: runtime error: slice bounds out of range [1:0] [recovered, repanicked]
+
+goroutine 7 [running]:
+nucleo/maquina.(*Maquina).indicesDeObjeto(0x3245c8804008, {0x992c4a, 0x6})
+	/data/home/Develop/Emular/IOS/maquina/maquina.go:1395 +0x8bc
+nucleo/maquina.TestIndicesDeObjetoLineasVacias(0x3245c8772248)
+	/data/home/Develop/Emular/IOS/maquina/sio2_robustez_test.go:109 +0x2eb
+FAIL	nucleo/maquina	0.005s
+FAIL
+
+Exit code: 1
+```
+
+### Verde (tras el guard y el ajuste del log)
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run 'TestIndicesDeObjetoLineasVacias|TestIndicesDeObjetoSinTope|TestIndicesDeObjetoIPAReal' -v ./maquina
+=== RUN   TestIndicesDeObjetoSinTope
+=== RUN   TestIndicesDeObjetoSinTope/normal
+=== RUN   TestIndicesDeObjetoSinTope/sobreTope
+    sio2_robustez_test.go:67: entrada de 16777217 bytes omitida en 22.253µs; heap asignado: 6328 bytes
+=== RUN   TestIndicesDeObjetoSinTope/zipQueMiente
+    sio2_robustez_test.go:107: ZIP mentido omitido; error de lectura reproducido: zip: not a valid zip file (ErrFormat=true)
+--- PASS: TestIndicesDeObjetoSinTope (0.01s)
+    --- PASS: TestIndicesDeObjetoSinTope/normal (0.00s)
+    --- PASS: TestIndicesDeObjetoSinTope/sobreTope (0.01s)
+    --- PASS: TestIndicesDeObjetoSinTope/zipQueMiente (0.00s)
+=== RUN   TestIndicesDeObjetoLineasVacias
+--- PASS: TestIndicesDeObjetoLineasVacias (0.00s)
+=== RUN   TestIndicesDeObjetoIPAReal
+    sio2_robustez_test.go:175: 36 índices leídos de Payload/mm3freeipad.app/level0.sio2!object/dfgdsgdfgg
+--- PASS: TestIndicesDeObjetoIPAReal (0.00s)
+PASS
+ok  	nucleo/maquina	0.017s
+```
+
+El test de regresión devuelve exactamente `[1 2 3 10 65535 7 8 9 11]`: las
+líneas `i()`, `i( )`, `i(\t)` y `i(solo)` no añaden nada; `i(obj 1 2 3)`,
+`i( 4 10 65535 )`, `i(otro -1 70000 x 7)`, `i(x 8)` e
+`i(y 9 no-entero 11)` conservan su resultado de siempre.
+
+### Ajuste de honestidad en `zipQueMiente`
+
+`indicesDeObjeto` no expone el error de lectura, así que el test reproduce la
+lectura sobre el mismo ZIP modificado (`sio2_robustez_test.go:94-107`): abre
+el miembro con `f.Open()`, hace `io.ReadAll(io.LimitReader(...))` y exige que
+`err != nil`. El log imprime el error real —medido: `zip: not a valid zip
+file`— junto a `errors.Is(err, zip.ErrFormat)`, que en esta ejecución dio
+`true`. Antes se imprimía `ErrFormat` como texto fijo, sin comprobarlo.
+
+### Gates
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+ok  	nucleo/maquina	0.486s
+ok  	nucleo/loader	0.058s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build ./cmd/ipaejecutar ./cmd/engine
+(sin salida, exit 0)
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./maquina
+(sin salida, exit 0)
+
+gofmt -l maquina/maquina.go maquina/sio2_robustez_test.go
+(sin salida)
+```
+
+### Qué queda fuera
+
+- El guard sólo evita el pánico; no valida la sintaxis general de la línea
+  `i(...)`. Una línea con un solo campo sigue sin aportar índices, igual que
+  antes del arreglo.
+- No se modificó `imagen_robustez_test.go:186`, que conserva su log histórico
+  de E9 con `ErrFormat` como texto fijo: E11 ajusta sólo el test de E10 que
+  señaló el crítico.
+- No se cubre `js/wasm` ni se usó CDP, según restricciones del encargo.
+
+Commits: arreglo+test y documentación, pequeños y en ese orden (sin push).
+Estado: **HECHO**. Sin deuda abierta en este frente.

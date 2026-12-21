@@ -786,3 +786,26 @@ s), `go build ./cmd/ipaejecutar ./cmd/engine`, `go vet ./maquina` y `gofmt -l`
 sobre los dos ficheros tocados, todos limpios. Disco 778M libres (97 %) al
 inicio, sin ENOSPC. Detalles y salidas literales en `docs/agents/E.md`
 §«E10».
+
+### 10.14 E11 — guard para líneas `i()` vacías y error real en `zipQueMiente`
+
+El crítico Modo B de E10 dio APROBAR y confirmó por código el hallazgo que el
+propio E10 había reportado: con una línea `i()` o `i( )`,
+`strings.Fields(contenido)` está vacío y `campos[1:]` paniquea. Arreglo mínimo
+en `maquina/maquina.go:1395-1397`: `if len(campos) < 2 { continue }` antes del
+bucle; el parseo de las líneas válidas queda idéntico.
+
+Test de regresión en `maquina/sio2_robustez_test.go:116`: un `.sio2` con
+`i()`, `i( )`, `i(\t)`, `i(solo)` y cinco líneas válidas devuelve
+`[1 2 3 10 65535 7 8 9 11]`, sin pánico; el objeto real de
+`mm3freeipad.ipa` sigue dando sus 36 índices (`:175`). Rojo ejecutado antes
+del guard: `panic: runtime error: slice bounds out of range [1:0]` en
+`maquina.go:1395`. Además, `zipQueMiente` (`:70-107`) ya no imprime
+`ErrFormat` como texto fijo: reproduce la lectura del ZIP modificado, exige
+error y registra el valor real (`zip: not a valid zip file`, `ErrFormat=true`).
+
+Gates: `go test -count=1 -p 1 ./maquina ./loader` (0,486 s / 0,058 s),
+`go build ./cmd/ipaejecutar ./cmd/engine`, `go vet ./maquina` y `gofmt -l`
+sobre los dos ficheros tocados, todos limpios. Disco 734M libres (97 %) al
+inicio, sin ENOSPC. Detalles y salidas literales en `docs/agents/E.md`
+§«E11».

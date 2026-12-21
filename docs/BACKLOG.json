@@ -6016,11 +6016,11 @@
       "prioridad": 4,
       "dependencias": ["E9-ROBUSTEZ-IMAGENES-PNG-JPEG"],
       "criterios_aceptacion": ["leer con io.LimitReader y comprobar longitud/error en indicesDeObjeto (maquina.go:1375) usando limiteEntradaSIO2 o constante justificada; sin panic ni memoria desbocada ante ZIP hostil", "tests nuevos: entrada normal devuelve los indices esperados; entrada honesta sobre el tope se omite; el ZIP que declara poco y expande mas lo rechaza archive/zip (declarado con honestidad como en E2/E9)", "revisar con grep si queda algun otro ReadFrom/ReadAll sin tope en maquina/ (salvo los acotados) y declarar su estado", "suite ./maquina ./loader verde, go build ./cmd/ipaejecutar ./cmd/engine, go vet ./maquina y gofmt limpios; docs en docs/agents/E.md y docs/PLAN-TESTS.md sin tocar BACKLOG/REGISTRO"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "E",
       "archivos": ["maquina/maquina.go", "maquina/*_test.go", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
       "commit_base": "9f8f6c54",
-      "evidencia": "El critico de E9 hallo por grep maquina/maquina.go:1375 (indicesDeObjeto) con buf.ReadFrom(rc) sin tope ni comprobacion de error; E9 solo acoto jpeg_sio2.go:231; es el mismo patron del defecto de E2",
+      "evidencia": "Integrada en main (0e365459, c911b086, 2ffabd72) tras critica APROBAR: indicesDeObjeto acota con limiteEntradaSIO2 (precheck UncompressedSize64, LimitReader limite+1, descarte de error/exceso), parser i() intacto; rojo 83.946.064 B > 1 MiB, verde 6.328 B en ~24-28 us, 36 indices reales de mm3freeipad.ipa; grep sin ReadFrom sin tope en maquina; critico confirmo panic preexistente de i() sin campos -> E11",
       "proxima_accion": "Acotar indicesDeObjeto con io.LimitReader, test de tope y revisar el resto de lecturas en maquina/"
     },
     {
@@ -6035,6 +6035,19 @@
       "commit_base": "916d21ff",
       "evidencia": "A220 integrada con corrección del orquestador (conteos 108/120/126 corregidos a 1; suma 26): ausencia de 143, 133 términos = 26/1172, ventana derivada 135..143 a cero con el último 1 en ==126",
       "proxima_accion": "Emitir las claves con pasosPropios==144 (o ausencia) y reconciliar la cadena hasta ==144"
+    },
+    {
+      "id": "E11-PANIC-INDICES-SIN-CAMPOS",
+      "objetivo": "Corregir el panic preexistente confirmado por la critica de E10: en maquina/maquina.go:1392 (indicesDeObjeto), una linea 'i()' o 'i( )' deja campos vacio y campos[1:] dispara slice bounds out of range; guardar len(campos)>=2 antes del bucle manteniendo el parser de indices identico para lineas validas, con test de regresion; aprovechar para no afirmar ErrFormat en el log de zipQueMiente si no se captura el error real",
+      "prioridad": 4,
+      "dependencias": ["E10-TOPE-LECTURA-SIO2-INDICES"],
+      "criterios_aceptacion": ["indicesDeObjeto ignora sin panico lineas i() / i( ) / i(campo) y sigue devolviendo los mismos indices para lineas validas (test de regresion con esos casos y el objeto real de mm3freeipad.ipa)", "el test zipQueMiente de sio2_robustez_test.go no registra ErrFormat como observado si no lo captura (captura el error real o ajusta el texto a lo que se verifica)", "suite ./maquina ./loader verde, go build ./cmd/ipaejecutar ./cmd/engine, go vet ./maquina y gofmt limpios; docs en docs/agents/E.md y docs/PLAN-TESTS.md sin tocar BACKLOG/REGISTRO"],
+      "estado": "EN_CURSO",
+      "responsable": "E",
+      "archivos": ["maquina/maquina.go", "maquina/sio2_robustez_test.go", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
+      "commit_base": "2ffabd72",
+      "evidencia": "Critico de E10 lo CONFIRMO por codigo (identico en la base c1a550d9): contenido de linea 'i()' es vacio, strings.Fields devuelve slice vacio y campos[1:] pana; el builder de E10 ya lo habia reportado como hallazgo preexistente fuera de alcance",
+      "proxima_accion": "Anadir guard len(campos)<2 continue con test de regresion de i() y ajustar el log del test zipQueMiente"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

@@ -5912,11 +5912,11 @@
       "prioridad": 4,
       "dependencias": ["E5-CANARIO-FUERA-DEL-BLOQUE"],
       "criterios_aceptacion": ["decision documentada: o bien retirar el bloque del registro al liberar manteniendo la deteccion de canarios rotos ya reportados (si CanariosRotos debe seguir viendo roturas tras free, justificarlo y acotar de otra forma), o cota explicita con semantica declarada", "test que demuestre que en sesiones largas el registro no crece sin limite (o que la cota se respeta) y que CanariosRotos/BloqueDe siguen funcionando en el uso real de cmd/ipaejecutar/main.go:2868", "TestMemoriaHeapBloquesCanario con IOS_HEAP_CANARIO=1 vuelve a crecimiento estable o el veredicto documenta exactamente el nuevo comportamiento; suite ./maquina y build de ./cmd/ipaejecutar verdes, gofmt/vet limpios", "docs en docs/agents/E.md y PLAN-TESTS; sin tocar BACKLOG/REGISTRO"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "E",
       "archivos": ["maquina/dyld.go", "maquina/*_test.go", "cmd/ipaejecutar/*", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
       "commit_base": "ab44c223",
-      "evidencia": "E4 midio 240.000 B/ventana (12 a 1.200.012 B) y el critico confirmo el append sin borrado en _free; no es fuga del heap simulado (heapMapa=0), pero si acumulacion sin tope del registro",
+      "evidencia": "Integrada en main (3454d088, 7a14273a, 69ff3a7b, 2900ed62, cd1b64f0) tras dos rondas de critica: heapBloques solo bloques vivos con indice Dir->pos y borrado O(1) por intercambio; TestMemoriaHeapBloquesCanario pasa de 12->1.200.012 bytes/100.001 bloques (FUGA) a 0 bytes con pico 1 vivo (crecimiento estable); 6 tests nuevos incluido duplicado de Dir; fallo preexistente de TestOperatorNewHLE/TestCallocHLE con IOS_HEAP_CANARIO=1 fechado en b731e121 (antes de E4) y corregido, suite completa verde con y sin canario; ronda 2 APROBAR",
       "proxima_accion": "Disenar el registro acotado tras resolver E5 y volver a medir"
     },
     {

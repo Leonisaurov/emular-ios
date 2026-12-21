@@ -109,7 +109,14 @@ func parsearInfoPlist(datos []byte) map[string]string {
 	}
 	resultado := make(map[string]string)
 	texto := string(datos)
-	for {
+	// E1: sin tope, cada clave vuelve a buscar <string> en todo el resto
+	// del documento; con muchas claves sin valor el coste es cuadrático y
+	// el parser se cuelga. El valor de un Info.plist precede o sigue muy
+	// de cerca a su clave, así que basta una ventana corta y un máximo de
+	// claves para mantener el trabajo lineal y acotado.
+	const maxClaves = 4096
+	const ventanaValor = 1024
+	for i := 0; i < maxClaves; i++ {
 		inicio := strings.Index(texto, "<key>")
 		if inicio < 0 {
 			break
@@ -121,8 +128,12 @@ func parsearInfoPlist(datos []byte) map[string]string {
 		}
 		clave := texto[:fin]
 		texto = texto[fin+6:]
-		if valorInicio := strings.Index(texto, "<string>"); valorInicio >= 0 {
-			resto := texto[valorInicio+8:]
+		ventana := texto
+		if len(ventana) > ventanaValor {
+			ventana = ventana[:ventanaValor]
+		}
+		if valorInicio := strings.Index(ventana, "<string>"); valorInicio >= 0 {
+			resto := ventana[valorInicio+8:]
 			if valorFin := strings.Index(resto, "</string>"); valorFin >= 0 {
 				resultado[clave] = resto[:valorFin]
 			}
@@ -151,7 +162,13 @@ func parsearBPlist(datos []byte) map[string]string {
 	tamRef := int(trailer[7])
 	numObjetos := int(leerEntero(trailer[8:16]))
 	tablaOff := int(leerEntero(trailer[24:32]))
-	if tamOff < 1 || tamRef < 1 || numObjetos < 1 || tablaOff < 8 || tablaOff+numObjetos*tamOff > len(datos) {
+	if tamOff < 1 || tamRef < 1 || numObjetos < 1 || tablaOff < 8 || tablaOff >= len(datos) {
+		return resultado
+	}
+	// E1: numObjetos*tamOff podía desbordar int y hacer pasar la comprobación
+	// de tamaño, con un makeslice de 2^62 entradas por detrás. Se acota primero
+	// por división, que no puede desbordar, y luego se construye la tabla.
+	if uint64(numObjetos) > uint64((len(datos)-tablaOff)/tamOff) {
 		return resultado
 	}
 	offsets := make([]int, numObjetos)
@@ -164,9 +181,22 @@ func parsearBPlist(datos []byte) map[string]string {
 		}
 		return int(leerEntero(datos[pos : pos+tamRef]))
 	}
-	var textoObjeto func(int) string
-	textoObjeto = func(ref int) string {
-		if ref < 0 || ref >= len(offsets) || offsets[ref] >= len(datos) {
+	// E1: las referencias entre objetos pueden formar ciclos. El tope de
+	// profundidad evita agotar la pila y el presupuesto de visitas evita que
+	// un array con muchas referencias al mismo objeto explote de forma
+	// exponencial: sin él, un array de 255 refs circulares cuelga el proceso.
+	const profundidadMaxima = 32
+	const visitasMaximas = 8192
+	visitas := 0
+	var textoObjeto func(int, int) string
+	textoObjeto = func(ref int, profundidad int) string {
+		if ref < 0 || ref >= len(offsets) || profundidad > profundidadMaxima || visitas >= visitasMaximas {
+			return ""
+		}
+		visitas++
+		// Con tamOff > 8, leerEntero descarta los bytes altos y el resultado
+		// puede convertirse en un índice negativo (E1).
+		if offsets[ref] < 0 || offsets[ref] >= len(datos) {
 			return ""
 		}
 		marker := datos[offsets[ref]]
@@ -186,13 +216,13 @@ func parsearBPlist(datos []byte) map[string]string {
 		case 0xA: // array: valores separados por comas
 			cantidad := int(extra)
 			pos := offsets[ref] + 1
-			if extra == 0xF && pos < len(datos) && datos[pos]>>4 == 0x1 {
+			if extra == 0xF && pos+1 < len(datos) && datos[pos]>>4 == 0x1 {
 				cantidad = int(datos[pos+1])
 				pos += 2
 			}
 			partes := make([]string, 0, cantidad)
 			for k := 0; k < cantidad; k++ {
-				if texto := textoObjeto(leerRef(pos + k*tamRef)); texto != "" {
+				if texto := textoObjeto(leerRef(pos+k*tamRef), profundidad+1); texto != "" {
 					partes = append(partes, texto)
 				}
 			}
@@ -216,7 +246,7 @@ func parsearBPlist(datos []byte) map[string]string {
 
 	// El objeto raíz suele ser el diccionario 0, pero se respeta el trailer.
 	raiz := int(leerEntero(trailer[16:24]))
-	if raiz < 0 || raiz >= len(offsets) {
+	if raiz < 0 || raiz >= len(offsets) || offsets[raiz] < 0 || offsets[raiz] >= len(datos) {
 		return resultado
 	}
 	marker := datos[offsets[raiz]]
@@ -230,8 +260,8 @@ func parsearBPlist(datos []byte) map[string]string {
 		pos += 2
 	}
 	for i := 0; i < cantidad; i++ {
-		clave := textoObjeto(leerRef(pos + i*tamRef))
-		valor := textoObjeto(leerRef(pos + (cantidad+i)*tamRef))
+		clave := textoObjeto(leerRef(pos+i*tamRef), 0)
+		valor := textoObjeto(leerRef(pos+(cantidad+i)*tamRef), 0)
 		if clave != "" {
 			resultado[clave] = valor
 		}

@@ -6029,7 +6029,7 @@
       "prioridad": 4,
       "dependencias": ["A220-CIENTOCUARENTAYTRES-PASOS-143"],
       "criterios_aceptacion": ["predicado exacto ==144 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==144 (26/1172 si ausencia) con dentroDeRango=false; la cadena de conteos debe sumar 26 de verdad término a término", "sección solo al final de DISENO y del handoff, 0 borrados, 134 términos si la cadena llega a ==144, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "916d21ff",
@@ -6074,6 +6074,19 @@
       "commit_base": "d00e1c68",
       "evidencia": "V52 confirmo que web/sonda.wasm (eb607d33…) esta desactualizado respecto al codigo actual; el build reproducible con el script actual da eb11e2e2…",
       "proxima_accion": "Ejecutar scripts/build.sh js, commitear web/sonda.wasm y pasar los gates CDP en 8766/9222"
+    },
+    {
+      "id": "A222-CIENTOCUARENTAYCINCO-PASOS-145",
+      "objetivo": "Bloques con exactamente 145 pasos propios: claves con pasosPropios==145 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-144",
+      "prioridad": 4,
+      "dependencias": ["A221-CIENTOCUARENTAYCUATRO-PASOS-144"],
+      "criterios_aceptacion": ["predicado exacto ==145 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==145 (26/1172 si ausencia) con dentroDeRango=false; la cadena de conteos debe sumar 26 de verdad término a término y la de pasos 1172", "sección solo al final de DISENO y del handoff, 0 borrados, 135 términos si la cadena llega a ==145, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum); comentario del predicado sin residuos de la sección anterior"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "7865e87c",
+      "evidencia": "A221 integrada con corrección de comentario (64eca46b): ausencia de 144, 134 términos = 26/1172, ventana derivada 136..144 a cero con el último 1 en ==126, hashes y determinismo verificados",
+      "proxima_accion": "Emitir las claves con pasosPropios==145 (o ausencia) y reconciliar la cadena hasta ==145"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

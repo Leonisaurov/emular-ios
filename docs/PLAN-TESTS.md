@@ -876,7 +876,8 @@ idénticos entre sí, distintos del normal. Con un fichero no rastreado temporal
 `dffe4265db1c87fefb900e18b0ed4240ac736e46c1b8e89a63d4da8767ed405c`
 (`vcs.modified=true`), mientras `-buildvcs=false` se mantuvo en
 `8cad5626b375a31980ea02215b5f4dd7cf5ad7b0086c2803eda0af109def9ef4`
-tanto en sucio como en limpio: reproducible en limpio pero no resistente al VCS sucio.
+tanto en sucio como en limpio; en cambio, el build normal con
+`-buildvcs=auto` es reproducible en limpio pero no resiste el VCS sucio.
 Decisión: `-trimpath -buildvcs=false` añadidos a la rama `wasi` de
 `scripts/build.sh:23` (una línea, igual que V52 en la rama `js`); el próximo
 build debe dar `e12ffc59…`. No se tocó la rama `js` ni `web/sonda.wasm`; no se

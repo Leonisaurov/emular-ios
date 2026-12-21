@@ -6081,7 +6081,7 @@
       "prioridad": 4,
       "dependencias": ["A221-CIENTOCUARENTAYCUATRO-PASOS-144"],
       "criterios_aceptacion": ["predicado exacto ==145 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==145 (26/1172 si ausencia) con dentroDeRango=false; la cadena de conteos debe sumar 26 de verdad término a término y la de pasos 1172", "sección solo al final de DISENO y del handoff, 0 borrados, 135 términos si la cadena llega a ==145, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum); comentario del predicado sin residuos de la sección anterior"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "7865e87c",
@@ -6113,6 +6113,19 @@
       "commit_base": "78ea2f53",
       "evidencia": "E9 cerro el patron en PNG (DecodeConfig antes de Decode) y TGA; decodificarJPEGSio2 llama jpeg.Decode con fuente de hasta 16 MiB antes de comprobar ancho/alto <=4096",
       "proxima_accion": "Reproducir con test un JPEG de cabecera enorme y prevalidar dimensiones con jpeg.DecodeConfig antes de decodificar"
+    },
+    {
+      "id": "A223-CIENTOCUARENTAYSEIS-PASOS-146",
+      "objetivo": "Bloques con exactamente 146 pasos propios: claves con pasosPropios==146 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-145",
+      "prioridad": 4,
+      "dependencias": ["A222-CIENTOCUARENTAYCINCO-PASOS-145"],
+      "criterios_aceptacion": ["predicado exacto ==146 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==146 (26/1172 si ausencia) con dentroDeRango=false; la cadena de conteos debe sumar 26 de verdad término a término y la de pasos 1172", "sección solo al final de DISENO y del handoff, 0 borrados, 136 términos si la cadena llega a ==146, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum); comentario del predicado sin residuos de la sección anterior"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "0cd33883",
+      "evidencia": "A222 integrada: ausencia de 145, 135 términos = 26/1172, ventana derivada 136..145 a cero con el último 1 en ==126, hashes y determinismo verificados",
+      "proxima_accion": "Emitir las claves con pasosPropios==146 (o ausencia) y reconciliar la cadena hasta ==146"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

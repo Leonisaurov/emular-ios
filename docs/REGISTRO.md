@@ -23101,3 +23101,10 @@
 - Comando: edición de `docs/BACKLOG.json` + `json.load` de comprobación; `git commit`.
 - Salida: `ok 585 EN_CURSO: ['E12-PREVALIDAR-JPEG-DIMENSIONES', 'A222-CIENTOCUARENTAYCINCO-PASOS-145']` (se confirmará al commitear).
 - Estado: EN_CURSO. Siguiente vía: E12 en ejecución; A222 en curso.
+
+### 2026-12-21 13:25 — A222 integrada (ausencia de ==145); A223 asignada; E12 en corrección de aserción RGB
+- Objetivo: integrar A222 tras crítica APROBAR y mantener la serie.
+- Hecho: **A222 integrada** (`48424624`..`ad3b98b4` + `0cd33883`, aditivo 80+154+154, 0 borrados) → `main`; el cherry-pick convivió con el follow-up de E12 en `main` sin conflictos (E12 toca `maquina/jpeg*` y docs E/PLAN-TESTS). El crítico **APROBÓ** (sin condiciones bloqueantes): confirmó con dos corridas propias predicado `!=145` y comentario correcto, ausencia 0/0, 558+9, controles, sumas 26/1172 y 23/818, 135 términos, ventana `136..145` a cero con 126=1, hashes `167137e2…`/`886cfa90…`/`08141b0d…`/`9ffc9f5c…`, 0 borrados, A221 intacta, gate `1.198s`/`0.011s` y `gofmt` limpio; dejó como `incierto` no bloqueante el recuento exacto de claves temporales (29). Verifiqué sobre `~/Develop/.tmp/A222/run{1,2}/salida`: **559/559 líneas (incluye final), 116 crudas distintas, 0 tras normalizar con mi patrón, stderr igual**; mi patrón contó 28 claves temporales (la diferencia 28 vs 29 es de patrón de nombres, no afecta al determinismo). Creada **A223** (==146). **E12** quedó APROBAR CON CONDICIÓN única: añadir aserción de contenido RGB a `valido4x4` (el test nuevo comprobaba ancho/alto/componentes/puntero/evento, no píxeles); follow-up enviado al builder de E12.
+- Comando: `git cherry-pick c12cbcde 921a7fe1 d72230eb 44b4ff80`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; script de normalización sobre `~/Develop/.tmp/A222/run{1,2}/salida`.
+- Salida: gate `ok nucleo/recompilador 1.098s`, `ok nucleo/cpu 0.010s`; `lineas 559 559 crudo distintas 116 norm distintas 0 keys 28 stderr igual True`.
+- Estado: HECHO (A222). Siguiente vía: A223 en curso; E12 en corrección de aserción RGB.

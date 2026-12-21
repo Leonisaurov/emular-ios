@@ -939,6 +939,74 @@
       } finally { motorOcupado = false; }
     });
 
+    // Bucle continuo de la partida (opt-in): la máquina avanza sola con un
+    // presupuesto de emulación por cuadro, de modo que la entrada tenga
+    // consecuencia y la partida sea jugable sin arrastrar miles de veces.
+    // Los gates no lo activan; se pausa al ocultar la pestaña o al pulsar
+    // otra vez el botón.
+    var bucleIPA = null;
+    var bucleIPAActivo = false;
+    var bucleIPAPintado = 0;
+    var bucleIPAMedida = { pasos: 0, desde: 0 };
+    var botonBucle = el("btn-bucle-ipa");
+    function pintarBotonBucle() {
+      if (!botonBucle) return;
+      botonBucle.textContent = bucleIPAActivo ? "Continuo: encendido" : "Continuo: apagado";
+      botonBucle.setAttribute("aria-pressed", bucleIPAActivo ? "true" : "false");
+      botonBucle.classList.toggle("controles__btn--primary", bucleIPAActivo);
+    }
+    function pararBucleIPA() {
+      bucleIPAActivo = false;
+      if (bucleIPA !== null) { cancelAnimationFrame(bucleIPA); bucleIPA = null; }
+      pintarBotonBucle();
+    }
+    function cuadroBucleIPA() {
+      if (!bucleIPAActivo) return;
+      if (document.hidden) { bucleIPA = requestAnimationFrame(cuadroBucleIPA); return; }
+      var t0 = performance.now();
+      var pasos = 0;
+      var ultimo = null;
+      while (!motorOcupado && performance.now() - t0 < 12 && pasos < 400000) {
+        ultimo = avanzarIPA(20000);
+        if (typeof ultimo !== "string" || ultimo.indexOf("error:") === 0) {
+          fallar(ultimo || "ejecución sin respuesta");
+          pararBucleIPA();
+          return;
+        }
+        pasos += 20000;
+      }
+      var ahoraMs = performance.now();
+      if (ultimo && ahoraMs - bucleIPAPintado >= 80) {
+        bucleIPAPintado = ahoraMs;
+        aplicarEstado(ultimo);
+      }
+      bucleIPAMedida.pasos += pasos;
+      if (!bucleIPAMedida.desde) bucleIPAMedida.desde = ahoraMs;
+      if (pasos > 0 && ahoraMs - bucleIPAMedida.desde >= 1000) {
+        var ritmo = bucleIPAMedida.pasos / ((ahoraMs - bucleIPAMedida.desde) / 1000);
+        setText("ipa-estado", "continuo · " + Math.round(ritmo / 1000) + "k pasos/s · " +
+          ((estado && estado.pasos) || 0) + " pasos");
+        bucleIPAMedida = { pasos: 0, desde: ahoraMs };
+      }
+      bucleIPA = requestAnimationFrame(cuadroBucleIPA);
+    }
+    function arrancarBucleIPA() {
+      if (bucleIPAActivo || !motor) return;
+      if (!ipaCargada) { setText("ipa-estado", "carga un IPA primero"); return; }
+      bucleIPAActivo = true;
+      bucleIPAPintado = 0;
+      bucleIPAMedida = { pasos: 0, desde: 0 };
+      pintarBotonBucle();
+      bucleIPA = requestAnimationFrame(cuadroBucleIPA);
+    }
+    if (botonBucle) botonBucle.addEventListener("click", function () {
+      if (bucleIPAActivo) { pararBucleIPA(); logLine("IPA", "bucle continuo detenido"); }
+      else { arrancarBucleIPA(); logLine("IPA", "bucle continuo iniciado"); }
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden && bucleIPAActivo) pararBucleIPA();
+    });
+
     // Toque sobre la pantalla del teléfono: se traduce a coordenadas del
     // framebuffer y se entrega a la app por el mismo camino UIKit.
     var marco = el("phone-frame");

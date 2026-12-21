@@ -2,6 +2,11 @@
 
 ## Estado actual
 
+- **2026-12-21 (bucle continuo)**: botón «Continuo» (`btn-bucle-ipa`) con bucle
+  rAF de presupuesto 12 ms/cuadro, refresco visual 80 ms, pausa al ocultar la
+  pestaña y métrica de ritmo; medido +8,06M pasos en 3 s y +2,48M en 1 s, pausa
+  efectiva (`ok:true`). Los gates no lo activan.
+
 - **2026-12-21 (toque web)**: `coordsPuntero` entrega el toque en el espacio de
   la vista emulada (`motor.dimensionesTrama()`), no en el canvas CSS (320×568);
   `inclinar` conserva la fracción. Gate nuevo `scripts/cdp-toque-check.mjs`
@@ -23212,4 +23217,11 @@
 - Hecho: `coordsPuntero` (web/arranque.js) calcula la fracción del rect y la multiplica por `motor.dimensionesTrama()` (fallback al canvas si es 0, p. ej. demos sin GL); `inclinar` usa `fraccionX/Y`, así que la inclinación entregada es la misma que antes. Nuevo gate `scripts/cdp-toque-check.mjs`: envuelve `motor.tocar` (solo lectura), hace 3 clics reales en (0.5,0.5), (0.25,0.75) y (0.9,0.1) y exige entregado ≈ fracción×trama (±1,5).
 - Comando: `node scripts/cdp-toque-check.mjs`; `node scripts/cdp-web-check.mjs`; `node scripts/cdp-check.mjs`.
 - Salida: toque-check `"ok": true` con entregado==esperado en los 3 puntos (manic2free, trama 358×247); web-check `"ok": true`, trama canónica `567405AB997D13CF`; cdp-check `"ok": true`, `"errores": []`. Verificado además sobre el IPA iPad con la página en el hub: (0.5,0.5)→(384,512), (0.25,0.75)→(192,768), (0.9,0.1)→(691.2,102.4) sobre 768×1024.
+- Estado: HECHO.
+
+### 2026-12-21 09:10 — Bucle continuo opt-in de la partida en la vista web
+- Objetivo: que el IPA sea jugable de verdad en el navegador; hasta ahora la máquina solo avanzaba con eventos de puntero (50k pasos por move), así que el splash de ~135M pasos exigía miles de arrastres y la entrada no tenía consecuencia continua.
+- Hecho: botón «Continuo» (`btn-bucle-ipa`, web/index.html) y bucle `requestAnimationFrame` en web/arranque.js con presupuesto de 12 ms por cuadro en lotes de 20k pasos (máx. 400k), refresco visual limitado a 80 ms, métrica de ritmo en `ipa-estado`, pausa al ocultar la pestaña y al pulsar de nuevo. Los gates no lo activan (opt-in), así que su estado por pasos no cambia.
+- Comando: `node /data/home/Develop/.tmp/control/bucle-check.mjs` (carga `?ipa=mm3freeipad`, pulsa el botón, mide y vuelve a pulsar); `node scripts/cdp-check.mjs`; `node scripts/cdp-toque-check.mjs`.
+- Salida: p0=16.558.678 → p1=24.623.137 (+8,06M en 3 s) → p2=27.098.492 (+2,48M en 1 s) → pausa p3=p4=27.118.492; `aria-pressed` true→false; `ok: true`. `cdp-check` `"ok": true`; `cdp-toque-check` `"ok": true`.
 - Estado: HECHO.

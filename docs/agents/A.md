@@ -15079,18 +15079,18 @@ sigue siendo 1663693 con los 34 ceros de A66 idénticos.
 
 **Observación de histograma (lectura en prosa de esta traza, recomputada en
 esta corrida desde sus 103 líneas `A59_BLOQUE`):** conteos por pasos propios en
-la ventana ==140/==141/==142/==143/==144/==145/==146/==147/==148/==149/==150 =
-0/0/0/0/0/0/0/0/0/0/0 — un token por valor citado, sin heredar la ventana de
-A226 —; el 140, el 141, el 142, el 143, el 144, el 145, el 146, el 147, el 148,
-el 149 y el 150 están en cero, según las líneas A59 de esta corrida. La ventana
+la ventana ==141/==142/==143/==144/==145/==146/==147/==148/==149/==150 =
+0/0/0/0/0/0/0/0/0/0 — un token por valor citado, sin heredar la ventana de
+A226 —; el 141, el 142, el 143, el 144, el 145, el 146, el 147, el 148, el 149 y el
+150 están en cero, según las líneas A59 de esta corrida. La ventana
 se deriva del resumen de esta corrida, no de la sección anterior:
 `A227_RESUMEN` declara `cientoVeintiseisPasos=1` y `cientoVeintisietePasos=0`,
-y la enumeración `dentroDeRango` pone ==140/==141/==142/==143/==144/==145/==146/==147/==148/==149/==150 en cero;
-comprobación explícita: el 1 cae en ==126, catorce posiciones antes de la
-ventana, que arranca en ==140, con ==127, ==128, ==129, ==130, ==131, ==132,
-==133, ==134, ==135, ==136, ==137, ==138 y ==139 en cero en medio, contra
+y la enumeración `dentroDeRango` pone ==141/==142/==143/==144/==145/==146/==147/==148/==149/==150 en cero;
+comprobación explícita: el 1 cae en ==126, quince posiciones antes de la
+ventana, que arranca en ==141, con ==127, ==128, ==129, ==130, ==131, ==132,
+==133, ==134, ==135, ==136, ==137, ==138, ==139 y ==140 en cero en medio, contra
 `cientoVeintiseisPasos=1`, `cientoVeintisietePasos=0` y
-`cientoCincuentaPasos=0`, vector 0/0/0/0/0/0/0/0/0/0/0. El valor 126 aparece con 1
+`cientoCincuentaPasos=0`, vector 0/0/0/0/0/0/0/0/0/0. El valor 126 aparece con 1
 bloque, `thumb:0x62A7E`, grupo `emisor: desplazamiento por registro en BLOQUE
 (fuera del subconjunto)`, según su línea A59 de esta corrida; el 120 está
 presente con 1 bloque, `thumb:0x6020A`, grupo `emisor: operación blx-reg (OpCPU

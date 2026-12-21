@@ -242,3 +242,24 @@ func TestRobustezJPEGDimensionesSOF(t *testing.T) {
 		}
 	})
 }
+
+func TestDimensionesJPEGValidas(t *testing.T) {
+	casos := []struct {
+		ancho, alto int
+		valido      bool
+	}{
+		{4096, 4096, true},
+		{4, 4, true},
+		{4097, 1, false},
+		{1, 4097, false},
+		{0, 10, false},
+		{10, 0, false},
+		{20000, 20000, false},
+	}
+	for _, caso := range casos {
+		cfg := image.Config{Width: caso.ancho, Height: caso.alto}
+		if got := dimensionesJPEGValidas(cfg); got != caso.valido {
+			t.Errorf("dimensionesJPEGValidas(%dx%d) = %v, esperado %v", caso.ancho, caso.alto, got, caso.valido)
+		}
+	}
+}

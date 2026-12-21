@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"fmt"
+	"image"
 	"image/jpeg"
 	"io"
 	"os"
@@ -77,6 +78,17 @@ func (m *Maquina) decodificarJPEGSio2(imagen, archivo uint32) bool {
 	if fuente == nil {
 		return m.falloJPEG("rango fuera de memoria")
 	}
+	// E12: jpeg.Decode reserva el mapa completo usando las dimensiones del
+	// SOF antes de leer los datos entrópicos (un SOF de 20000x20000 pide
+	// ~600 MiB, medido). DecodeConfig sólo lee la cabecera, así que permite
+	// rechazar dimensiones absurdas sin llegar a reservar ese mapa.
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(fuente))
+	if err != nil {
+		return m.falloJPEG(fmt.Sprintf("%v (tam=%d, datos=0x%X)", err, tamano, datos))
+	}
+	if !dimensionesJPEGValidas(cfg) {
+		return m.falloJPEG(fmt.Sprintf("dimensiones no válidas (%dx%d)", cfg.Width, cfg.Height))
+	}
 	foto, err := jpeg.Decode(bytes.NewReader(fuente))
 	if err != nil {
 		// El búfer de la app puede llegar truncado: su lector del archivo de
@@ -85,8 +97,12 @@ func (m *Maquina) decodificarJPEGSio2(imagen, archivo uint32) bool {
 		// nombre del recurso viaja en la propia estructura, así que se toma
 		// el original del .sio2 cuando el búfer no basta.
 		if original, ok := m.jpegDelNivel(archivo, tamano, fuente); ok {
-			if foto2, err2 := jpeg.Decode(bytes.NewReader(original)); err2 == nil {
-				foto, err = foto2, nil
+			// El original del .sio2 se somete a la misma prevalidación:
+			// jpegDelNivel lo descomprime sin mirar su cabecera.
+			if cfgOriginal, errCfg := jpeg.DecodeConfig(bytes.NewReader(original)); errCfg == nil && dimensionesJPEGValidas(cfgOriginal) {
+				if foto2, err2 := jpeg.Decode(bytes.NewReader(original)); err2 == nil {
+					foto, err = foto2, nil
+				}
 			}
 		}
 	}
@@ -95,8 +111,8 @@ func (m *Maquina) decodificarJPEGSio2(imagen, archivo uint32) bool {
 	}
 	limites := foto.Bounds()
 	ancho, alto := limites.Dx(), limites.Dy()
-	if ancho <= 0 || alto <= 0 || ancho > 4096 || alto > 4096 {
-		return m.falloJPEG("dimensiones no válidas")
+	if !dimensionesJPEGValidas(image.Config{Width: ancho, Height: alto}) {
+		return m.falloJPEG(fmt.Sprintf("dimensiones no válidas (%dx%d)", ancho, alto))
 	}
 	destino := m.asignarArena(uint32(ancho * alto * 3))
 	if destino == 0 {
@@ -123,6 +139,13 @@ func (m *Maquina) decodificarJPEGSio2(imagen, archivo uint32) bool {
 	m.GanchosJpeg++
 	m.Diag.Evento("hle", "sio2ImageLoadJPEG nativo")
 	return true
+}
+
+// dimensionesJPEGValidas aplica los mismos límites a la cabecera (DecodeConfig)
+// y al mapa decodificado: 4096 por eje como máximo, sin cambiar el tope de
+// entrada de 16 MiB ni la arena de texturas.
+func dimensionesJPEGValidas(cfg image.Config) bool {
+	return cfg.Width > 0 && cfg.Height > 0 && cfg.Width <= 4096 && cfg.Height <= 4096
 }
 
 // asignarArena reserva los píxeles decodificados en una arena propia situada

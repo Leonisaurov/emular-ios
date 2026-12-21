@@ -1147,3 +1147,111 @@ Sin ENOSPC (`df -h /data`: 1,1 GiB libres, 95 %). Sin push; sin tocar
 - `heapRotos` sigue siendo evidencia histórica de hasta 8 copias y no se purga
   al liberar; no se midió una IPA real con `IOS_TIMER_EVENTS=1` (no disponible
   aquí).
+
+## E8 — fuzzing extendido del loader (2026-12-21)
+
+- Objetivo: campaña extendida de los siete targets nativos de
+  `loader/fuzz_test.go`, a 30 s por target, con triaje de cualquier hallazgo,
+  regresión obligatoria y documentación. Sin push. No se han tocado
+  `docs/BACKLOG.json` ni `docs/REGISTRO.md`.
+- Restricciones cumplidas: un comando por tool-call de shell, sin `&&` ni `;`,
+  todo comando pesado precedido de
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M`, suites con `-p 1`, sin CDP, sin
+  procesos en segundo plano, sin corpus versionado. Comprobación de disco
+  antes de cada target: `919M`, `919M`, `919M`, `919M`, `918M`, `918M`, `918M`
+  libres (96 %); **sin ENOSPC**, por lo que no hizo falta `go clean -cache`.
+- Nombres verificados en `loader/fuzz_test.go:13,43,62,100,121,137,149`.
+  Todos los comandos se ejecutaron en `/data/home/Develop/Emular/IOS` con la
+  forma literal:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -run=^$ -fuzz=<Target> -fuzztime=30s ./loader
+```
+
+### Tabla de los 7 targets
+
+| # | Target | execs finales | Duración | Resultado | `loader/testdata/fuzz` |
+| --- | --- | ---: | ---: | --- | --- |
+| 1 | `FuzzLeerMachO` | 3.748.648 | 30.125 s | PASS | no se creó |
+| 2 | `FuzzFAT` | 3.549.109 | 30.115 s | PASS | no se creó |
+| 3 | `FuzzLeerIPA` | 2.333.792 | 31.021 s | PASS | no se creó |
+| 4 | `FuzzCargadorCargar` | 3.934.543 | 30.137 s | PASS | no se creó |
+| 5 | `FuzzParsearInfoPlist` | 1.501.356 | 31.325 s | PASS | no se creó |
+| 6 | `FuzzLeerRebases` | 3.537.530 | 30.092 s | PASS | no se creó |
+| 7 | `FuzzLeerEnlaces` | 2.734.535 | 30.093 s | PASS | no se creó |
+
+Total: 21.339.513 execs en 212,908 s (~3 min 33 s) de fuzzing. Ningún target
+abrió `loader/testdata/fuzz`: `glob loader/testdata/fuzz/**` devolvió
+`No files found` tras la campaña. Las entradas «interesantes» nuevas quedaron
+sólo en la caché de Go (`new interesting`: 40, 3, 7, 166, 9, 5 y 8; corpora
+finales 177, 36, 27, 488, 34, 134 y 156 respectivamente).
+
+### Fragmentos literales (líneas finales de cada target)
+
+```
+FuzzLeerMachO:        fuzz: elapsed: 30s, execs: 3748648 (125637/sec), new interesting: 40 (total: 177) / PASS / ok nucleo/loader 30.125s
+FuzzFAT:              fuzz: elapsed: 30s, execs: 3549109 (117363/sec), new interesting: 3 (total: 36) / PASS / ok nucleo/loader 30.115s
+FuzzLeerIPA:          fuzz: elapsed: 31s, execs: 2333792 (0/sec), new interesting: 7 (total: 27) / PASS / ok nucleo/loader 31.021s
+FuzzCargadorCargar:   fuzz: elapsed: 30s, execs: 3934543 (121314/sec), new interesting: 166 (total: 488) / PASS / ok nucleo/loader 30.137s
+FuzzParsearInfoPlist: fuzz: elapsed: 31s, execs: 1501356 (0/sec), new interesting: 9 (total: 34) / PASS / ok nucleo/loader 31.325s
+FuzzLeerRebases:      fuzz: elapsed: 30s, execs: 3537530 (127671/sec), new interesting: 5 (total: 134) / PASS / ok nucleo/loader 30.092s
+FuzzLeerEnlaces:      fuzz: elapsed: 30s, execs: 2734535 (97521/sec), new interesting: 8 (total: 156) / PASS / ok nucleo/loader 30.093s
+```
+
+Dos targets mostraron tramos a `0/sec` sin fallo: `FuzzLeerIPA` entre 12 s y
+18 s (616.086 execs constantes) y `FuzzParsearInfoPlist` entre 27 s y 30 s
+(1.136.655 execs constantes). Son entradas de ejecución lenta; no se alcanzó
+el timeout de `go test` ni apareció `panic`, `FAIL` ni crasher.
+
+### Hallazgos
+
+**Ninguno.** No hubo panic, timeout, divergencia de invariantes ni crasher; por
+tanto no hubo nada que copiar a `~/Develop/.tmp/e8-*`, ni test de regresión ni
+arreglo que añadir. No se modificó ningún archivo `.go` del repo.
+
+### Regresión obligatoria
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina
+ok  	nucleo/loader	0.086s
+ok  	nucleo/maquina	0.824s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./loader
+(sin salida, exit 0)
+
+gofmt -l loader/fuzz_test.go
+(sin salida)
+```
+
+`gofmt -l loader` sí señala `loader/cargador.go`, pero es una desviación
+preexistente en HEAD: `git diff --name-only` está vacío y E8 no tocó ese
+archivo. No se reformateó para no mezclar un cambio ajeno.
+
+Programa temporal en `/data/home/Develop/.tmp/e8-check/` (módulo propio con
+`replace nucleo => /data/home/Develop/Emular/IOS`), **fuera** del repo. Salida
+literal de `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run .`:
+
+```
+LeerIPA OK: bundle=mm3freeipad ejecutable=Payload/mm3freeipad.app/mm3freeipad arquitectura= archivos=36 recursos=34 contenidos=34 info=22
+AImagen OK: entrada=0x3FD8 segmentos=3; Cargador.Cargar OK: entrada=0x3FD8 segmentos=3
+```
+
+34 contenidos y 22 claves Info se mantienen. `git status -sb` antes de los
+docs: `## main...origin/main [ahead 2406]`, sin ficheros nuevos ni corpus.
+
+### Límites del método
+
+- 30 s por target con 3 workers: cobertura guiada, no exhaustiva; ausencia de
+  fallo en esta campaña no demuestra ausencia de defectos.
+- Las semillas son las de E1/E2 (`machoDePrueba`, `fatMixtoDePrueba`,
+  `demoValida`, `bplist*`, truncaciones y offsets disparatados). No se usó la
+  IPA privada como semilla (D3): la referencia se comprobó aparte con `go run`.
+- Los targets ejercitan sólo el paquete `loader` nativo y no cubren estado
+  externo (sandbox, HLE, UI) ni el objetivo `js/wasm`.
+- Las pausas a `0/sec` muestran que el ritmo depende de la entrada; no se
+  midió latencia por caso ni se fijó un presupuesto por ejecución.
+- Los corpus interesantes viven en la caché de Go, no bajo control de
+  versiones; al no haber crasher no se escribió nada en
+  `loader/testdata/fuzz`.
+
+Estado: **HECHO**. Sin deuda abierta en este frente.

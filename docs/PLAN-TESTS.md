@@ -694,3 +694,33 @@ intacto y registrado.
 memoria nueva; la búsqueda libre de `heapMapa` sigue siendo lineal (como en
 `free`); `heapRotos` no se purga; no se midió IPA real. Detalles, salidas
 literales y gates en `docs/agents/E.md` §«E7».
+
+### 10.11 E8 — fuzzing extendido del loader
+
+Campaña de 30 s por target sobre los siete targets nativos de
+`loader/fuzz_test.go`, ejecutados uno por uno con
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -run=^$ -fuzz=<Target> -fuzztime=30s ./loader`.
+Disco vigilado antes de cada target (919→917 MB libres, 96 %): sin ENOSPC.
+
+| Target | execs | Duración | Resultado |
+| --- | ---: | ---: | --- |
+| `FuzzLeerMachO` | 3.748.648 | 30.125 s | PASS |
+| `FuzzFAT` | 3.549.109 | 30.115 s | PASS |
+| `FuzzLeerIPA` | 2.333.792 | 31.021 s | PASS |
+| `FuzzCargadorCargar` | 3.934.543 | 30.137 s | PASS |
+| `FuzzParsearInfoPlist` | 1.501.356 | 31.325 s | PASS |
+| `FuzzLeerRebases` | 3.537.530 | 30.092 s | PASS |
+| `FuzzLeerEnlaces` | 2.734.535 | 30.093 s | PASS |
+
+21.339.513 execs en total, **sin hallazgos**: ningún panic, timeout ni crasher,
+y `loader/testdata/fuzz` no se creó. No se añadió código ni test de regresión.
+`FuzzLeerIPA` y `FuzzParsearInfoPlist` mostraron tramos a `0/sec` por entradas
+lentas, sin llegar al timeout. Gate: `go test -count=1 -p 1 ./loader ./maquina`
+(`ok 0.086s` / `ok 0.824s`), `go vet ./loader` sin salida y
+`gofmt -l loader/fuzz_test.go` sin salida (`gofmt -l loader` señala
+`loader/cargador.go`, desviación preexistente no tocada). La IPA de referencia
+sigue con 34 contenidos y 22 claves Info, `LeerIPA`, `AImagen` y
+`Cargador.Cargar` OK, verificados con un `go run` temporal fuera del repo.
+Límites: 30 s y 3 workers no son exhaustivos, semillas sin IPA privada (D3),
+sólo paquete `loader` nativo y corpus interesante en caché de Go. Detalles y
+salidas literales en `docs/agents/E.md` §«E8».

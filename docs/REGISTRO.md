@@ -2,6 +2,11 @@
 
 ## Estado actual
 
+- **2026-12-21 (baseline/traspaso)**: `go test -p 1 ./...` verde;
+  `cdp-web-check` (trama canónica), `cdp-check` y `cdp-toque-check` ok;
+  `engine-check` y `cdp-hud-check` con deriva preexistente registrada sin
+  ocultar. Punto de continuidad: `docs/TRASPASO-2026-12-21.md`.
+
 - **2026-12-21 (bucle continuo)**: botón «Continuo» (`btn-bucle-ipa`) con bucle
   rAF de presupuesto 12 ms/cuadro, refresco visual 80 ms, pausa al ocultar la
   pestaña y métrica de ritmo; medido +8,06M pasos en 3 s y +2,48M en 1 s, pausa
@@ -23225,3 +23230,10 @@
 - Comando: `node /data/home/Develop/.tmp/control/bucle-check.mjs` (carga `?ipa=mm3freeipad`, pulsa el botón, mide y vuelve a pulsar); `node scripts/cdp-check.mjs`; `node scripts/cdp-toque-check.mjs`.
 - Salida: p0=16.558.678 → p1=24.623.137 (+8,06M en 3 s) → p2=27.098.492 (+2,48M en 1 s) → pausa p3=p4=27.118.492; `aria-pressed` true→false; `ok: true`. `cdp-check` `"ok": true`; `cdp-toque-check` `"ok": true`.
 - Estado: HECHO.
+
+### 2026-12-21 09:40 — Baseline reproducido y punto de continuidad; deriva preexistente en gates de demo
+- Objetivo: reproducir el baseline antes de intervenir y dejar el repositorio con un punto de continuidad preciso.
+- Hecho: `go test -count=1 -p 1 ./...` verde (7 paquetes con tests); `cdp-web-check` ok con trama canónica `567405AB997D13CF`; `cdp-check` ok (`solape:false`, `errores:[]`); `cdp-toque-check` ok. Registrados sin ocultar: `engine-check` sale 1 con `estado/real/dyld/ipa/aarch64/aarch64Ops/aarch64Pares/pila` en false (la fase 1 espera la demo de 46 pasos que ya no es la inicial: la página arranca con `cargarDemo("hud")`), y `cdp-hud-check` da `okHud:false` (25 brillantes < 40; antes true) con `okMensaje:false` (`alerta=4294967231 ui=0`). Hallazgos de jugabilidad: la vista web del IPA iPad despeja el splash a ~126–135M pasos; el puntero real llega al canvas en una sesión sin navegación; en el hub gx>0 y gx<0 empujan ambos hacia −y (respuesta ~rango 1), así que +y (puerta 1, ≈136,6/46,3) no se alcanza. Traspaso completo con vías siguientes en `docs/TRASPASO-2026-12-21.md`.
+- Comando: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./...`; `node scripts/cdp-web-check.mjs`; `node scripts/cdp-check.mjs`; `node scripts/cdp-toque-check.mjs`; `node scripts/engine-check.mjs`; `node scripts/cdp-hud-check.mjs`.
+- Salida: suite verde; web `ok:true`; cdp `ok:true`; toque `ok:true`; engine exit 1 con 8 comprobaciones false y `sinErrores:true`; hud `okHud:false okMensaje:false`.
+- Estado: HECHO. Siguiente vía: ver §«Siguiente vía concreta» del traspaso (traza UIAcceleration→fuerza de la bola o thumb pad real).

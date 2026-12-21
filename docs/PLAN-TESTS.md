@@ -471,9 +471,12 @@ así que 16 MiB dejan >6x de holgura y sustituyen al antiguo tope declarado de
 64 MiB. Al superarse se devuelve `ErrIPANoValido`, sin pánico ni expansión.
 
 Regresiones nuevas en `loader/robustez_test.go`: entrada de 4 KiB aceptada
-(`:253`), entrada de 16 MiB+1 rechazada (`:267`), ZIP que declara 1 MiB y
-descomprime 16 MiB+1 rechazado (`:284`) y `LeerIPA` con Mach-O rellenado
-rechazado sin pánico ni cuelgue (`:307`). La IPA real `mm3freeipad.ipa` sigue
-dando 34 contenidos y 22 claves Info, con `LeerIPA`, `AImagen` y
-`Cargador.Cargar` correctos. Detalle, salidas literales y gate en
-`docs/agents/E.md` §«E2».
+(`:253`), entrada de 16 MiB+1 rechazada por la comprobación del tamaño
+declarado (`:267`; `loader/ipa.go:286`, antes del `LimitReader`), ZIP que
+declara 1 MiB y descomprime 16 MiB+1 rechazado por `archive/zip` (`:284`) y
+`LeerIPA` con Mach-O rellenado rechazado sin pánico ni cuelgue (`:307`). La
+rama `io.LimitReader`/`buf.Len()` es defensa en profundidad y **no está
+ejercitada por los tests** con el Go 1.27 actual; se declara así, no como
+probada. La IPA real `mm3freeipad.ipa` sigue dando 34 contenidos y 22 claves
+Info, con `LeerIPA`, `AImagen` y `Cargador.Cargar` correctos. Detalle,
+salidas literales y gate en `docs/agents/E.md` §«E2».

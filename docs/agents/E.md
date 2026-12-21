@@ -138,13 +138,17 @@ admite la entrada real más grande con >6x de holgura y baja el tope anterior
 de 64 MiB (que se aplicaba sólo sobre lo declarado) a 16 MiB, tanto para el
 valor declarado como para los bytes leídos.
 
-Nota sobre el toolchain: el `checksumReader` de `archive/zip` de Go 1.27
-(`$GOROOT/src/archive/zip/reader.go:294-309`) ya devuelve `ErrFormat` cuando
-los bytes reales superan el declarado, por lo que un ZIP que declara 1 MiB y
-expande 16 MiB+1 es rechazado por Go. El arreglo no depende de ese detalle
-interno: `io.LimitReader` (`loader/ipa.go:298`) impone un tope explícito de
-16 MiB+1 y la comprobación de `buf.Len()` (`loader/ipa.go:301`) devuelve
-`ErrIPANoValido` con mensaje claro; ni pánico ni memoria desbocada.
+Nota honesta sobre el toolchain y la cobertura: el `checksumReader` de
+`archive/zip` de Go 1.27 (`$GOROOT/src/archive/zip/reader.go:294-309`) ya
+devuelve `ErrFormat` cuando los bytes reales superan el declarado, así que el
+ZIP que declara 1 MiB y expande 16 MiB+1 lo rechaza Go (`zip: not a valid zip
+file`) antes de llegar al tope propio. El caso honesto de 16 MiB+1 se rechaza
+en la **comprobación del tamaño declarado** (`loader/ipa.go:286`), también
+antes de abrir la entrada. La rama del `io.LimitReader` (`loader/ipa.go:298`)
+y la de `buf.Len()` (`loader/ipa.go:301`) son **defensa en profundidad**:
+imponen un tope explícito de 16 MiB+1 aunque un futuro `archive/zip` u otra
+ruta de lectura no acotara, pero con este toolchain **ningún test las
+ejecuta**; se declaran como no cubiertas, no como probadas.
 
 ### Tests nuevos (`loader/robustez_test.go`)
 

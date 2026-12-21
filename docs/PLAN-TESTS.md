@@ -337,3 +337,122 @@ mismo».
   docs/PLAN-TESTS.md` debe dar al menos 100 y `head -n
   12 docs/PLAN-TESTS.md` debe mostrar el título y el resumen. Sus salidas
   literales se reportan en el mensaje de cierre.
+
+---
+
+## 10. Fuzzing acotado del loader (frente E1, 2026-12-21)
+
+Fase 2, pero sobre código ya existente: `loader/` tiene lectores de Mach-O,
+FAT, ZIP/IPA y plist que aceptan bytes arbitrarios. La frontera que se fuzza es
+exactamente esa: `[]byte` de entrada, sin ejecutar código de la imagen, sin
+escribir en disco y sin IPA de terceros (D3). No se amplía el alcance a `cpu`
+ni a `platform`.
+
+### 10.1 Targets en `loader/fuzz_test.go`
+
+| Target | Entrada | Qué cubre |
+| --- | --- | --- |
+| `FuzzLeerMachO` | `[]byte` | Cabecera, magic LE/BE, `ncmds`/`sizeofcmds`, LC_SEGMENT y secciones, LC_SYMTAB/LC_DYSYMTAB, LC_MAIN/LC_UNIXTHREAD, opcodes de rebase/bind/ObjC; invariante: los segmentos aceptados caben en el fichero, `AImagen` y `CargarMachO` no panic |
+| `FuzzFAT` | `[]byte` | `EsFAT`, `SeleccionarSliceMachO`, `ArquitecturasMachO`, `SliceElegido` y `MachOThin`; invariante: todo slice devuelto como válido pasa `EsMachO` |
+| `FuzzLeerIPA` | `[]byte` | `zip.NewReader`, entradas con rutas `..`/absolutas/nombres largos, `LeerIPA`, `ArquitecturasIPA`, `InventarioIPA` y `AImagen` |
+| `FuzzCargadorCargar` | `[]byte` | Despacho por magic de `Cargador.Cargar` (JSON de demo / Mach-O / IPA) seguido de `Aplicar` sobre memoria plana de 128 KiB |
+| `FuzzParsearInfoPlist` | `[]byte` | plist XML y binario: trailer, tabla de offsets, referencias, arrays con longitud extendida, ciclos y abanicos circulares |
+| `FuzzLeerRebases` | `[]byte, uint32, uint32` | Opcodes `leerRebases` con offset/tamaño arbitrarios, ULEB truncados y cuentas desproporcionadas |
+| `FuzzLeerEnlaces` | `[]byte, uint32, uint32` | Opcodes `leerEnlaces`, tanto flujo normal como perezoso (`DONE` separador) |
+
+Las semillas son vectores propios: `machoDePrueba`, `fatMixtoDePrueba`,
+`demoValida`, `zipConEntradas`, `bplistValida` y sus mutaciones malformadas
+(truncadas, longitudes disparatadas, offsets fuera de rango, nombres largos,
+rutas con `..` y ciclos). Los vectores que reproducen defectos se conservan
+como casos fijos en `loader/robustez_test.go`; no hay `loader/testdata/fuzz/`
+porque ninguna ejecución encontró una entrada que hubiera que minimizar y
+guardar. El corpus interestante vive en la caché de Go, fuera del repo.
+
+### 10.2 Ejecución y resultado
+
+Cada target se ejecuta con `-run=^$ -fuzz=<nombre> -fuzztime=10s` y el perfil
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M`. Ejemplo literal y salida:
+
+```
+$ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -run=^$ -fuzz=FuzzLeerMachO -fuzztime=10s ./loader
+fuzz: elapsed: 0s, gathering baseline coverage: 0/6 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 6/6 completed, now fuzzing with 3 workers
+fuzz: elapsed: 3s, execs: 293688 (97887/sec), new interesting: 26 (total: 32)
+fuzz: elapsed: 6s, execs: 625693 (110648/sec), new interesting: 64 (total: 70)
+fuzz: elapsed: 9s, execs: 1008281 (127526/sec), new interesting: 95 (total: 101)
+fuzz: elapsed: 10s, execs: 1136187 (116203/sec), new interesting: 105 (total: 111)
+PASS
+ok  	nucleo/loader	10.105s
+```
+
+Los siete targets terminaron en `PASS`/`ok` con ~10 s cada uno. La suite
+normal es `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1
+./loader` → `ok nucleo/loader`. El gate incluye además `gofmt -l loader/`
+(buen formato en lo tocado) y `go vet ./loader` sin avisos.
+
+### 10.3 Defectos encontrados, arreglados con test
+
+Antes de los arreglos, los tres primeros salieron literalmente así:
+
+```
+--- FAIL: TestRobustezBPlistTamanoDesproporcionado (0.00s)
+panic: runtime error: makeslice: len out of range [recovered, repanicked]
+nucleo/loader.parsearBPlist(...) /loader/ipa.go:157
+```
+
+```
+--- FAIL: TestRobustezBPlistOffsetNegativo (0.00s)
+panic: runtime error: index out of range [-72057594037927936] [recovered, repanicked]
+nucleo/loader.parsearBPlist(...) /loader/ipa.go:222
+```
+
+```
+runtime: goroutine stack exceeds 1000000000-byte limit
+fatal error: stack overflow
+nucleo/loader.parsearBPlist.func3(...) /loader/ipa.go:195
+```
+
+Y dos cuelgues, confirmados con `-timeout 3s` y vectores temporales ya
+retirados:
+
+```
+panic: test timed out after 3s   (array de 255 refs circulares, ipa.go:210)
+panic: test timed out after 3s   (100000 claves XML sin <string>, ipa.go:113)
+```
+
+| Hallazgo | Origen | Arreglo acotado |
+| --- | --- | --- |
+| `makeslice` de 2^62 entradas por desborde de `numObjetos*tamOff` | `loader/ipa.go:154` (antes) | Acotar `numObjetos` por división antes de multiplicar; la tabla queda limitada por el tamaño del fichero |
+| Índice negativo en la tabla de offsets (`tamOff > 8`) | `loader/ipa.go:169,222` (antes) | Comprobar `offsets[ref] < 0` y `offsets[raiz] < 0`, además del límite superior |
+| Agotamiento de pila por referencias circulares | `loader/ipa.go:167` (antes) | Tope de profundidad 32 y presupuesto de 8192 visitas |
+| Cuelgue exponencial por array de 255 refs al mismo objeto | `loader/ipa.go:210` (antes) | El presupuesto de visitas acorta el trabajo total, no sólo la profundidad |
+| Búsqueda cuadrática de `<string>` con muchas claves | `loader/ipa.go:113` (antes) | Máximo 4096 claves y ventana de 1024 bytes para el valor |
+| Desborde de `pos+1` en longitud extendida de array | `loader/ipa.go:189` (antes) | Cambiar `pos < len(datos)` por `pos+1 < len(datos)` |
+
+Todos son cambios pequeños y locales en `loader/ipa.go` (42 líneas añadidas,
+12 quitadas) y cada uno tiene su test de regresión en
+`loader/robustez_test.go`. La primera ejecución de `FuzzParsearInfoPlist`
+mostró `execs: 141459 (0/sec)` durante ~6 s; tras acotar el trabajo XML el
+mismo target terminó sin tramos a `0/sec`.
+
+### 10.4 Seguridad: zip slip y límites
+
+`LeerIPA` **no extrae a disco**: mantiene el contenido de cada entrada en
+`IPAInfo.Contenidos`, indexado por el nombre del ZIP. No existe en `loader/`
+ninguna llamada a `os.Create`/`WriteFile` con un nombre del archivo, así que
+no hay camino de zip slip. `TestRobustezIPANoEscribeFueraDeSandbox` fija la
+invariante: con entradas `../escapado.txt`, `/etc/escapado.txt` y
+`Payload/Demo.app/../../fuera.txt`, se cambia el directorio de trabajo a un
+`sandbox` dentro de `t.TempDir()` y se comprueba que no aparece ningún fichero
+fuera de él. `leerEntrada` limita el tamaño declarado a 64 MiB y
+`IPAInfo.Contenidos` descarta entradas mayores de 4 MiB.
+
+**Propuesta pendiente (fuera del arreglo mínimo).** El límite de
+`leerEntrada` se aplica sobre `UncompressedSize64` (el valor declarado por el
+ZIP), no sobre los bytes realmente descomprimidos: `buf.ReadFrom` lee hasta
+EOF. Una entrada que mienta ese campo podría forzar una expansión grande en
+memoria (zip bomb). No se ha observado en el fuzzing acotado, no se ha
+arreglado y se propone como tarea separada: contar bytes durante `ReadFrom`
+con un `io.LimitReader`/`limitedWriter` y devolver `ErrIPANoValido` al
+superar el límite. No se confunde con un defecto confirmado: es una
+limitación de diseño del límite actual.

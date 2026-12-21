@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"io"
 	"path/filepath"
 	"reflect"
@@ -67,13 +68,12 @@ func TestIndicesDeObjetoSinTope(t *testing.T) {
 	})
 
 	t.Run("zipQueMiente", func(t *testing.T) {
-		// Go rechaza por sí solo un ZIP que declara menos de lo que expande
-		// (archive/zip devuelve ErrFormat al superar UncompressedSize64),
-		// igual que se documentó en E2 y E9. El tamaño declarado (8) no
-		// dispara la precomprobación, pero el error de inflate sí se
-		// comprueba ahora en lugar de ignorarse: la entrada se omite y no
-		// se devuelve ningún índice. El corte propio se demuestra en
-		// "sobreTope", donde el ZIP declara la verdad.
+		// Go rechaza por sí solo un ZIP que declara menos de lo que expande.
+		// indicesDeObjeto no expone ese error, así que se reproduce sobre el
+		// mismo ZIP para no afirmar un tipo de error sin verificarlo; el
+		// tamaño declarado (8) no dispara la precomprobación, pero la lectura
+		// acotada sí comprueba el error y omite la entrada. El corte propio
+		// se demuestra en "sobreTope", donde el ZIP declara la verdad.
 		const declarado = 8
 		contenido := bytes.Repeat([]byte("A"), 1<<20)
 		datosZIP := zipSio2(t, miembro, contenido)
@@ -88,8 +88,44 @@ func TestIndicesDeObjetoSinTope(t *testing.T) {
 		if len(obtenido) != 0 {
 			t.Fatalf("ZIP que declara %d y expande más devolvió índices: %v", declarado, obtenido)
 		}
-		t.Log("ZIP mentido omitido (ErrFormat de archive/zip)")
+		zr, err := zip.NewReader(bytes.NewReader(datosZIP), int64(len(datosZIP)))
+		if err != nil {
+			t.Fatalf("abrir ZIP mentido: %v", err)
+		}
+		if len(zr.File) != 1 {
+			t.Fatalf("ZIP mentido tiene %d entradas, esperada 1", len(zr.File))
+		}
+		rc, err := zr.File[0].Open()
+		if err != nil {
+			t.Fatalf("abrir entrada mentida: %v", err)
+		}
+		_, err = io.ReadAll(io.LimitReader(rc, limiteEntradaSIO2+1))
+		_ = rc.Close()
+		if err == nil {
+			t.Fatal("archive/zip no devolvió error al expandir más de lo declarado")
+		}
+		t.Logf("ZIP mentido omitido; error de lectura reproducido: %v (ErrFormat=%v)", err, errors.Is(err, zip.ErrFormat))
 	})
+}
+
+// TestIndicesDeObjetoLineasVacias cubre el panic confirmado por el crítico de
+// E10: una línea i() sin campos dejaba campos vacío y campos[1:] disparaba
+// "slice bounds out of range". Las líneas sin índices se omiten; las válidas
+// conservan la semántica de siempre (primer campo ignorado, el resto parseado
+// a uint16 en [0,65535]).
+func TestIndicesDeObjetoLineasVacias(t *testing.T) {
+	const nombre = "pelota"
+	const miembro = "object/pelota"
+	const ruta = "Payload/Juego.app/level0.sio2"
+
+	contenido := []byte("i()\ni( )\ni(\t)\ni(solo)\ni(obj 1 2 3)\ni( 4 10 65535 )\ni(otro -1 70000 x 7)\ni(x 8)\ni(y 9 no-entero 11)\n")
+	m := Nueva(0x10000)
+	m.CargarRecursos(map[string][]byte{ruta: zipSio2(t, miembro, contenido)})
+	esperado := []uint16{1, 2, 3, 10, 65535, 7, 8, 9, 11}
+	obtenido := m.indicesDeObjeto(nombre)
+	if !reflect.DeepEqual(obtenido, esperado) {
+		t.Fatalf("índices = %v, esperado %v", obtenido, esperado)
+	}
 }
 
 // TestIndicesDeObjetoIPAReal ejerce el camino normal con el nivel real de la

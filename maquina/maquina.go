@@ -1392,6 +1392,9 @@ func (m *Maquina) indicesDeObjeto(nombre string) []uint16 {
 				}
 				contenido := linea[2:strings.IndexByte(linea, ')')]
 				campos := strings.Fields(contenido)
+				if len(campos) < 2 {
+					continue
+				}
 				for _, campo := range campos[1:] {
 					if v, err := strconv.Atoi(campo); err == nil && v >= 0 && v <= 65535 {
 						resultado = append(resultado, uint16(v))

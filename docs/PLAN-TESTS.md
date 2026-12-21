@@ -724,3 +724,32 @@ sigue con 34 contenidos y 22 claves Info, `LeerIPA`, `AImagen` y
 Límites: 30 s y 3 workers no son exhaustivos, semillas sin IPA privada (D3),
 sólo paquete `loader` nativo y corpus interesante en caché de Go. Detalles y
 salidas literales en `docs/agents/E.md` §«E8».
+
+### 10.12 E9 — robustez de PNG y entradas `.sio2` en `maquina`
+
+Dos pruebas de regresión nuevas en `maquina/imagen_robustez_test.go` y un
+fuzz target acotado. Rojo antes del arreglo: un IHDR 5000×5000 sin IDAT
+devolvía `png: invalid format: not enough pixel data` después de reservar el
+mapa, y una entrada `.sio2` honesta de 16 MiB+1 hacía que `jpegDelNivel`
+reservara **67.160.304 bytes** (`TotalAlloc`). Verde: el mismo IHDR se
+rechaza en 94,592 µs con `PNG de 5000x5000 fuera de límites` (y 20000×20000
+en 26,499 µs, sin intentar decodificar ~1,6 GiB), y la entrada sobre el tope
+se omite en 26,63 µs con 5.992 bytes asignados. El PNG 2×2 y la entrada
+`.sio2` normal conservan su salida byte a byte.
+
+Límite: `limiteEntradaSIO2 = 16 << 20` (`jpeg_sio2.go:196`). Medido sobre
+`web/ipa-ref/manic2free.ipa`, la imagen mayor dentro de `level0.sio2` es
+`image/marble.jpg` con 58.672 bytes y los `.sio2` completos van de 22.678 a
+252.188 bytes: 16 MiB da ~285× de holgura y coincide con el tope ya vigente
+en `jpeg_sio2.go:72` y `loader/ipa.go:280` (E2). `archive/zip` rechaza por sí
+mismo el ZIP que declara poco y expande más (`ErrFormat`); se documenta como
+en E2 y se demuestra el corte propio con una entrada honesta por encima del
+tope. `fuente_tga.go:46-54` pasa la comparación `w*h*4` a `uint64` para
+evitar desborde en wasm32, sin cambiar decisiones para TGA válidas.
+
+Fuzz: `FuzzDecodificarPNG` a 10 s, 475.741 execs, PASS, sin corpus
+versionado. Gates: `go test -count=1 -p 1 ./maquina ./loader` (0,581 s /
+0,060 s), `go build ./cmd/ipaejecutar ./cmd/engine`, `go vet ./maquina` y
+`gofmt -l` sobre los cuatro ficheros tocados, todos limpios. Sin ENOSPC
+(disco 911→736→781 MB libres, 96→97 %). Detalles, salidas literales y
+límites en `docs/agents/E.md` §«E9».

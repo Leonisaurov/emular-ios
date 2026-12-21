@@ -1255,3 +1255,153 @@ docs: `## main...origin/main [ahead 2406]`, sin ficheros nuevos ni corpus.
   `loader/testdata/fuzz`.
 
 Estado: **HECHO**. Sin deuda abierta en este frente.
+
+## E9 — seguridad de entradas en `maquina`: PNG y entradas `.sio2` (2026-12-21)
+
+- Objetivo: cerrar los dos riesgos del frente H9 sobre entradas hostiles:
+  `decodificarPNG` reservaba el mapa antes de validar el IHDR, y
+  `jpegDelNivel` hacía `buf.ReadFrom(rc)` sin tope real sobre entradas ZIP de
+  recursos `.sio2` (mismo patrón corregido en E2 para `loader/ipa.go`). Sin
+  push; no se tocaron `docs/BACKLOG.json` ni `docs/REGISTRO.md`.
+- Restricciones cumplidas: un comando por tool-call de shell, sin `&&` ni `;`;
+  pesadas con `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M`, suites con `-p 1`;
+  sin CDP, sin procesos en segundo plano, temporales en `~/Develop/.tmp`.
+  Disco vigilado: `df -h /data` pasó de 911M a 736M libres (96→97 %) durante
+  la campaña y se recuperó a 781M (97 %); **sin ENOSPC**, por lo que no hizo
+  falta `go clean -cache`. HEAD real del repo al empezar: `e744173b` (el
+  encargo citaba `9e1d863b`); otro frente integró `f47a8562` en paralelo.
+- Nota de alcance: el encargo situaba `jpegDelNivel` en
+  `maquina/jpeg_sio2.go:192-235`; el cuerpo se desplazó a `:203-249` por el
+  añadido del propio arreglo (constante y comentario de justificación).
+
+### Antes / después (rutas absolutas)
+
+| Archivo | Antes | Después |
+| --- | --- | --- |
+| `/data/home/Develop/Emular/IOS/maquina/imagen.go` | `:22-42`: `png.Decode` primero; límites comprobados después sobre `img.Bounds()` | `:22-52`: `png.DecodeConfig` valida el IHDR antes de decodificar; `:56-59` `dimensionesPNGValidas` aplica los mismos límites al config y al mapa, con producto en `uint64` |
+| `/data/home/Develop/Emular/IOS/maquina/jpeg_sio2.go` | `:192-235`: `UncompressedSize64 == tamano`, `buf.ReadFrom(rc)` sin tope y error de lectura ignorado | `:196` `limiteEntradaSIO2 = 16 << 20`; `:220` tope al tamaño declarado; `:231` `io.LimitReader(rc, limiteEntradaSIO2+1)`; `:233` exceso o error de inflate => `continue` |
+| `/data/home/Develop/Emular/IOS/maquina/fuente_tga.go` | `:45-49`: `cabecera+w*h*4 > len(datos)` con `int` (desborda en wasm32) | `:46-54`: comparación en `uint64` con tope `0xFFFFFFFF`; misma decisión para entradas válidas |
+| `/data/home/Develop/Emular/IOS/maquina/imagen_robustez_test.go` | no existía | `:25` generador de IHDR con CRC recalculado; `:41` PNG; `:122` `.sio2`; `:194` fuzz |
+
+### Rojo (antes del arreglo)
+
+PNG con IHDR 5000×5000 (firma + IHDR + IEND, sin IDAT), dimensión elegida
+para no pedir ~1,6 GiB en la fase roja:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run 'TestRobustezPNGDimensiones/grande5000' ./maquina
+--- FAIL: TestRobustezPNGDimensiones (0.00s)
+    --- FAIL: TestRobustezPNGDimensiones/grande5000 (0.00s)
+        imagen_robustez_test.go:44: error = png: invalid format: not enough pixel data, esperado «PNG de 5000x5000 fuera de límites»
+FAIL
+FAIL	nucleo/maquina	0.003s
+FAIL
+
+Exit code: 1
+```
+
+ `.sio2` con entrada honesta de `tope+1` bytes: se midió `TotalAlloc` antes y
+después de `jpegDelNivel` con `runtime.GC()` previo:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run 'TestRobustezJPEGSio2SinTope/sobreTope' -v ./maquina
+=== RUN   TestRobustezJPEGSio2SinTope
+=== RUN   TestRobustezJPEGSio2SinTope/sobreTope
+    imagen_robustez_test.go:154: la lectura reservó 67160304 bytes (> 1 MiB) para una entrada sobre el tope
+--- FAIL: TestRobustezJPEGSio2SinTope (0.00s)
+    --- FAIL: TestRobustezJPEGSio2SinTope/sobreTope (0.00s)
+FAIL
+FAIL	nucleo/maquina	0.034s
+FAIL
+
+Exit code: 1
+```
+
+### Verde (tras el arreglo)
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run 'TestRobustezPNGDimensiones|TestRobustezJPEGSio2SinTope' -v ./maquina
+=== RUN   TestRobustezPNGDimensiones/grande5000
+    imagen_robustez_test.go:52: IHDR 5000x5000 rechazado en 94.592µs: PNG de 5000x5000 fuera de límites
+=== RUN   TestRobustezPNGDimensiones/enorme20000
+    imagen_robustez_test.go:70: IHDR 20000x20000 rechazado en 26.499µs: PNG de 20000x20000 fuera de límites
+=== RUN   TestRobustezJPEGSio2SinTope/sobreTope
+    imagen_robustez_test.go:158: entrada de 16777217 bytes omitida en 26.63µs; heap asignado: 5992 bytes
+=== RUN   TestRobustezJPEGSio2SinTope/zipQueMiente
+    imagen_robustez_test.go:180: ZIP mentido omitido (ErrFormat de archive/zip)
+--- PASS: TestRobustezPNGDimensiones (0.00s)
+--- PASS: TestRobustezJPEGSio2SinTope (0.01s)
+PASS
+ok  	nucleo/maquina	0.016s
+```
+
+El PNG válido 2×2 sigue dando los mismos píxeles RGBA y la entrada `.sio2`
+normal sigue devolviendo el original byte a byte.
+
+### Límite elegido y justificación
+
+`limiteEntradaSIO2 = 16 << 20` (`jpeg_sio2.go:196`). Medición con
+`python3 -c "import zipfile,io; …"` sobre `web/ipa-ref/manic2free.ipa` sin
+extraer nada a disco: `level0.sio2` tiene 61 entradas; la mayor es
+`image/marble.jpg` con **58.672 bytes**, seguida de `image/wall9.jpg` con
+34.945 y `image/wood4.jpg` con 31.225. Los `.sio2` completos del bundle van
+de 22.678 a 252.188 bytes (`unzip -l`). 16 MiB deja ~285× de holgura sobre la
+imagen real, es el mismo tope que ya aplica `decodificarJPEGSio2` al campo
+`archivo.tamano` (`jpeg_sio2.go:72`) y el mismo que E2 aplica a las entradas
+del IPA (`loader/ipa.go:280`). No se bajó a 1 MiB para no excluir imágenes
+válidas de hasta 16 MiB que el propio formato de la app admite.
+
+Caso «declara poco y expande más»: `archive/zip` de Go devuelve `ErrFormat`
+en cuanto `nread > UncompressedSize64`, así que **no se puede demostrar el
+corte del `LimitReader` con un ZIP hostil**: se documenta igual que en E2 y
+se demuestra el corte propio con una entrada honesta por encima del tope
+(`:137-158`). El `LimitReader` queda como defensa explícita del bucle de
+lectura y el error de inflate ya no se ignora.
+
+### Fuzz acotado
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -run=^$ -fuzz=FuzzDecodificarPNG -fuzztime=10s ./maquina
+fuzz: elapsed: 10s, execs: 475741 (41128/sec), new interesting: 45 (total: 48)
+PASS
+ok  	nucleo/maquina	10.218s
+```
+
+Semillas generadas por código (PNG 2×2, basura e IHDR 20000×20000), sin
+corpus versionado: `git status --short` tras la campaña mostró sólo el
+`.go` modificado, sin `maquina/testdata/fuzz`.
+
+### Gates
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+ok  	nucleo/maquina	0.581s
+ok  	nucleo/loader	0.060s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build ./cmd/ipaejecutar ./cmd/engine
+(sin salida, exit 0)
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./maquina
+(sin salida, exit 0)
+
+gofmt -l maquina/imagen.go maquina/jpeg_sio2.go maquina/fuente_tga.go maquina/imagen_robustez_test.go
+(sin salida)
+```
+
+Commits: `516f190c` (tests rojos), `5186d6b6` (arreglo), `65bee1c3` (fuzz).
+Los documentos se commitieron aparte.
+
+### Qué queda fuera
+
+- No se cubre `js/wasm`: el cambio en `fuente_tga.go` es equivalente en
+  enteros de 64 bits y sólo añade protección frente al desborde de `int` en
+  wasm32; no hay runtime WASI en esta VM para ejecutarlo.
+- `png.DecodeConfig` lee la cabecera y devuelve error antes del IDAT si la
+  cabecera es inválida; en ese caso el mensaje sigue siendo el de la stdlib,
+  igual que antes del arreglo (`dyld.go:1015-1036` sólo lo refleja en Diag).
+- El límite de 16 MiB se aplica por entrada, no al total del `.sio2`; un ZIP
+  con muchas entradas válidas por debajo del tope no se acota aquí.
+- La medición de heap usa `TotalAlloc`, no `HeapAlloc` máximo: demuestra que
+  no se reservó la expansión, no fija un presupuesto de latencia por entrada.
+
+Estado: **HECHO**. Sin deuda abierta en este frente.

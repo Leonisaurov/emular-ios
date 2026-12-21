@@ -12,6 +12,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"runtime"
@@ -1367,13 +1368,23 @@ func (m *Maquina) indicesDeObjeto(nombre string) []uint16 {
 			if f.Name != miembro {
 				continue
 			}
+			if f.UncompressedSize64 > limiteEntradaSIO2 {
+				continue
+			}
 			rc, err := f.Open()
 			if err != nil {
 				break
 			}
 			var buf bytes.Buffer
-			_, _ = buf.ReadFrom(rc)
+			// Como en jpegDelNivel (E9), el tamaño declarado por el ZIP no
+			// basta: acotar la lectura real y comprobar el exceso y el error
+			// de inflate. Una entrada hostil se omite sin reservar memoria
+			// desbocada ni devolver índices parciales.
+			_, err = buf.ReadFrom(io.LimitReader(rc, limiteEntradaSIO2+1))
 			_ = rc.Close()
+			if err != nil || buf.Len() > limiteEntradaSIO2 {
+				continue
+			}
 			for _, linea := range strings.Split(buf.String(), "\n") {
 				linea = strings.TrimSpace(linea)
 				if !strings.HasPrefix(linea, "i(") || !strings.Contains(linea, ")") {

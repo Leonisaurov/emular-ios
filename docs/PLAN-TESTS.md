@@ -910,3 +910,14 @@ test. No se cubre por separado un original del ZIP con SOF enorme: el
 prefijo de 4096 bytes que exige `jpegDelNivel` haría que el búfer ya hubiera
 sido rechazado. Sin CDP, sin `js/wasm`, sin procesos en segundo plano. Detalle
 y gates completos en `docs/agents/E.md` §«E12».
+
+Nota tras la crítica Modo B: `valido4x4` no leía los píxeles, así que el
+bucle de copia RGB quedaba sin aserción de contenido. Se añade la lectura de
+`m.Memoria.Rango(pixeles, 4*4*3)` con una semilla 4x4 de mitades roja/azul:
+medido `(0,0)=(255,1,2)`, `(1,3)=(252,0,0)`, `(2,0)=(0,3,255)`,
+`(3,3)=(1,4,255)`; aserción `(255,0,0)` y `(0,0,255)` con tolerancia `±16`
+por canal (desviación máxima observada: 4). Sin cambio en el motor. Gate:
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -v -run 'TestRobustezJPEG|TestDimensionesJPEG' ./maquina` →
+`ok nucleo/maquina 0.022s`; suite → `ok nucleo/maquina 0.443s`,
+`ok nucleo/loader 0.053s`; `gofmt -l` limpio. Detalle en `docs/agents/E.md`
+§«Nota tras la crítica Modo B».

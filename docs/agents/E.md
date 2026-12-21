@@ -1787,3 +1787,40 @@ gofmt -l maquina/jpeg_sio2.go maquina/jpeg_robustez_test.go
 
 Commits: `a67d2644` (test rojo), `e8ca36e5` (arreglo + test del helper) y el
 de documentación (sin push). Estado: **HECHO**.
+
+### Nota tras la crítica Modo B — aserción de contenido RGB (2026-12-21)
+
+El crítico confirmó el arreglo pero señaló una laguna CONFIRMADA: `valido4x4`
+comprobaba ancho, alto, componentes, puntero, evento y contadores, pero no leía
+los píxeles devueltos, dejando sin aserción el bucle de copia RGB de
+`jpeg_sio2.go:125-134`. Se añade la comprobación en
+`maquina/jpeg_robustez_test.go:171-191` sobre `m.Memoria.Rango(pixeles, 4*4*3)`.
+
+La semilla pasa a ser un JPEG 4x4 con la mitad izquierda roja y la derecha
+azul; con píxeles aislados el submuestreo de croma oscurecía tanto los valores
+que la aserción no era significativa (`(0,0)=(80,54,0)`, `(3,3)=(26,13,91)`).
+Valores medidos en el camino real con la semilla de mitades, antes de fijar la
+tolerancia: `(0,0)=(255,1,2)`, `(1,3)=(252,0,0)`, `(2,0)=(0,3,255)`,
+`(3,3)=(1,4,255)`. La aserción exige `(255,0,0)` y `(0,0,255)` con margen
+`±16` por canal: cubre la desviación máxima observada (4) con holgura para el
+redondeo de YCbCr y subsampling, sin permitir confundir rojo con azul.
+
+Comandos literales y salidas tras la corrección:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -v -run 'TestRobustezJPEG|TestDimensionesJPEG' ./maquina
+--- PASS: TestRobustezJPEGDimensionesSOF/valido4x4 (0.00s)
+PASS
+ok  	nucleo/maquina	0.022s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+ok  	nucleo/maquina	0.443s
+ok  	nucleo/loader	0.053s
+
+gofmt -l maquina/jpeg_robustez_test.go
+(sin salida)
+```
+
+Sin cambios en el motor: la laguna era de cobertura del test, no de
+comportamiento. Disco 522 M libres al 98 %, sin ENOSPC. Sin push, sin tocar
+`BACKLOG`/`REGISTRO` y sin reescribir commits.

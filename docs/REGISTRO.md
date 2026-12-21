@@ -23150,3 +23150,10 @@
 - Comando: edición en worktree + `git commit -am`; `git cherry-pick c98f15d2 9c76820b 191ea065 f20fe3bc`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; scripts de normalización/hash sobre `~/Develop/.tmp/cpu-recompiler-a227/`.
 - Salida: `lineas 563 563 crudo 116 norm 0 keys 28 stderr igual True`; `resumen igual True sha 63b7162f465630b1`; `9ffc9f5c… salida1.err`; gate destino `ok nucleo/recompilador 0.997s`, `ok nucleo/cpu 0.010s`.
 - Estado: HECHO (A227). Siguiente vía: A228 en curso.
+
+### 2026-12-21 16:25 — A228 integrada (ausencia de ==151); A229 asignada
+- Objetivo: integrar A228 tras crítica APROBAR y cerrar la nota de determinismo.
+- Hecho: **A228 integrada** (`5d2e8cd3`..`cfedaafa`, aditivo 80+158+158, 0 borrados) en `main`. El crítico **APROBÓ** (sin condiciones bloqueantes): corrida propia 564+9, predicado `!=151`/comentario, ausencia 0/0, controles (229/true, 103/1663693, 34, A26/A27=1M, 23/818), ventana `142..151` de 10 tokens a cero con último 1 en 126, **141 términos, suma 26/1172, prefijo 140 idéntico a A227**, 4 hashes (`b94fecae…`/`886cfa90…`/`08141b0d…`/`9ffc9f5c…`), A227 intacta, 0 borrados, `gofmt` limpio y gate `0.999s`/`0.010s`; señaló como nota no bloqueante que el token de emisión es `A228_CIENTOCINCUENTAUN` (coherente en código y docs; el encargo decía `…YUNO`) y quedó pendiente determinismo. **Cerrado por mí** sobre `~/Develop/.tmp/a228/run{1,2}`: **564/564 líneas, 116 crudas distintas, 0 normalizadas (28 claves)**, stderr idéntico, `A228_RESUMEN` idéntico (`b94fecae06c764a6`). Gate en destino `1.224s`/`0.012s`. Creada **A229** (==152).
+- Comando: `git cherry-pick c433543a 662c9f34 dbcc6f2a`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; normalización sobre `~/Develop/.tmp/a228/`.
+- Salida: `lineas 564 564 crudo 116 norm 0 keys 28 stderr igual True`; `resumen igual True sha b94fecae06c764a6`; gate `ok nucleo/recompilador 1.224s`, `ok nucleo/cpu 0.012s`.
+- Estado: HECHO (A228). Siguiente vía: A229 en curso.

@@ -6185,12 +6185,25 @@
       "prioridad": 4,
       "dependencias": ["A227-CIENTOCINCUENTA-PASOS-150"],
       "criterios_aceptacion": ["predicado exacto ==151 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==151 (26/1172 si ausencia) con dentroDeRango=false; la cadena de conteos debe sumar 26 de verdad término a término y la de pasos 1172", "sección solo al final de DISENO y del handoff, 0 borrados, 141 términos si la cadena llega a ==151, ventana de 10 tokens derivada del resumen y no copiada (convención reciente: 138..147, 139..148, 140..149, 141..150, ahora 142..151)", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum); comentario del predicado sin residuos de la sección anterior"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "57f5834d",
       "evidencia": "A227 integrada con corrección de ventana: ausencia de 150, 140 términos = 26/1172, ventana derivada 141..150 a cero con el último 1 en ==126, hashes y determinismo verificados",
       "proxima_accion": "Emitir las claves con pasosPropios==151 (o ausencia) y reconciliar la cadena hasta ==151"
+    },
+    {
+      "id": "A229-CIENTOCINCUENTAYDOS-PASOS-152",
+      "objetivo": "Bloques con exactamente 152 pasos propios: claves con pasosPropios==152 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-151",
+      "prioridad": 4,
+      "dependencias": ["A228-CIENTOCINCUENTAYUNO-PASOS-151"],
+      "criterios_aceptacion": ["predicado exacto ==152 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==152 (26/1172 si ausencia) con dentroDeRango=false; la cadena de conteos debe sumar 26 de verdad término a término y la de pasos 1172", "sección solo al final de DISENO y del handoff, 0 borrados, 142 términos si la cadena llega a ==152, ventana de 10 tokens derivada del resumen y no copiada (143..152)", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum); comentario del predicado sin residuos de la sección anterior"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "cfedaafa",
+      "evidencia": "A228 integrada: ausencia de 151, 141 términos = 26/1172, ventana derivada 142..151 a cero con el último 1 en ==126, hashes y determinismo verificados",
+      "proxima_accion": "Emitir las claves con pasosPropios==152 (o ausencia) y reconciliar la cadena hasta ==152"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

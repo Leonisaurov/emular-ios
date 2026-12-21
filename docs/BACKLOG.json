@@ -5938,7 +5938,7 @@
       "prioridad": 4,
       "dependencias": ["A217-CIENTOCUARENTA-PASOS-140"],
       "criterios_aceptacion": ["predicado exacto ==141 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==141 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO y del handoff, 0 borrados, 131 términos si la cadena llega a ==141, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "37e07d6a",
@@ -5957,6 +5957,19 @@
       "commit_base": "cd1b64f0",
       "evidencia": "E5/E6 declararon dos limitaciones de realloc con canario: el bloque nuevo no se registra ni lleva canario, y un realloc que crece copia bytes del bloque viejo pudiendo arrastrar 0xC5 del canario como dato; E6 retira el bloque viejo pero no registra el nuevo",
       "proxima_accion": "Reproducir con tests las dos limitaciones y corregir redimensionarHeap/_realloc con canario dentro del bloque"
+    },
+    {
+      "id": "A219-CIENTOCUARENTAYDOS-PASOS-142",
+      "objetivo": "Bloques con exactamente 142 pasos propios: claves con pasosPropios==142 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-141",
+      "prioridad": 4,
+      "dependencias": ["A218-CIENTOCUARENTAYUNO-PASOS-141"],
+      "criterios_aceptacion": ["predicado exacto ==142 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==142 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO y del handoff, 0 borrados, 132 términos si la cadena llega a ==142, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum)"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "1b2c99e2",
+      "evidencia": "A218 integrada (ausencia de 141, 131 términos = 26/1172, ventana derivada 133..141 toda a cero con el último 1 comprobado en ==126)",
+      "proxima_accion": "Emitir las claves con pasosPropios==142 (o ausencia) y reconciliar la cadena hasta ==142"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

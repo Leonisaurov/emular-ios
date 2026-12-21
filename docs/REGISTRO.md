@@ -23010,3 +23010,10 @@
 - Comando: edición de `docs/BACKLOG.json` con `json.load` de comprobación; `git add docs/BACKLOG.json`; `git commit -m "E7 (canario en realloc) en curso"`.
 - Salida: `ok 573 EN_CURSO: ['A218-CIENTOCUARENTAYUNO-PASOS-141', 'E7-CANARIO-EN-REALLOC']`.
 - Estado: PENDIENTE→EN_CURSO. Siguiente vía: E7 en ejecución; A218 (==141) en curso.
+
+### 2026-12-21 07:45 — A218 integrada (ausencia de ==141); A219 asignada
+- Objetivo: integrar A218 tras cerrar las condiciones que dejó la crítica.
+- Hecho: cherry-pick `f2e783bf`+`e4016425`+`cc920a8d` (aditivo 80+142+142, 0 borrados) → `main` (`8a202694`..`1b2c99e2`), conviviendo con el WIP de E7 en `maquina/heap.go` sin tocarlo. Resultado: **ausencia medida de ==141** (554+9 líneas, controles intactos, sin bloque), reconciliación 23/818 y 26/1172 en **131 términos**, ventana derivada `133..141` toda a cero con el último 1 en ==126. El crítico **APROBÓ CON CONDICIONES** (agotó presupuesto de llamadas): confirmó con corrida propia predicado, ausencia 554/9, controles, resumen 0/0, 23/818 y 26/1172, ventana, diff de 3 ficheros; dejó 4 verificaciones. Las **cerré yo**: (1) hashes sobre `~/Develop/.tmp/a218/salida1`: `A218_RESUMEN` `348cdb51…`, censo+ceros `e5cfc73d…`, stderr `9ffc9f5c…`; (2) determinismo: 116 líneas crudas distintas, **0 normalizadas**, stderr igual, resumen igual en crudo; (3) gate en destino `ok recompilador 0.994s / cpu 0.010s`, `gofmt` limpio; (4) 131 términos = 26/1172 en A.md y DISENO, A218 última sección y frase heredada ausente. Creada A219 (==142).
+- Comando: `git cherry-pick f2e783bf e4016425 cc920a8d`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; scripts de hash/normalización sobre `~/Develop/.tmp/a218/`.
+- Salida: gate `ok nucleo/recompilador 0.994s`, `ok nucleo/cpu 0.010s`; `sha 348cdb514d0db741`; `censo+ceros sha e5cfc73d6ba32487`; `stderr sha 9ffc9f5c60b1e927`; `crudo distintas 116 normalizadas distintas 0`; `terminos [131, 131] sumas [26, 1172]`.
+- Estado: HECHO. Siguiente vía: A219 en curso; E7 en curso.

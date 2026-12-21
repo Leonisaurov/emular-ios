@@ -934,3 +934,71 @@ y sin tocar `docs/BACKLOG.json` ni `docs/REGISTRO.md`.
   pero su tamaño queda acotado por el máximo de bloques **simultáneamente**
   vivos, no por el total de asignaciones; no aparece en la serie decidida
   (`len(heapBloques)*12`).
+
+### Corrección del crítico Modo B (2026-12-21): C1 y C2
+
+**C1 — expectativas ciegas al canario en dos tests preexistentes.** El crítico
+verificó en un worktree temporal que la suite completa con
+`IOS_HEAP_CANARIO=1` ya fallaba en `57a43252` y también en `b731e121` (antes
+de E4): **no lo introdujeron E5 ni E6**. Reproducción literal sobre el HEAD
+de esta corrección, antes de arreglarlo:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 ./maquina
+--- FAIL: TestOperatorNewHLE (0.00s)
+    maquina_test.go:1054: new: dir=0x2000 heap=0x2030, esperado 0x2000/0x2020
+--- FAIL: TestCallocHLE (0.00s)
+    maquina_test.go:1069: dir=0x2000 heap=0x2030, esperado 0x2000/0x2020
+FAIL	nucleo/maquina	0.536s
+```
+
+Causa: los dos tests (`maquina_test.go:1045-1076` antes del arreglo, `:1058-1102`
+después) asumían que 21 bytes (y 4×5=20)
+avanzaban `0x20` siempre; con `heapCanario=true` la reserva incluye 16 bytes
+de canario al final del bloque (E5, `dyld.go:3130-3138` y `:3170-3172`), así
+que el avance correcto es `0x20+0x10 = 0x30`. Arreglo: helper
+`avanceReservaHLE` (`maquina_test.go:1050-1056`) calcula
+`alinearHeap(datos)+16` solo con canario; `TestOperatorNewHLE`
+(`:1058`) y `TestCallocHLE` (`:1073`) comparan contra ese valor e informan
+`avance` y `heapCanario` en el mensaje. Se conserva la aserción de 20 bytes a
+cero y se añade, solo con canario, la comprobación de los 16 bytes `0xC5` al
+final de la reserva. Ningún test desactiva el flag: la expectativa condicional
+valida el tamaño en ambos modos.
+
+**C2 — guard de `Dir` duplicada.** En `registrarBloqueCanario`
+(`maquina/heap.go:110-123`) se añadió una llamada previa a
+`olvidarBloqueCanario(dir)` (`heap.go:111-116`): si la `Dir` ya estaba, se
+retira su entrada con intercambio por el último y corrección del índice,
+**O(1)**, antes de insertar la nueva. Antes el mapa sobreescribía el índice y
+dejaba una entrada vieja huérfana en el slice que `olvidarBloqueCanario` ya no
+podía limpiar. En el flujo normal no ocurre (bump no reutiliza, mapa retira
+antes de reasignar), pero ahora es robusto. Nuevo
+`TestRegistroCanarioDirDuplicado` (`heap_canario_registro_test.go:203`):
+registra dos veces la misma Dir (la segunda gana) y verifica una sola entrada
+y vaciado tras `olvidar`; luego duplica una Dir del **medio** entre tres
+vivos para forzar el swap y comprueba que el desplazado conserva su índice,
+que la longitud re-registrada es la nueva y que el `free` final deja el
+índice coherente.
+
+**Gate tras la corrección (salidas literales):**
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina
+ok  	nucleo/maquina	0.442s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 ./maquina
+ok  	nucleo/maquina	0.379s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build ./cmd/ipaejecutar ./cmd/engine
+(sin salida, exit 0)
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./maquina
+(sin salida, exit 0)
+
+gofmt -l maquina/maquina_test.go maquina/heap.go maquina/heap_canario_registro_test.go
+(sin salida)
+```
+
+La suite **completa** queda verde con y sin `IOS_HEAP_CANARIO=1`: ya no se
+usa `-run` parcial para esquivar estos dos tests. Sin ENOSPC; sin push; sin
+tocar `docs/BACKLOG.json` ni `docs/REGISTRO.md`.

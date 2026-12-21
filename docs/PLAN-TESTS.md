@@ -645,3 +645,22 @@ E5, no agravadas); `heapRotos` no se purga al liberar; no se midió la IPA real
 con `IOS_TIMER_EVENTS=1` (no disponible aquí). El mapa de índice no reduce su
 tabla de buckets al vaciarse, pero su tamaño depende de los vivos
 simultáneos, no del total de asignaciones.
+
+**Apéndice C1/C2 (crítico Modo B, 2026-12-21).** C1: la suite completa con
+`IOS_HEAP_CANARIO=1` fallaba en `TestOperatorNewHLE` y `TestCallocHLE`
+(`maquina_test.go:1045-1076`) porque suponían un avance de heap de `0x20`
+incluso con canario, donde corresponde `0x30` (datos alineados + 16 B de
+canario). El crítico verificó que el fallo ya estaba en `b731e121` (antes de
+E4) y en `57a43252`: **preexistente, no introducido por E5/E6**. Se añadió
+`avanceReservaHLE` (`maquina_test.go:1050`) y ambas expectativas pasaron a ser
+condicionales; se conservan los 20 bytes a cero de calloc y se comprueban los
+16 bytes `0xC5` finales cuando el canario está activo. C2:
+`registrarBloqueCanario` (`heap.go:110-123`) retira ahora cualquier entrada
+previa de la misma `Dir` mediante `olvidarBloqueCanario` antes de insertar
+(swap por el último, O(1)); antes el índice se sobreescribía y dejaba una
+entrada huérfana. `TestRegistroCanarioDirDuplicado`
+(`heap_canario_registro_test.go:203`) cubre el duplicado simple y el duplicado
+del medio con swap entre tres vivos. Gate: `go test -count=1 -p 1 ./maquina`
+→ `ok 0.442s` sin variable y `ok 0.379s` con `IOS_HEAP_CANARIO=1` (suite
+completa, sin `-run` parcial); build y `go vet` exit 0; `gofmt -l` sin salida.
+Detalles y salidas literales en `docs/agents/E.md` §«E6», apéndice C1/C2.

@@ -480,3 +480,32 @@ ejercitada por los tests** con el Go 1.27 actual; se declara así, no como
 probada. La IPA real `mm3freeipad.ipa` sigue dando 34 contenidos y 22 claves
 Info, con `LeerIPA`, `AImagen` y `Cargador.Cargar` correctos. Detalle,
 salidas literales y gate en `docs/agents/E.md` §«E2».
+
+### 10.6 E3 — memoria en sesiones largas (tendencia, no benchmark)
+
+Nuevo test nativo en `maquina/memoria_larga_test.go` (sin GPU, wasm ni red):
+demo A32 propia `demo.nucleo.sesion-larga`, un run loop de cuatro instrucciones
+que lee, incrementa y escribe una palabra en `0x100`. Se usa una demo propia
+porque `web/demos/jit-bucle.json` converge en cientos de pasos y las de
+`testdata/` son estáticas: ninguna permite ventanas de cientos de miles de
+pasos. Cinco ventanas de 200.000 pasos (1.000.000), dos `runtime.GC()` y
+`runtime.ReadMemStats` entre ventanas; se registran HeapAlloc, HeapObjects,
+TotalAlloc, NumGC y las longitudes de `Diag`, `SVCs`, `Mensajes`, `heapMapa`,
+`heapBloques`, `colaToques` y `pilaMarcos`. Tras cada ventana se inyectan
+10.000 eventos por la ruta real de `core.RegistroEventos.Evento` para llenar la
+caché circular; el run loop por sí solo no emite eventos.
+
+**Criterio predeclarado** (`maquina/memoria_larga_test.go:26-40`): hay fuga
+sólo si en las tres últimas ventanas HeapAlloc tras GC crece más de 128 KiB por
+ventana y el incremento no baja respecto al anterior. Si se estabiliza o el
+crecimiento es una caché acotada conocida, es crecimiento estable. `TotalAlloc`
+es acumulado y no decide. El test se omite con `testing.Short()` y admite
+`IOS_MEM_VENTANAS`/`IOS_MEM_PASOS`.
+
+Resultado: 1182 → 1374 KiB en la primera ventana (la caché de diag se llena a
+4096 eventos, `core/diagnostico.go:25`) y 1374–1375 KiB en las cuatro
+siguientes, con 4650 objetos constantes. **Veredicto: crecimiento estable, sin
+fuga demostrada.** `Diag` se recicla en 4096; `SVCs`, `Mensajes`, `heapMapa`,
+`heapBloques`, `colaToques` y `pilaMarcos` quedan vacíos. Tabla, comando y
+salida literal, límites del método y correcciones del test en
+`docs/agents/E.md` §«E3».

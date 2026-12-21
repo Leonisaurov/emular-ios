@@ -207,3 +207,111 @@ mantienen. La entrada más grande (1.238.976 bytes) cabe con holgura en 16 MiB.
   interesantes nuevas en el caché, ninguna reprodujo un fallo).
 
 Estado: **HECHO**. Sin deuda abierta en este frente.
+
+## E3 — memoria en sesiones largas (2026-12-21)
+
+- Objetivo: medir el crecimiento del heap en ventanas largas de ejecución y
+  distinguir crecimiento estable (caché acotada) de fuga real, sin calificar de
+  fuga lo que no se demuestre.
+- Alcance: trabajo en `main`, sin push, sin tocar `docs/BACKLOG.json` ni
+  `docs/REGISTRO.md`, sin CDP, sin procesos en segundo plano, un comando por
+  tool-call y todo comando pesado con `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M`.
+- Commit propio del test: `8aefae12` (`maquina: medir memoria en sesiones
+  largas con criterio de fuga (E3)`); la documentación va en el commit
+  siguiente. Sin arreglo, porque no hay fuga demostrada.
+
+### Demo y método
+
+`maquina/memoria_larga_test.go` (`package maquina`, nativo, sin GPU ni red)
+usa una demo A32 propia `demo.nucleo.sesion-larga` con el formato JSON común
+(`id`, `bundle`, `version`, `entry`, `segments`, `simbolos`): un run loop de
+cuatro instrucciones que lee, incrementa y escribe una palabra en `0x100`.
+Se deriva del patrón de `web/demos/jit-bucle.json`; la demo existente converge
+en unos cientos de pasos y `Ejecutar` devuelve antes de tiempo, así que no sirve
+para ventanas de cientos de miles. Las demos de `testdata/` (`demo_minima.json`,
+`demo_v1.json`) son estáticas. El bucle propio no llama a SVC, no termina y
+ejecuta de verdad cada paso: el test comprueba `m.Pasos` y el contador en
+`0x100` al final de cada ventana.
+
+Cinco ventanas de 200.000 pasos (1.000.000 en total), con dos `runtime.GC()`
+y un `runtime.ReadMemStats` entre ventanas. Se registran HeapAlloc, HeapObjects,
+TotalAlloc y NumGC, además de las longitudes de `Diag`, `SVCs`, `Mensajes`,
+`heapMapa`, `heapBloques`, `colaToques` y `pilaMarcos`. Tras ejecutar cada
+ventana se inyectan 10.000 eventos en `m.Diag` por la ruta real
+`core.RegistroEventos.Evento`: el run loop solo no genera eventos, y esto
+ejercita la caché conocida para comprobar que el criterio la clasifica como
+acotada y no como fuga. `testing.Short()` omite el test;
+`IOS_MEM_VENTANAS` e `IOS_MEM_PASOS` permiten acortarlo sin cambiar el criterio.
+
+### Criterio predeclarado
+
+Escrito en `maquina/memoria_larga_test.go:26-40`, antes de mirar la salida:
+hay **fuga** sólo si en las tres últimas ventanas consecutivas HeapAlloc tras
+GC crece más de `margenKiB = 128` KiB por ventana **y** el incremento no baja
+respecto al de la ventana anterior (monotónico y sostenido, sin estabilización).
+Si algún incremento está dentro del margen o los incrementos tienden a bajar,
+el veredicto es **crecimiento estable**. `TotalAlloc` se informa como acumulado
+y no decide: crece aunque no haya retención.
+
+### Medición
+
+Comando literal:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run '^TestMemoriaSesionLarga$' -v ./maquina
+```
+
+Salida literal (duración 71 ms):
+
+```
+=== RUN   TestMemoriaSesionLarga
+    memoria_larga_test.go:142: demo=demo.nucleo.sesion-larga ventanas=5 pasos/ventana=200000 total=1000000 duración=71.180471ms
+    memoria_larga_test.go:144: ventana | pasos     | HeapAlloc | HeapObjs | TotalAlloc | NumGC | diag | SVCs | msgs | heapMapa | bloques | cola | marcos
+    memoria_larga_test.go:146:       0 |         0 |      1182 KiB |      555 |       2160 KiB |     2 |    4 |    0 |    0 |        0 |       0 |    0 |    0
+    memoria_larga_test.go:146:       1 |    200000 |      1374 KiB |     4648 |       2805 KiB |     4 | 4096 |    0 |    0 |        0 |       0 |    0 |    0
+    memoria_larga_test.go:146:       2 |    400000 |      1374 KiB |     4650 |       3038 KiB |     6 | 4096 |    0 |    0 |        0 |       0 |    0 |    0
+    memoria_larga_test.go:146:       3 |    600000 |      1374 KiB |     4650 |       3271 KiB |     8 | 4096 |    0 |    0 |        0 |       0 |    0 |    0
+    memoria_larga_test.go:146:       4 |    800000 |      1374 KiB |     4650 |       3504 KiB |    10 | 4096 |    0 |    0 |        0 |       0 |    0 |    0
+    memoria_larga_test.go:146:       5 |   1000000 |      1375 KiB |     4650 |       3738 KiB |    12 | 4096 |    0 |    0 |        0 |       0 |    0 |    0
+    memoria_larga_test.go:182: VEREDICTO: crecimiento estable (no se demuestra fuga). Margen=128 KiB/ventana; caché acotada conocida: core/diagnostico.go:25 (maxEventos=4096) y maquina/maquina.go:1595,1604 (recorte a 1024)
+--- PASS: TestMemoriaSesionLarga (0.07s)
+PASS
+ok  	nucleo/maquina	0.074s
+```
+
+### Veredicto
+
+**Crecimiento estable; no se demuestra fuga.** El único salto (+192 KiB) ocurre
+en la primera ventana, cuando el buffer circular de diagnóstico se llena a
+4.096 eventos (`core/diagnostico.go:19-25`, `maxEventos = 4096` en `:25`): es
+una caché conocida y acotada, no una fuga. De la ventana 1 a la 5 el heap tras
+GC se mantiene en 1.374–1.375 KiB (variación 1 KiB) con 4.650 objetos, mientras
+se ejecutan 800.000 pasos adicionales. `Diag` se estabiliza en 4.096 y las
+demás estructuras (`SVCs`, `Mensajes`, `heapMapa`, `heapBloques`, `colaToques`,
+`pilaMarcos`) permanecen vacías. `TotalAlloc` sube 233 KiB por ventana por los
+10.000 mensajes temporales inyectados, que son recogidos por el GC: es
+acumulado, no retención.
+
+Límites del método, declarados para no sobreclaimar: es una prueba de
+**tendencia**, no un benchmark de memoria absoluto ni una garantía de ausencia
+de fugas. El margen de 128 KiB/ventana no detectaría una fuga más lenta que se
+compense con recolocaciones del GC. No cubre `malloc`/`free` con
+`IOS_HEAP_CANARIO=1` (`maquina/dyld.go:3128-3177`, `heapBloques` crece ahí),
+ni el despacho de eventos UIKit, ni IPA reales. La siguiente vía concreta para
+ampliar la cobertura sería repetir el mismo criterio con una IPA de referencia
+y `IOS_TIMER_EVENTS=1`, no reinterpretar esta curva.
+
+### Correcciones durante la escritura del test
+
+Dos fallos propios antes de la medición, corregidos y documentados sin ocultarlos:
+`maquina/memoria_larga_test.go:131` comparaba `uint32` con `uint64`
+(`invalid operation ... mismatched types uint32 and uint64`), y la comprobación
+de cordura esperaba `50001` donde el contador arranca en 0 y debe valer `50000`
+(`ventana 1: contador = 50000, esperado 50001`). Ninguno afectó al motor.
+
+### Gate
+
+- `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina` →
+  `ok  	nucleo/maquina	1.231s`.
+- `gofmt -l maquina/memoria_larga_test.go` → sin salida (limpio tras `gofmt -w`).
+- `git status -sb` se reporta con salida literal en el mensaje de cierre.

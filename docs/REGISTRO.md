@@ -2,6 +2,14 @@
 
 ## Estado actual
 
+- **Cierre de sesión 2026-12-21 (instrucción del usuario de parar):** todo el
+  backlog está `INTEGRADA` (0 tareas EN_CURSO/PENDIENTE); `main` en el commit
+  siguiente a `c647247c` con árbol limpio; serie A con ausencias medidas de
+  121–125 y 127–154 (presencias ==108, ==120, ==126; cadena 26 bloques /
+  1172 pasos); frentes E (E1–E12) y V (V52–V54, builds reproducibles js+wasi,
+  `web/sonda.wasm` reconstruido con trama canónica `567405AB997D13CF`) cerrados;
+  sin A232 ni frentes nuevos abiertos; vista principal viva en 8766.
+
 - **Mandato integral 2026-12-10 (vigente)**: desarrollo autónomo orquestado
   con subagentes y worktrees (`agent/*`, puertos 8767–8770), D1/D3/D5/D6
   activos, D2/D4 intactas. Programa: `PLAN-MAESTRO.md`; reservas:
@@ -23171,3 +23179,10 @@
 - Comando: `git cherry-pick 8e5af29a d34b92cf 75bb3267`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; normalización y hashes sobre `~/Develop/.tmp/a230-salida{1,2}.*`.
 - Salida: `lineas 566 566 crudo 116 norm 0 keys 28 stderr igual True`; `resumen igual True sha 0a4f749f53cfce4e`; `A59_CENSO 886cfa90cf879f76`; `A66_TOTAL_CEROS 08141b0d758820e7`; `stderr sha 9ffc9f5c60b1e927`; gate `ok nucleo/recompilador 1.000s`, `ok nucleo/cpu 0.009s`.
 - Estado: HECHO (A230). Siguiente vía: A231 en curso.
+
+### 2026-12-21 18:05 — A231 integrada (ausencia de ==154) y cierre de sesión por instrucción del usuario
+- Objetivo: cerrar e integrar A231 tras la crítica y dejar el estado anotado sin abrir más trabajo.
+- Hecho: **A231 integrada** (`272929d1`..`c647247c`, aditivo 80+128+128, 0 borrados) en `main` tras crítica **APROBAR** (sin condiciones bloqueantes). El crítico re-ejecutó dos corridas propias (`567/9` cada una) y confirmó: predicado `pasosPorBloque40[clave] != 154` y comentario `!= 154` (`main.go:13529`), emisión `A231_CIENTOCINCUENTAYCUATRO` y campo `cientoCincuentaCuatroPasos=0`/`sumaPasosBloques=0`, ausencia 0/0, controles (`eqTraspasoWasm=true`, `identicas=229`, A59 103/1663693, A66 34, A26/A27=1M, `rango11100A67Bloques=23 …Pasos=818`), **144 términos con suma conteos 26 y pasos 1172**, prefijo 143 idéntico a A230, ventana `145..154` (10 tokens) toda a cero con el último 1 en ==126 (19 posiciones antes), hashes `7d09107b…`/`886cfa90…`/`08141b0d…`/`9ffc9f5c…`, 0 borrados, 3 ficheros, A230 intacta, sección A231 única y al final, gate `1.418s`/`0.016s` y `gofmt` limpio. Gate en destino tras el cherry-pick: `ok nucleo/recompilador 1.719s`, `ok nucleo/cpu 0.015s`. **Cierre por instrucción expresa del usuario**: no se crea A232 ni se lanza ningún frente nuevo; estado final: todas las tareas del backlog INTEGRADA, `main` con árbol limpio, vista principal 8766 sigue viva, sin procesos/servidores nuevos, disco con ~0,9 GB libres. Serie A cubre ausencias medidas de 121–125 y 127–154 (únicas presencias: ==108, ==120, ==126; cadena total 26 bloques / 1172 pasos; siguiente valor no medido ==155 si se reanuda).
+- Comando: `git cherry-pick 2258266c 1c61b143 a292da75`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; actualización de `docs/BACKLOG.json` y `docs/REGISTRO.md`.
+- Salida: tres commits aplicados (`272929d1`, `bb344dfc`, `c647247c`); gate `ok nucleo/recompilador 1.719s`, `ok nucleo/cpu 0.015s`.
+- Estado: HECHO (A231). Siguiente vía: ninguna abierta; reanudación en A232 (==155) solo si el usuario lo pide.

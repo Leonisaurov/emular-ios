@@ -5821,7 +5821,7 @@
       "prioridad": 4,
       "dependencias": ["A213-CIENTOVEINTISEIS-PASOS-136"],
       "criterios_aceptacion": ["predicado exacto ==137 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==137 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO y del handoff, 0 borrados, 127 términos si la cadena llega a ==137, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "910f4060",
@@ -5853,6 +5853,19 @@
       "commit_base": "96bb9148",
       "evidencia": "E1 completo el fuzzing y la robustez del loader (6 defectos reales arreglados); E2 acoto los bytes reales descomprimidos con LimitReader y tope de 16 MiB por entrada; el alcance original de E1 incluye fugas en sesiones largas sin demostrar",
       "proxima_accion": "Medir memoria en ventanas largas nativas y clasificar la curva con criterio predeclarado"
+    },
+    {
+      "id": "A215-CIENTOVEINTIOCHO-PASOS-138",
+      "objetivo": "Bloques con exactamente 138 pasos propios: claves con pasosPropios==138 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-137",
+      "prioridad": 4,
+      "dependencias": ["A214-CIENTOVEINTISIETE-PASOS-137"],
+      "criterios_aceptacion": ["predicado exacto ==138 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==138 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO y del handoff, 0 borrados, 128 términos si la cadena llega a ==138, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "91fa1774",
+      "evidencia": "A214 integrada (ausencia de 137, 127 términos = 26/1172, ventana derivada 129..137 toda a cero con el último 1 comprobado en ==126, hashes reproducidos por el crítico, gate verde)",
+      "proxima_accion": "Emitir las claves con pasosPropios==138 (o ausencia) y reconciliar la cadena hasta ==138"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

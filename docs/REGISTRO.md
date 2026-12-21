@@ -22947,3 +22947,10 @@
 - Comando: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`; `go vet ./loader`; `gofmt -l loader/ipa.go loader/robustez_test.go`; `git commit` de corrección de prosa.
 - Salida: `ok nucleo/loader 0.060s`, `ok nucleo/maquina 0.524s`; `gofmt=0`.
 - Estado: HECHO (E2). Siguiente vía: A214 (==137) en curso; E3 asignada.
+
+### 2026-12-21 03:50 — A214 integrada (ausencia de ==137); A215 asignada
+- Objetivo: integrar A214 tras crítica APROBAR y mantener la serie.
+- Hecho: cherry-pick `82f5e465`+`5056cfbd`+`ecd49a05` (aditivo 80+136+137, 0 borrados) → `main` (`285a3644`..`91fa1774`); el cherry-pick convivió con el trabajo en curso de E3 en `main` (`docs/agents/E.md` y `maquina/memoria_larga_test.go` sin commitear, no tocados por mí). Resultado: **ausencia medida de ==137** (550+9 líneas, controles intactos, sin bloque), reconciliación 23/818 y 26/1172 en **127 términos**, ventana derivada `129..137` toda a cero con el último 1 comprobado en ==126. El crítico confirmó todo con corrida propia (histograma 120=1, 126=1; hashes `d4699225…`, `e5cfc73d…`, `9ffc9f5c…` byte a byte; 127 términos en ambos); el determinismo línea a línea quedó `incierto` no bloqueante (los tres hashes reproducen). Gate en destino verde (`1.060s/0.011s`). Creada A215 (==138).
+- Comando: `git cherry-pick 82f5e465 5056cfbd ecd49a05`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; `git status -sb` (muestra el WIP de E3).
+- Salida: tres commits aplicados; gate `ok nucleo/recompilador 1.060s`, `ok nucleo/cpu 0.011s`; WIP de E3 intacto.
+- Estado: HECHO. Siguiente vía: A215 en curso; E3 en curso.

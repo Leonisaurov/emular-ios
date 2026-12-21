@@ -5,6 +5,7 @@ import (
 	"os"
 	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -33,6 +34,10 @@ const demoSesionLarga = `{"id":"demo.nucleo.sesion-larga","bundle":"DemoSesionLa
 // ventana anterior (crecimiento monotónico y sostenido, sin estabilización).
 // Si algún incremento está dentro del margen o los incrementos tienden a bajar,
 // el veredicto es CRECIMIENTO ESTABLE: caché acotada o warm-up, nunca fuga.
+// Los incrementos se calculan con resta firmada (int64): un descenso del heap
+// es un descenso, nunca un incremento gigante por desbordamiento de uint64.
+// El criterio necesita al menos 4 ventanas (5 mediciones contando la línea
+// base) para evaluar tres incrementos y sus tres predecesores.
 // Este test es una prueba de tendencia, no un benchmark de memoria absoluto:
 // no cubre malloc/free con heapCanario ni eventos UIKit; cubre el bucle del
 // intérprete y el registro de diagnóstico (buffer circular de 4096 eventos).
@@ -59,6 +64,38 @@ type medicionMemoria struct {
 	pilaMarcos  int
 }
 
+// incrementosMemoria devuelve las diferencias entre mediciones consecutivas.
+// La conversión a int64 es deliberada: con uint64 un descenso del heap daría la
+// vuelta y se leería como un crecimiento gigante (falso positivo de fuga).
+func incrementosMemoria(mediciones []medicionMemoria) []int64 {
+	incrementos := make([]int64, 0, len(mediciones))
+	for i := 1; i < len(mediciones); i++ {
+		incrementos = append(incrementos,
+			int64(mediciones[i].heapKiB)-int64(mediciones[i-1].heapKiB))
+	}
+	return incrementos
+}
+
+// criterioFugaMemoria aplica el criterio predeclarado a una serie sintética o
+// real. Es una función pura para poder comprobar por separado que un descenso
+// se evalúa como descenso y que un crecimiento sostenido sí se marca como fuga.
+func criterioFugaMemoria(mediciones []medicionMemoria) (bool, string) {
+	const ventanasMinimas = 4 // tres incrementos evaluados + línea base
+	if len(mediciones) < ventanasMinimas+1 {
+		return false, fmt.Sprintf("se necesitan al menos %d ventanas (%d mediciones contando la línea base), hay %d",
+			ventanasMinimas, ventanasMinimas+1, len(mediciones)-1)
+	}
+	incrementos := incrementosMemoria(mediciones)
+	for i := len(incrementos) - 3; i < len(incrementos); i++ {
+		actual, anterior := incrementos[i], incrementos[i-1]
+		if actual <= margenKiB || actual < anterior {
+			return false, fmt.Sprintf("ventana %d: incremento %d KiB (margen %d KiB, anterior %d KiB)",
+				mediciones[i+1].ventana, actual, margenKiB, anterior)
+		}
+	}
+	return true, "crecimiento monotónico y sostenido por encima del margen en las tres últimas ventanas"
+}
+
 func enteroEntorno(t *testing.T, clave string, defecto int) int {
 	t.Helper()
 	valor := os.Getenv(clave)
@@ -82,6 +119,11 @@ func TestMemoriaSesionLarga(t *testing.T) {
 	}
 
 	ventanas := enteroEntorno(t, "IOS_MEM_VENTANAS", 5)
+	// El criterio evalúa tres incrementos consecutivos y sus predecesores:
+	// con menos de cuatro ventanas no se puede aplicar sin índice negativo.
+	if ventanas < 4 {
+		t.Skipf("IOS_MEM_VENTANAS=%d: el criterio necesita al menos 4 ventanas (5 mediciones contando la línea base); se omiten las mediciones", ventanas)
+	}
 	pasosPorVentana := enteroEntorno(t, "IOS_MEM_PASOS", 200000)
 	inicio := time.Now()
 
@@ -163,23 +205,61 @@ func TestMemoriaSesionLarga(t *testing.T) {
 		}
 	}
 
-	// Aplicación del criterio: incrementos de las tres últimas ventanas.
-	if len(mediciones) < 4 {
-		t.Fatalf("se necesitan al menos 3 ventanas, hay %d", len(mediciones)-1)
-	}
-	fuga := true
-	for i := len(mediciones) - 3; i < len(mediciones); i++ {
-		actual := mediciones[i].heapKiB - mediciones[i-1].heapKiB
-		anterior := mediciones[i-1].heapKiB - mediciones[i-2].heapKiB
-		if actual <= margenKiB || actual < anterior {
-			fuga = false
-			break
-		}
-	}
+	// Aplicación del criterio a través de la función pura, con resta firmada.
+	fuga, razon := criterioFugaMemoria(mediciones)
 	if fuga {
-		t.Fatalf("FUGA: heap tras GC crece de forma monotónica y sostenida más de %d KiB por ventana en las últimas ventanas; tabla anterior", margenKiB)
+		t.Fatalf("FUGA: %s; tabla anterior", razon)
 	}
 	t.Logf("VEREDICTO: crecimiento estable (no se demuestra fuga). Margen=%d KiB/ventana; "+
-		"caché acotada conocida: core/diagnostico.go:25 (maxEventos=%d) y maquina/maquina.go:1595,1604 (recorte a %d)",
-		margenKiB, maxEventosDiag, maxColaHistorial)
+		"caché acotada conocida: core/diagnostico.go:25 (maxEventos=%d) y maquina/maquina.go:1595,1604 (recorte a %d); %s",
+		margenKiB, maxEventosDiag, maxColaHistorial, razon)
+}
+
+// TestCriterioFugaMemoria fija el comportamiento del criterio con series
+// sintéticas. El caso "descenso" es el que fallaba con resta uint64: la caída
+// de 1400 a 1300 KiB debe dar -100, no un salto gigante que disparara fuga.
+func TestCriterioFugaMemoria(t *testing.T) {
+	casos := []struct {
+		nombre      string
+		heaps       []uint64
+		fuga        bool
+		incrementos []int64
+	}{
+		{nombre: "descenso", heaps: []uint64{1000, 1200, 1400, 1300, 1250}, fuga: false, incrementos: []int64{200, 200, -100, -50}},
+		{nombre: "descenso_brusco", heaps: []uint64{100, 300, 500, 100, 300}, fuga: false, incrementos: []int64{200, 200, -400, 200}},
+		{nombre: "fuga_sostenida", heaps: []uint64{100, 200, 400, 600, 800}, fuga: true, incrementos: []int64{100, 200, 200, 200}},
+		{nombre: "estable", heaps: []uint64{100, 300, 301, 302, 302}, fuga: false, incrementos: []int64{200, 1, 1, 0}},
+		{nombre: "insuficientes", heaps: []uint64{100, 300, 500}, fuga: false, incrementos: []int64{200, 200}},
+	}
+	for _, caso := range casos {
+		t.Run(caso.nombre, func(t *testing.T) {
+			mediciones := make([]medicionMemoria, len(caso.heaps))
+			for i, heap := range caso.heaps {
+				mediciones[i] = medicionMemoria{ventana: i, heapKiB: heap}
+			}
+			incrementos := incrementosMemoria(mediciones)
+			if len(incrementos) != len(caso.incrementos) {
+				t.Fatalf("incrementos = %v, esperado %v", incrementos, caso.incrementos)
+			}
+			for i, incremento := range incrementos {
+				if incremento != caso.incrementos[i] {
+					t.Fatalf("incremento %d = %d, esperado %d (serie %v)", i, incremento, caso.incrementos[i], caso.heaps)
+				}
+			}
+			fuga, razon := criterioFugaMemoria(mediciones)
+			if caso.nombre == "fuga_sostenida" && !fuga {
+				t.Fatalf("crecimiento sostenido no marcado como fuga: %s", razon)
+			}
+			if caso.nombre == "descenso" && incrementos[2] != -100 {
+				t.Fatalf("el descenso no se evaluó como descenso: %d", incrementos[2])
+			}
+			if fuga != caso.fuga {
+				t.Fatalf("fuga = %v (%s), esperado %v", fuga, razon, caso.fuga)
+			}
+			if caso.nombre == "insuficientes" && !strings.Contains(razon, "4 ventanas") {
+				t.Fatalf("razón para serie corta = %q, debe indicar el mínimo real", razon)
+			}
+			t.Logf("heaps=%v incrementos=%v fuga=%v razón=%s", caso.heaps, incrementos, fuga, razon)
+		})
+	}
 }

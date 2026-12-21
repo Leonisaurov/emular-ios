@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"image/jpeg"
+	"io"
 	"os"
 	"strings"
 )
@@ -184,6 +185,16 @@ func (m *Maquina) falloJPEG(motivo string) bool {
 	return false
 }
 
+// limiteEntradaSIO2 es el tope de bytes descomprimidos por entrada de un
+// .sio2. Medido con zipfile sobre web/ipa-ref/manic2free.ipa, la imagen más
+// grande dentro de level0.sio2 es image/marble.jpg con 58.672 bytes; los
+// .sio2 completos del bundle van de 22.678 a 252.188 bytes. El propio
+// decodificarJPEGSio2 ya rechaza campos de tamaño por encima de 16 MiB
+// (jpeg_sio2.go:72) y E2 usa ese mismo tope para las entradas del IPA
+// (loader/ipa.go:280): 16 MiB deja ~285x de holgura sobre la imagen real sin
+// permitir expansiones desproporcionadas.
+const limiteEntradaSIO2 = 16 << 20
+
 // jpegDelNivel busca la imagen original en los archivos .sio2 del bundle. La
 // estructura de archivo de la app empieza por el nombre del recurso, así que
 // se identifica por él; se exige además que el tamaño coincida con el que la
@@ -206,7 +217,7 @@ func (m *Maquina) jpegDelNivel(archivo, tamano uint32, parcial []byte) ([]byte, 
 			if !strings.EqualFold(f.Name, nombre) && !strings.EqualFold("/"+f.Name, nombre) {
 				continue
 			}
-			if f.UncompressedSize64 != uint64(tamano) {
+			if f.UncompressedSize64 != uint64(tamano) || f.UncompressedSize64 > limiteEntradaSIO2 {
 				continue
 			}
 			rc, err := f.Open()
@@ -214,8 +225,14 @@ func (m *Maquina) jpegDelNivel(archivo, tamano uint32, parcial []byte) ([]byte, 
 				continue
 			}
 			var buf bytes.Buffer
-			_, _ = buf.ReadFrom(rc)
+			// Como en loader.leerEntrada (E2), el tamaño declarado no basta:
+			// acotar la lectura real y comprobar el exceso. Un error de
+			// inflate descarta la entrada en vez de usar bytes parciales.
+			_, err = buf.ReadFrom(io.LimitReader(rc, limiteEntradaSIO2+1))
 			_ = rc.Close()
+			if err != nil || buf.Len() > limiteEntradaSIO2 {
+				continue
+			}
 			original := buf.Bytes()
 			if len(original) != len(parcial) {
 				continue

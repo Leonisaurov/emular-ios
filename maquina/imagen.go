@@ -20,13 +20,24 @@ type Imagen2D struct {
 // Dimensiones absurdas (>4096 por eje o >16M píxeles) se rechazan con
 // error declarado, sin éxito silencioso.
 func decodificarPNG(datos []byte) (*Imagen2D, error) {
+	// E9: validar el IHDR antes de decodificar. png.Decode reserva el mapa
+	// completo usando las dimensiones declaradas (un IHDR de 20000x20000
+	// pediría ~1,6 GiB) antes de leer IDAT; DecodeConfig sólo lee la
+	// cabecera y permite rechazarlo sin reservar ese mapa.
+	cfg, err := png.DecodeConfig(bytes.NewReader(datos))
+	if err != nil {
+		return nil, err
+	}
+	if !dimensionesPNGValidas(cfg.Width, cfg.Height) {
+		return nil, fmt.Errorf("PNG de %dx%d fuera de límites", cfg.Width, cfg.Height)
+	}
 	img, err := png.Decode(bytes.NewReader(datos))
 	if err != nil {
 		return nil, err
 	}
 	b := img.Bounds()
 	ancho, alto := b.Dx(), b.Dy()
-	if ancho <= 0 || alto <= 0 || ancho > 4096 || alto > 4096 || ancho*alto > 1<<24 {
+	if !dimensionesPNGValidas(ancho, alto) {
 		return nil, fmt.Errorf("PNG de %dx%d fuera de límites", ancho, alto)
 	}
 	pixeles := make([]byte, ancho*alto*4)
@@ -38,6 +49,13 @@ func decodificarPNG(datos []byte) (*Imagen2D, error) {
 		}
 	}
 	return &Imagen2D{Ancho: ancho, Alto: alto, Pixeles: pixeles}, nil
+}
+
+// dimensionesPNGValidas aplica los mismos límites a la cabecera y al mapa
+// decodificado. El producto se calcula en uint64 para no desbordar en wasm32.
+func dimensionesPNGValidas(ancho, alto int) bool {
+	return ancho > 0 && alto > 0 && ancho <= 4096 && alto <= 4096 &&
+		uint64(ancho)*uint64(alto) <= 1<<24
 }
 
 // nuevaImagenHLE registra una UIImage decodificada y devuelve su objeto.

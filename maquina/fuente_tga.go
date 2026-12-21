@@ -43,10 +43,15 @@ func (m *Maquina) prepararImagenFuente(pc uint32) bool {
 		h := int(binary.LittleEndian.Uint16(datos[14:16]))
 		bpp := int(datos[16])
 		cabecera := 18 + idLen
-		if tipo != 2 || bpp != 32 || w <= 0 || h <= 0 || cabecera+w*h*4 > len(datos) {
+		// E9: comparar en uint64. En wasm32 (int de 32 bits) w*h*4 con
+		// w=h=65535 desborda y podía pasar la comparación antigua.
+		bytesPixeles := uint64(w) * uint64(h) * 4
+		if tipo != 2 || bpp != 32 || w <= 0 || h <= 0 ||
+			bytesPixeles > 0xFFFFFFFF || cabecera > len(datos) ||
+			bytesPixeles > uint64(len(datos)-cabecera) {
 			continue
 		}
-		n := uint32(w * h * 4)
+		n := uint32(bytesPixeles)
 		destino := m.asignarArena(n)
 		if destino == 0 {
 			continue

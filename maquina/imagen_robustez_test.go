@@ -121,7 +121,7 @@ func TestRobustezJPEGSio2SinTope(t *testing.T) {
 		contenido := []byte("JPEG falso pero con bytes suficientes para comparar")
 		m, archivo := maquinaConNombreSio2(nombre)
 		m.CargarRecursos(map[string][]byte{ruta: zipSio2(t, nombre, contenido)})
-		original, ok := m.jpegDelNivel(archivo, uint32(len(contenido)), contenido[:8])
+		original, ok := m.jpegDelNivel(archivo, uint32(len(contenido)), contenido)
 		if !ok || !bytes.Equal(original, contenido) {
 			t.Fatalf("entrada normal: ok=%v original=%q", ok, original)
 		}
@@ -132,8 +132,7 @@ func TestRobustezJPEGSio2SinTope(t *testing.T) {
 		// tamaño real, así que archive/zip no la rechaza por mentir. Antes
 		// del arreglo jpegDelNivel la descomprimía entera en un bytes.Buffer;
 		// ahora se omite sin crecer el heap.
-		const tope = 16 << 20 // se sustituye por limiteEntradaSIO2 tras el arreglo
-		contenido := bytes.Repeat([]byte("X"), tope+1)
+		contenido := bytes.Repeat([]byte("X"), limiteEntradaSIO2+1)
 		tamano := uint32(len(contenido))
 		parcial := append([]byte(nil), contenido[:8]...)
 		datosZIP := zipSio2(t, nombre, contenido)

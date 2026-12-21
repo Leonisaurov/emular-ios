@@ -7,6 +7,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"image"
 	"image/png"
@@ -221,6 +222,16 @@ var (
 	// cuenco) sesgada hacia el objetivo, con el mapeo cruzado medido
 	// (acel X mueve +y; acel Y mueve −x con ganancia ~4×).
 	autoguiaImpulso bool
+	// autoguiaPararNivel detiene el piloto al entrar en un nivel: deja el
+	// acelerómetro neutro para observar/capturar la bola en reposo.
+	autoguiaPararNivel bool
+	// autoguiaBarrido aplica inclinaciones constantes ciclando 8 direcciones
+	// cada autoguiaBarridoCada muestras: caracteriza la respuesta del nivel
+	// sin realimentación (qué dirección saca la bola del cuenco y hacia dónde).
+	autoguiaBarrido       bool
+	autoguiaBarridoCada   int = 16
+	autoguiaBarridoCuenta int
+	autoguiaBarridoModo   int
 	// Modo thumb pad: en vez de escribir el acelerómetro, entrega toques reales
 	// al pad virtual con coordenadas calculadas en el bucle a partir de la
 	// posición de la bola y la puerta. El pad guarda (touch_y, touch_x) enteros
@@ -283,22 +294,43 @@ var (
 	alertaClickIdx    uint32
 	alertaClickCada   int
 	alertaClickHecho  bool
-	acelSecuencia     []acelEnPaso
-	accionesProg      []accionEnPaso
-	toquesProg        []toqueEnPaso
-	trazaPC           uint32
-	trazaN            int = 400
-	trazaRestante     int
-	dirVigilada       uint32
-	valorVigilado     uint32
-	tocX, tocY        float32
-	tocCada           int
-	tocDesde          int
-	tocMovimiento     bool
-	tocBegan          bool
-	tocBeganHecho     bool
-	accion            string
-	accionPaso        int
+	// IOS_ALERTA_AUTO pulsa el botón 0 de cada alerta visible por la ruta del
+	// delegado real, con enfriamiento: cubre los flujos de calibración y fin
+	// de nivel sin depender del paso exacto en que aparece cada alerta.
+	alertaAuto       bool
+	alertaAutoCada   uint64 = 2000000
+	alertaAutoUltimo uint64
+	alertaAutoObj    uint32
+	alertaAutoTitulo uint32
+	alertaAutoBoton  uint32
+	// IOS_SONDA_CADA imprime telemetría de la bola y del reloj de nivel cada
+	// N pasos; IOS_PNG_CADA guarda una captura del framebuffer en IOS_PNG_DIR.
+	sondaCada int
+	pngCada   int
+	pngDir    string
+	// IOS_REPL convierte el arnés en una plataforma interactiva: al llegar a
+	// replHasta imprime el estado y espera un comando por stdin ("run N",
+	// "acel x y [z]", "click", "png ruta", "toque x,y", "sonda", "quit").
+	// Permite muchas pruebas de control dentro de una sola corrida larga.
+	replActivo    bool
+	replHasta     uint64
+	replLector    *bufio.Reader
+	acelSecuencia []acelEnPaso
+	accionesProg  []accionEnPaso
+	toquesProg    []toqueEnPaso
+	trazaPC       uint32
+	trazaN        int = 400
+	trazaRestante int
+	dirVigilada   uint32
+	valorVigilado uint32
+	tocX, tocY    float32
+	tocCada       int
+	tocDesde      int
+	tocMovimiento bool
+	tocBegan      bool
+	tocBeganHecho bool
+	accion        string
+	accionPaso    int
 )
 
 // escrituraPaso es una escritura de memoria programada en un paso concreto
@@ -496,6 +528,27 @@ func init() {
 		if ok {
 			alertaClickIdx, alertaClickPaso, alertaClickCada = indice, paso, cada
 		}
+	}
+	alertaAuto = os.Getenv("IOS_ALERTA_AUTO") != ""
+	if s := os.Getenv("IOS_ALERTA_AUTO_CADA"); s != "" {
+		if n, err := strconv.ParseUint(s, 10, 64); err == nil && n > 0 {
+			alertaAutoCada = n
+		}
+	}
+	if s := os.Getenv("IOS_SONDA_CADA"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			sondaCada = n
+		}
+	}
+	if s := os.Getenv("IOS_PNG_CADA"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			pngCada = n
+		}
+	}
+	pngDir = os.Getenv("IOS_PNG_DIR")
+	replActivo = os.Getenv("IOS_REPL") != ""
+	if replActivo {
+		replLector = bufio.NewReader(os.Stdin)
 	}
 	if s := os.Getenv("IOS_ACEL_SECUENCIA"); s != "" {
 		// "paso:x,y;paso:x,y;…": cambia el acelerómetro en pasos concretos,
@@ -706,6 +759,13 @@ func init() {
 	autoguiaModos = os.Getenv("IOS_AUTOGUIA_MODOS") != ""
 	autoguiaVelModos = os.Getenv("IOS_AUTOGUIA_VELMODOS") != ""
 	autoguiaImpulso = os.Getenv("IOS_AUTOGUIA_IMPULSO") != ""
+	autoguiaPararNivel = os.Getenv("IOS_AUTOGUIA_PARAR_NIVEL") != ""
+	autoguiaBarrido = os.Getenv("IOS_AUTOGUIA_BARRIDO") != ""
+	if s := os.Getenv("IOS_AUTOGUIA_BARRIDO_CADA"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			autoguiaBarridoCada = n
+		}
+	}
 	autoguiaPad = os.Getenv("IOS_AUTOGUIA_PAD") != ""
 	autoguiaPadBusca = os.Getenv("IOS_AUTOGUIA_PAD_BUSCA") != ""
 	if s := os.Getenv("IOS_AUTOGUIA_PAD_SIGNO"); s != "" {
@@ -816,6 +876,126 @@ func recompilableA32(instr cpu.Instruccion) bool {
 		return regs(instr.Rd, instr.Rn)
 	}
 	return false
+}
+
+// guardarPNG escribe el framebuffer emulado (recortado al viewport activo)
+// como PNG: lo usan el volcado final y las capturas periódicas de IOS_PNG_CADA.
+func guardarPNG(m *maquina.Maquina, ruta string) error {
+	datos := m.HLE.Framebuffer
+	if m.HLE.Pixeles == 0 && len(m.HLE.UltimoFramebuffer) == len(datos) {
+		datos = m.HLE.UltimoFramebuffer
+	}
+	// El buffer sólo crece con glViewport: recortarlo al viewport activo
+	// evita contar píxeles rancios de un tamaño anterior.
+	if n := m.HLE.Ancho * m.HLE.Alto * 4; n > 0 && n <= len(datos) {
+		datos = datos[:n]
+	}
+	img := image.NewNRGBA(image.Rect(0, 0, m.HLE.Ancho, m.HLE.Alto))
+	copy(img.Pix, datos)
+	f, err := os.Create(ruta)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return png.Encode(f, img)
+}
+
+// replEstado imprime una línea compacta con lo que un driver externo necesita
+// para decidir el siguiente comando.
+func replEstado(m *maquina.Maquina, paso int) {
+	linea := fmt.Sprintf("REPL paso=%d", paso)
+	if _, loc, cuerpo, ok := m.CuerpoBola(); ok {
+		f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+		linea += fmt.Sprintf(" bola=%.3f,%.3f,%.3f v=%.3f,%.3f,%.3f",
+			f(loc), f(loc+4), f(loc+8), f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138))
+	} else {
+		linea += " sin-bola"
+	}
+	for _, nombre := range []string{"_currentlevel", "_level_time", "_par", "_paused", "_calibmode", "_use_thumb_pad"} {
+		if dir, ok := m.Simbolo(nombre); ok {
+			linea += fmt.Sprintf(" %s=%d", nombre, int32(m.Memoria.Leer32(dir)))
+		}
+	}
+	for _, nombre := range []string{"_ballx", "_bally"} {
+		if dir, ok := m.Simbolo(nombre); ok {
+			linea += fmt.Sprintf(" %s=%.2f", nombre, math.Float32frombits(m.Memoria.Leer32(dir)))
+		}
+	}
+	if a := m.HLE.Alerta; a != nil && a.Visible {
+		linea += fmt.Sprintf(" alerta=%q", m.TextoHLE(a.Titulo))
+	}
+	fmt.Println(linea)
+}
+
+// replComando atiende un comando del driver externo en el paso indicado.
+// Devuelve true para terminar la corrida.
+func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
+	for {
+		replEstado(m, paso)
+		fmt.Println("repl>")
+		texto, err := replLector.ReadString('\n')
+		texto = strings.TrimSpace(texto)
+		if err != nil && texto == "" {
+			return true
+		}
+		campos := strings.Fields(texto)
+		if len(campos) == 0 {
+			continue
+		}
+		switch campos[0] {
+		case "run":
+			n := uint64(1000000)
+			if len(campos) > 1 {
+				if v, err := strconv.ParseUint(campos[1], 10, 64); err == nil {
+					n = v
+				}
+			}
+			*hasta = uint64(paso) + n
+			return false
+		case "acel":
+			if len(campos) >= 3 {
+				x, _ := strconv.ParseFloat(campos[1], 64)
+				y, _ := strconv.ParseFloat(campos[2], 64)
+				z := -math.Sqrt(math.Max(0, 1-x*x-y*y))
+				if len(campos) > 3 {
+					z, _ = strconv.ParseFloat(campos[3], 64)
+				}
+				m.AcelX, m.AcelY, m.AcelZ = float32(x), float32(y), float32(z)
+				fmt.Printf("REPL acel=%v,%v,%v\n", m.AcelX, m.AcelY, m.AcelZ)
+			}
+		case "click":
+			m.PedirClicAlerta(0)
+			fmt.Println("REPL click")
+		case "toque":
+			if len(campos) > 1 {
+				var x, y float32
+				if _, err := fmt.Sscanf(campos[1], "%f,%f", &x, &y); err == nil {
+					_ = m.EnviarToque(x, y)
+					fmt.Printf("REPL toque=%v,%v\n", x, y)
+				}
+			}
+		case "reloj":
+			if len(campos) > 1 {
+				if v, err := strconv.ParseUint(campos[1], 10, 32); err == nil {
+					antes := m.TiempoEmuladoMs()
+					m.FijarMsPorCuadro(uint32(v))
+					fmt.Printf("REPL reloj=%d ms emulado=%d->%d\n", v, antes, m.TiempoEmuladoMs())
+				}
+			}
+		case "png":
+			if len(campos) > 1 {
+				if err := guardarPNG(m, campos[1]); err == nil {
+					fmt.Printf("REPL png=%s\n", campos[1])
+				}
+			}
+		case "sonda":
+			continue
+		case "quit":
+			return true
+		default:
+			fmt.Printf("REPL desconocido=%q\n", campos[0])
+		}
+	}
 }
 
 func main() {
@@ -1062,7 +1242,7 @@ func main() {
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
 		os.Getenv("IOS_WATCH_97E") != "" || os.Getenv("IOS_ZERO_PAD") != "" || os.Getenv("IOS_WATCH_PAD") != "" || os.Getenv("IOS_GRAV_DUMP") != "" ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || len(toquesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || len(toquesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0 || alertaAuto || sondaCada > 0 || pngCada > 0
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -1147,6 +1327,12 @@ func main() {
 	inicioCorrida := time.Now()
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if replActivo && uint64(i) >= replHasta {
+			if replComando(m, i, &replHasta) {
+				pasos = i
+				break
+			}
+		}
 		if perfilRuta != "" && uint64(i) == perfilDesde {
 			if f, err := os.Create(perfilRuta); err == nil {
 				perfilArchivo = f
@@ -1431,6 +1617,22 @@ func main() {
 				fmt.Printf("TELEPORT paso=%d sin bola\n", i)
 			}
 		}
+		if autoguiaActiva && autoguiaPararNivel {
+			// Al entrar en un nivel se suelta el control: acelerómetro neutro
+			// para observar la bola en reposo y capturar el escenario.
+			enNivel := false
+			if d, ok := m.Simbolo("_ballx"); ok && m.Memoria.Leer32(d) != 0 {
+				enNivel = true
+			}
+			if d, ok := m.Simbolo("_bally"); ok && m.Memoria.Leer32(d) != 0 {
+				enNivel = true
+			}
+			if enNivel {
+				autoguiaActiva = false
+				m.AcelX, m.AcelY, m.AcelZ = 0, 0, -1
+				fmt.Printf("AUTOGUIA parado en nivel paso=%d\n", i)
+			}
+		}
 		if autoguiaActiva && i%autoguiaCada == 0 {
 			// Piloto automático de inclinación: lee la bola, estima el desfase
 			// entre la dirección aplicada y el movimiento observado (theta) y
@@ -1439,7 +1641,28 @@ func main() {
 				px := float64(math.Float32frombits(m.Memoria.Leer32(loc)))
 				py := float64(math.Float32frombits(m.Memoria.Leer32(loc + 4)))
 				pz := float64(math.Float32frombits(m.Memoria.Leer32(loc + 8)))
-				if autoguiaPad {
+				enNivel := false
+				if d, ok := m.Simbolo("_ballx"); ok && m.Memoria.Leer32(d) != 0 {
+					enNivel = true
+				}
+				if d, ok := m.Simbolo("_bally"); ok && m.Memoria.Leer32(d) != 0 {
+					enNivel = true
+				}
+				if autoguiaBarrido && enNivel {
+					// Barrido de direcciones: inclinación constante por ventana,
+					// sin realimentación, para medir la respuesta del nivel.
+					if autoguiaBarridoCuenta <= 0 {
+						modos := [8][2]float64{{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {-1, -1}, {1, -1}}
+						v := modos[autoguiaBarridoModo%len(modos)]
+						n := math.Hypot(v[0], v[1])
+						m.AcelX, m.AcelY = float32(v[0]), float32(v[1])
+						m.AcelZ = -float32(math.Sqrt(math.Max(0, 1-n*n)))
+						fmt.Printf("BARRIDO paso=%d modo=%d acel=%v,%v\n", i, autoguiaBarridoModo%len(modos), m.AcelX, m.AcelY)
+						autoguiaBarridoModo++
+						autoguiaBarridoCuenta = autoguiaBarridoCada
+					}
+					autoguiaBarridoCuenta--
+				} else if autoguiaPad {
 					// Joystick real del pad: centro efectivo medido
 					// (406,99), radio de aceptación 110; los ejes son
 					// vela (avance) y turn (giro), ≈ −(touch_x−406)/90 y
@@ -1693,6 +1916,38 @@ func main() {
 						i, px, py, pz, dist, m.AcelX, m.AcelY, autoguiaTheta,
 						autoguiaM[0], autoguiaM[1], autoguiaM[2], autoguiaM[3])
 				}
+			}
+		}
+		if sondaCada > 0 && i%sondaCada == 0 {
+			linea := fmt.Sprintf("SONDA paso=%d", i)
+			if _, loc, cuerpo, ok := m.CuerpoBola(); ok {
+				f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+				linea += fmt.Sprintf(" bola=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f",
+					f(loc), f(loc+4), f(loc+8),
+					f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138))
+			} else {
+				linea += " sin-bola"
+			}
+			for _, nombre := range []string{"_currentlevel", "_level_time", "_par", "_paused", "_calibmode", "_use_thumb_pad"} {
+				if dir, ok := m.Simbolo(nombre); ok {
+					linea += fmt.Sprintf(" %s=%d", nombre, int32(m.Memoria.Leer32(dir)))
+				}
+			}
+			for _, nombre := range []string{"_ballx", "_bally"} {
+				if dir, ok := m.Simbolo(nombre); ok {
+					linea += fmt.Sprintf(" %s=%.2f", nombre, math.Float32frombits(m.Memoria.Leer32(dir)))
+				}
+			}
+			fmt.Println(linea)
+		}
+		if pngCada > 0 && i%pngCada == 0 {
+			dir := pngDir
+			if dir == "" {
+				dir = "."
+			}
+			ruta := fmt.Sprintf("%s/paso-%09d.png", dir, i)
+			if err := guardarPNG(m, ruta); err == nil {
+				fmt.Printf("PNG paso=%d %s %dx%d\n", i, ruta, m.HLE.Ancho, m.HLE.Alto)
 			}
 		}
 		if breakGrande && pc == 0x2EF62 && roturasVistas < 5 {
@@ -2340,6 +2595,21 @@ func main() {
 					// Sin cadencia el clic es único: con `>=` se pedía en cada
 					// paso y el evento se reinyectaba sin parar.
 					alertaClickHecho = true
+				}
+			}
+			if alertaAuto {
+				// Pulsa el botón 0 de cada alerta distinta (objeto, título y
+				// botón): la app reutiliza la misma dirección para alertas
+				// sucesivas, así que la identidad es el texto, no el objeto.
+				if a := m.HLE.Alerta; a != nil && a.Visible && len(a.Titulos) > 0 {
+					boton := a.Titulos[0]
+					if a.Objeto != alertaAutoObj || a.Titulo != alertaAutoTitulo || boton != alertaAutoBoton {
+						m.PedirClicAlerta(0)
+						alertaAutoObj, alertaAutoTitulo, alertaAutoBoton = a.Objeto, a.Titulo, boton
+						alertaAutoUltimo = uint64(i)
+						fmt.Printf("ALERTAAUTO paso=%d obj=0x%X titulo=%q boton=%q\n",
+							i, a.Objeto, m.TextoHLE(a.Titulo), m.TextoHLE(boton))
+					}
 				}
 			}
 			if tocCada > 0 && i > 0 && i%tocCada == 0 && i >= tocDesde {
@@ -3287,20 +3557,7 @@ func main() {
 			n, dentro, areaTotal, areaMax, areaTotal/math.Max(1, float64(n)))
 	}
 	if rutaPNG != "" {
-		datos := m.HLE.Framebuffer
-		if m.HLE.Pixeles == 0 && len(m.HLE.UltimoFramebuffer) == len(datos) {
-			datos = m.HLE.UltimoFramebuffer
-		}
-		// El buffer sólo crece con glViewport: recortarlo al viewport activo
-		// evita contar píxeles rancios de un tamaño anterior.
-		if n := m.HLE.Ancho * m.HLE.Alto * 4; n > 0 && n <= len(datos) {
-			datos = datos[:n]
-		}
-		img := image.NewNRGBA(image.Rect(0, 0, m.HLE.Ancho, m.HLE.Alto))
-		copy(img.Pix, datos)
-		if f, err := os.Create(rutaPNG); err == nil {
-			_ = png.Encode(f, img)
-			_ = f.Close()
+		if err := guardarPNG(m, rutaPNG); err == nil {
 			fmt.Printf("PNG %s %dx%d\n", rutaPNG, m.HLE.Ancho, m.HLE.Alto)
 		}
 	}

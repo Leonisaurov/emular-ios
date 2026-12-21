@@ -83,13 +83,38 @@ func init() {
 	}
 }
 
+// msDesfase conserva la continuidad del reloj emulado al cambiar msPorCuadro
+// en caliente (FijarMsPorCuadro): sin él, bajar el dt haría retroceder el
+// tiempo de dispositivo y la app vería un dt negativo.
+var msDesfase uint64
+
 // msTranscurridos es el tiempo de dispositivo emulado, monótono y
 // determinista, que entrega sio2GetElapsedTime.
 func (m *Maquina) msTranscurridos() uint32 {
 	if relojCuadros {
-		return uint32(m.cuadros * uint64(msPorCuadro))
+		return uint32(m.cuadros*uint64(msPorCuadro) + msDesfase)
 	}
 	return uint32(m.Pasos / uint64(pasosPorMs))
+}
+
+// TiempoEmuladoMs expone el reloj de dispositivo emulado (mismo valor que
+// entrega sio2GetElapsedTime) para telemetría y pruebas.
+func (m *Maquina) TiempoEmuladoMs() uint32 { return m.msTranscurridos() }
+
+// FijarMsPorCuadro cambia el dt objetivo por cuadro conservando el tiempo de
+// dispositivo ya transcurrido: permite recorrer el arranque con un dt grueso
+// (menos cuadros por unidad de juego) y jugar el nivel con el dt de diseño.
+func (m *Maquina) FijarMsPorCuadro(ms uint32) {
+	if ms == 0 || ms == msPorCuadro {
+		return
+	}
+	actual := m.cuadros*uint64(msPorCuadro) + msDesfase
+	msPorCuadro = ms
+	if base := m.cuadros * uint64(ms); base <= actual {
+		msDesfase = actual - base
+	} else {
+		msDesfase = 0
+	}
 }
 
 var acelAnidado = os.Getenv("IOS_ACEL_NESTED") != ""

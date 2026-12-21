@@ -1783,3 +1783,23 @@ func TestRelojPorCuadros(t *testing.T) {
 		t.Fatalf("sin reloj por cuadros = %d, esperado 0 con 0 pasos", v)
 	}
 }
+
+// TestFijarMsPorCuadroConservaTiempo fija que cambiar el dt en caliente no
+// hace retroceder el reloj de dispositivo y que el avance posterior usa el dt
+// nuevo.
+func TestFijarMsPorCuadroConservaTiempo(t *testing.T) {
+	m := Nueva(0x100000)
+	antReloj, antMs, antDes := relojCuadros, msPorCuadro, msDesfase
+	defer func() { relojCuadros, msPorCuadro, msDesfase = antReloj, antMs, antDes }()
+	relojCuadros, msPorCuadro, msDesfase = true, 100, 0
+	m.cuadros = 10
+	antes := m.msTranscurridos() // 1000
+	m.FijarMsPorCuadro(20)
+	if v := m.msTranscurridos(); v != antes {
+		t.Fatalf("el reloj salto al cambiar el dt: %d -> %d", antes, v)
+	}
+	m.cuadros++
+	if v := m.msTranscurridos(); v != antes+20 {
+		t.Fatalf("tras un cuadro se esperaba %d, hay %d", antes+20, v)
+	}
+}

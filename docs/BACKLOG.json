@@ -5829,6 +5829,19 @@
       "proxima_accion": "Emitir las claves con pasosPropios==137 (o ausencia) y reconciliar la cadena hasta ==137"
     },
     {
+      "id": "E2-LIMITE-BYTES-REALES-ZIP",
+      "objetivo": "Cerrar la deuda declarada en E1: limitar los bytes REALES descomprimidos en leerEntrada (loader/ipa.go) con io.LimitReader, no solo el UncompressedSize64 declarado, para que un ZIP que mienta ese campo no expanda memoria",
+      "prioridad": 3,
+      "dependencias": ["E1-REGRESION-SEGURIDAD"],
+      "criterios_aceptacion": ["tope explícito de bytes reales por entrada con io.LimitReader (y decisión documentada del límite), error claro al superarlo, sin panico ni cuelgue", "test de regresion con entrada ZIP que declara poco UncompressedSize64 y descomprime mas (comprimido que expande por encima del tope), mas un test de que la IPA de referencia sigue cargando (34 contenidos, 22 claves, AImagen y Cargar OK)", "gate ./loader ./maquina verde, go vet ./loader y gofmt limpio en lo tocado; diff acotado a loader/* y docs/PLAN-TESTS.md o docs/agents/E.md"],
+      "estado": "EN_CURSO",
+      "responsable": "E",
+      "archivos": ["loader/ipa.go", "loader/robustez_test.go", "docs/agents/E.md"],
+      "commit_base": "4c1a3aea",
+      "evidencia": "E1 lo declaro pendiente: leerEntrada limita UncompressedSize64 declarado pero buf.ReadFrom(lector) no acota los bytes reales descomprimidos (loader/ipa.go:272-286); el critico de E1 lo confirmo como riesgo abierto",
+      "proxima_accion": "Acotar bytes reales con io.LimitReader y probar con ZIP que miente el tamano declarado"
+    },
+    {
       "id": "B138-DESPACHARTOQUES-FIX",
       "objetivo": "Arreglo mínimo para abrir el bloque pan de despacharToquesUIKit en idle: liberar el latch condicionado a toque encolado al quedar sin evento activo y sacar el ended de la cola al consumirlo en ese bloque (sin doble entrega), preservando el guard B27",
       "prioridad": 4,
@@ -7316,11 +7329,11 @@
       "prioridad": 5,
       "dependencias": ["H0-INFRA"],
       "criterios_aceptacion": ["entradas malformadas sin escapes fuera del sandbox ni cuelgues", "informe con defectos convertidos en tareas nuevas del backlog"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "E (opcional)",
       "archivos": ["loader/*", "cmd/* (arneses)", "docs/PLAN-TESTS.md"],
       "commit_base": "da19a0a",
-      "evidencia": "",
+      "evidencia": "Integrada en main (f8c1f2ec, cc5e3222, 4c1a3aea) tras critica APROBAR: 7 targets de fuzz en loader/fuzz_test.go y 11 tests de regresion; 6 defectos reales corregidos en loader/ipa.go (desborde makeslice, offset negativo, pila por ciclos, cuelgue exponencial con 255 refs, cuelgue cuadratico XML, desborde pos+1) con la IPA de referencia todavia parseando (34 contenidos, 22 claves, AImagen y Cargar OK); zip slip inocuo (no escribe a disco) fijado por test; diff solo loader/* + docs",
       "proxima_accion": "Activo con A213: fuzzing acotado y robustez de loader (Mach-O/ZIP/IPA) en rama/worktree dedicado; defectos hallados se reportan para nuevas tareas"
     }
   ]

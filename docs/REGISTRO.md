@@ -23094,3 +23094,10 @@
 - Comando: `git show --stat 22748ee1 cc8306a8`; `sh -n scripts/build.sh`; `sed -n '16,26p' scripts/build.sh`; `git commit -am` de la corrección de prosa; `rm -rf ~/Develop/.tmp/v52-{a,b} ~/Develop/.tmp/v54-{a..g}`.
 - Salida: `scripts/build.sh | 2 +-`, docs +121; `sh_n=0`; corrección `1 file changed, 2 insertions(+), 1 deletion(-)`; `df` 567 M libres.
 - Estado: HECHO (V54). Siguiente vía: A222 (==145) en curso; sin frente E/V pendiente abierto.
+
+### 2026-12-21 12:55 — E12 activada (prevalidar dimensiones JPEG antes de decodificar)
+- Objetivo: cerrar en JPEG el mismo patrón que E9 cerró en PNG: `decodificarJPEGSio2` (`maquina/jpeg_sio2.go:69`) hace `jpeg.Decode` sobre el búfer (hasta 16 MiB) antes de comprobar `ancho/alto <= 4096`, así que una cabecera SOF con dimensiones enormes podría reservar mucho antes de rechazarse; el fallback `jpegDelNivel` decodifica el original igual.
+- Hecho: creada **E12** en `docs/BACKLOG.json`, EN_CURSO; builder lanzado en sesión nueva para reproducir con test rojo, prevalidar con `jpeg.DecodeConfig` ambos caminos (búfer y original del fallback), conservar JPEG válidos y el fallback, y documentar. Único frente activo junto a A222 (==145); V54 integrada y H9 builds reproducibles cerrado.
+- Comando: edición de `docs/BACKLOG.json` + `json.load` de comprobación; `git commit`.
+- Salida: `ok 585 EN_CURSO: ['E12-PREVALIDAR-JPEG-DIMENSIONES', 'A222-CIENTOCUARENTAYCINCO-PASOS-145']` (se confirmará al commitear).
+- Estado: EN_CURSO. Siguiente vía: E12 en ejecución; A222 en curso.

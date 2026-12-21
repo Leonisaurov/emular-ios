@@ -6102,6 +6102,19 @@
       "proxima_accion": "Medir sha256 de dos builds wasip1/wasm (normal y con flags) y decidir sobre scripts/build.sh"
     },
     {
+      "id": "E12-PREVALIDAR-JPEG-DIMENSIONES",
+      "objetivo": "Endurecer decodificarJPEGSio2 (maquina/jpeg_sio2.go:69) como E9 hizo con PNG: un JPEG con cabecera SOF de dimensiones enormes hoy llega a jpeg.Decode antes de comprobar 4096/eje; prevalidar con jpeg.DecodeConfig antes de decodificar (tanto el bufer de la app como el original del .sio2 del fallback) y rechazar dimensiones fuera de limites sin reservar el mapa, manteniendo la aceptacion de JPEG validos y la ruta de fallback",
+      "prioridad": 4,
+      "dependencias": ["E11-PANIC-INDICES-SIN-CAMPOS"],
+      "criterios_aceptacion": ["test rojo/verde con un JPEG minimo cuya cabecera SOF declara dimensiones enormes (p. ej. 20000x20000) rechazado antes de decodificar con error/motivo claro y sin reservar mapa; un JPEG valido pequeno sigue decodificando a pixeles RGB y el fallback de jpegDelNivel sigue funcionando", "Prevalidacion con jpeg.DecodeConfig en el camino normal y en el original del fallback usando los mismos limites 4096/eje y >0 que ya existian, sin cambiar el comportamiento para imagenes validas ni la capa de arena/heap", "si procede, comprobar el tamano declarado del JPEG con DecodeConfig y documentar limite; suite ./maquina ./loader verde, go build ./cmd/ipaejecutar ./cmd/engine, go vet ./maquina y gofmt limpios; docs en docs/agents/E.md y docs/PLAN-TESTS.md sin tocar BACKLOG/REGISTRO"],
+      "estado": "EN_CURSO",
+      "responsable": "E",
+      "archivos": ["maquina/jpeg_sio2.go", "maquina/*_test.go", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
+      "commit_base": "78ea2f53",
+      "evidencia": "E9 cerro el patron en PNG (DecodeConfig antes de Decode) y TGA; decodificarJPEGSio2 llama jpeg.Decode con fuente de hasta 16 MiB antes de comprobar ancho/alto <=4096",
+      "proxima_accion": "Reproducir con test un JPEG de cabecera enorme y prevalidar dimensiones con jpeg.DecodeConfig antes de decodificar"
+    },
+    {
       "id": "B138-DESPACHARTOQUES-FIX",
       "objetivo": "Arreglo mínimo para abrir el bloque pan de despacharToquesUIKit en idle: liberar el latch condicionado a toque encolado al quedar sin evento activo y sacar el ended de la cola al consumirlo en ese bloque (sin doble entrega), preservando el guard B27",
       "prioridad": 4,

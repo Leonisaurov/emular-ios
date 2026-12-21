@@ -588,3 +588,175 @@ no una garantía de ausencia de fugas ni un benchmark absoluto; no cubre
 concurrencia ni sessions de millones de pasos con más de una IPA cargada. La
 IPA es un artefacto no versionado (`.gitignore:16,20`), así que el test se
 omite si falta. Sin push, sin tocar `docs/BACKLOG.json` ni `docs/REGISTRO.md`.
+
+## E5 — Canario de heap dentro del bloque reservado
+
+### Objetivo
+
+Corregir el hallazgo secundario que E4 dejó-aparte (`docs/agents/E.md` §E4,
+«Hallazgo secundario sin arreglar»): con `IOS_HEAP_CANARIO=1`, `_malloc`
+reservaba `alinearHeap(pedido)` bytes —donde `pedido` ya incluía los 16 del
+canario— pero escribía el canario en `dir+longitud`, es decir **justo detrás**
+del bloque entregado. Con el asignador bump (`maquina/heap.go:47-53`) esa
+dirección es exactamente la siguiente asignación, así que el canario de A
+pisaba los primeros 16 bytes de B, y B al usarlos rompía el canario de A.
+`_calloc`, además, no escribía canario ninguno.
+
+No se cambia `m.heapBloques`, `CanariosRotos` ni `BloqueDe`
+(`maquina.go:410-440`): se conserva su semántica y su uso en
+`cmd/ipaejecutar/main.go:2868`. Sin push, sin tocar `docs/BACKLOG.json` ni
+`docs/REGISTRO.md`, sin reescribir E4.
+
+### Test que reproduce (commit `0274a330`, antes del arreglo)
+
+Nuevo `maquina/heap_canario_solape_test.go` con dos tests. `heapCanario` se lee
+al init del paquete (`dyld.go:126`), como en E3/E4; se fuerza con
+save/restore (`conCanario`, `heap_canario_solape_test.go:12-18`) para que el
+test sea determinista con o sin `IOS_HEAP_CANARIO=1` (no hay `t.Parallel` en el
+paquete). `Nueva(0x8000)` garantiza bump (`heap.go:26-34`). El test A reserva
+dos bloques de 8 bytes por la ruta real `m.Llamar("_malloc")`, exige que el
+canario de A quede dentro de `m.heap`, que B arranque después del canario y
+que escribir 0xAA en B no rompa el canario de A. El test B hace lo propio con
+`_calloc` (canario 0xC5 escrito, datos a cero, canario dentro de la reserva).
+
+Comando literal (rojo, antes del arreglo):
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run '^TestCanarioHeap' -v ./maquina
+```
+
+Salida literal (roja):
+
+```
+=== RUN   TestCanarioHeapMallocNoSolapaSiguienteBloque
+    heap_canario_solape_test.go:44: canario de A [0x2020,0x2030) fuera del bloque reservado [0x2000,0x2020) (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:58: solapamiento: B empieza en 0x2020 pero el canario de A ocupa [0x2020,0x2030)
+    heap_canario_solape_test.go:69: 1 canarios rotos tras escribir B (A en 0x2000 Longitud=32, B en 0x2020)
+    heap_canario_solape_test.go:73: A dir=0x2000 Longitud=32 canario=[0x2020,0x2030) finReserva=0x2020; B dir=0x2020
+--- FAIL: TestCanarioHeapMallocNoSolapaSiguienteBloque (0.00s)
+=== RUN   TestCanarioHeapCallocCanarioDentroDelBloque
+    heap_canario_solape_test.go:98: byte de canario 0 en 0x2020 = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 1 en 0x2021 = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 2 en 0x2022 = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 3 en 0x2023 = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 4 en 0x2024 = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 5 en 0x2025 = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 6 en 0x2026 = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 7 en 0x2027 = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 8 en 0x2028 = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 9 en 0x2029 = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 10 en 0x202A = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 11 en 0x202B = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 12 en 0x202C = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 13 en 0x202D = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 14 en 0x202E = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:98: byte de canario 15 en 0x202F = 0x0, esperado 0xC5 (Dir=0x2000 Longitud=32)
+    heap_canario_solape_test.go:103: canario [0x2020,0x2030) fuera del bloque reservado [0x2000,0x2020)
+    heap_canario_solape_test.go:114: 1 canarios rotos en un calloc recién hecho
+    heap_canario_solape_test.go:116: calloc dir=0x2000 Longitud=32 canario=[0x2020,0x2030) finReserva=0x2020
+--- FAIL: TestCanarioHeapCallocCanarioDentroDelBloque (0.00s)
+FAIL
+FAIL	nucleo/maquina	0.002s
+FAIL
+
+Exit code: 1
+```
+
+### Arreglo mínimo (commit `e80f596c`)
+
+`maquina/dyld.go:3127-3153` (`_malloc`) pasó de `pedido += 16` +
+`reservarHeap(pedido)` + canario en `dir+alinearHeap(pedido)` +
+`Longitud: alinearHeap(pedido)` (antes `dyld.go:3128-3145`) a:
+
+- `longitud := alinearHeap(pedido)` = región de datos, **sin** el canario;
+- `reserva := longitud` y `reserva += 16` si `heapCanario` (`dyld.go:3129-3137`);
+- `dir := m.reservarHeap(reserva)` (`dyld.go:3139`);
+- canario escrito en `dir+longitud .. dir+longitud+15` (`dyld.go:3147-3149`),
+  que ahora sí está dentro del bloque, como sus últimos 16 bytes;
+- `BloqueHeap.Longitud = longitud` (`dyld.go:3150-3151`), de modo que
+  `BloqueDe` y `comprobarCanarios` (`maquina.go:421-440`) encuentran el canario
+  en `b.Dir+b.Longitud` y no en la dirección del siguiente bloque.
+
+`maquina/dyld.go:3168-3190` (`_calloc`) aplica el mismo patrón: antes
+(`dyld.go:3161-3179`) sumaba 16 a `longitud`, `reservarHeap(longitud)`,
+ceroaba `alinearHeap(longitud)` bytes, **no escribía canario** y registraba
+`Longitud: alinearHeap(longitud)`; ahora `longitud := alinearHeap(total)` es
+la región de datos, `reserva = longitud+16` con canario, se ceroan sólo los
+datos (`dyld.go:3179-3181`), se escribe el canario (`dyld.go:3184-3186`) y se
+registra `Longitud: longitud` (`dyld.go:3187-3188`).
+
+El tamaño reservado **no cambia** para peticiones habituales: `malloc(8)`
+reservaba `alinearHeap(8+16)=32` y ahora `alinearHeap(8)+16=32`. Sólo `malloc(0)`
+pasa de 16 a 32 bytes (antes no cabía el canario: `alinearHeap(0)=16` es caso
+especial en `heap.go:36-42`). Sin el flag (`heapCanario=false`) el camino es
+byte a byte idéntico al anterior. Por eso `TestMemoriaHeapBloquesCanario`
+(E4) no agotó su heap de 4 MiB: siguen siendo 32 bytes por bloque. El valor
+registrado en `Longitud` baja de 32 a 16 para `malloc(8)`: es el cambio de
+semántica buscado (`datos` = 16, `canario` = 16) y `BloqueDe`/el volcado de
+`cmd/ipaejecutar/main.go:2868` siguen siendo válidos. Los números de línea
+que aparecen en el mensaje de E4 (`dyld.go:3143`, `dyld.go:3176`) son los
+anteriores a E5 y se conservan como registro histórico.
+
+**Revisión de `_realloc`/`redimensionarHeap`** (`dyld.go:3316-3324`,
+`heap.go:124-171`): no se toca. En modo bump `redimensionarHeap` reserva `n`
+sin canario, copia `alinearHeap(n)` bytes desde el inicio del bloque viejo y
+no registra un `BloqueHeap` nuevo; por tanto no mueve ni escribe el canario y
+no introduce un canario falso que `comprobarCanarios` deba revisar. Si `n`
+crece por encima de los datos del bloque viejo, la copia puede incluir los
+0xC5 del canario antiguo como dato del bloque nuevo: limitación preexistente,
+no agravada por E5 (antes esa copia leía memoria *fuera* del bloque, que es
+peor). Rediseñar `realloc` con canario queda fuera del arreglo mínimo.
+
+### Después del arreglo (verde)
+
+Comando literal:
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 -run '^TestCanarioHeap' -v ./maquina
+```
+
+Salida literal (verde):
+
+```
+=== RUN   TestCanarioHeapMallocNoSolapaSiguienteBloque
+    heap_canario_solape_test.go:73: A dir=0x2000 Longitud=16 canario=[0x2010,0x2020) finReserva=0x2020; B dir=0x2020
+--- PASS: TestCanarioHeapMallocNoSolapaSiguienteBloque (0.00s)
+=== RUN   TestCanarioHeapCallocCanarioDentroDelBloque
+    heap_canario_solape_test.go:116: calloc dir=0x2000 Longitud=16 canario=[0x2010,0x2020) finReserva=0x2020
+--- PASS: TestCanarioHeapCallocCanarioDentroDelBloque (0.00s)
+PASS
+ok  	nucleo/maquina	0.002s
+```
+
+### Gate
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build ./cmd/ipaejecutar ./cmd/engine
+(sin salida, exit 0)
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina
+ok  	nucleo/maquina	0.650s
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 -run 'Canario|Memoria' -v ./maquina
+--- PASS: TestCanarioHeapMallocNoSolapaSiguienteBloque (0.00s)
+--- PASS: TestCanarioHeapCallocCanarioDentroDelBloque (0.00s)
+--- PASS: TestMemoriaHLE (0.00s)
+--- SKIP: TestMemoriaIPARealTimerEventos (0.00s)
+    memoria_ipa_canario_test.go:128: IOS_TIMER_EVENTS no activo al iniciar el proceso (maquina.go:141): usar env IOS_TIMER_EVENTS=1 antes de go test
+--- PASS: TestMemoriaHeapBloquesCanario (0.05s)
+    memoria_ipa_canario_test.go:268: VEREDICTO DEL CRITERIO: FUGA/ACUMULACIÓN SOSTENIDA en el registro heapBloques (crecimiento monotónico y sostenido por encima de 131072 bytes en las tres últimas ventanas). CAUSA LOCALIZADA: dyld.go:3143 y dyld.go:3176 hacen append en malloc/calloc; dyld.go:3180-3182 (_free) no elimina entradas. No es fuga del heap simulado: heapMapa=0, heapGo=12017 KiB; es un registro de diagnóstico append-only.
+--- PASS: TestMemoriaSesionLarga (0.07s)
+--- PASS: TestCriterioFugaMemoria (0.00s)
+PASS
+ok  	nucleo/maquina	0.132s
+
+gofmt -l maquina/dyld.go maquina/heap_canario_solape_test.go
+(sin salida)
+
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./maquina
+(sin salida, exit 0)
+```
+
+Sin ENOSPC. Árbol limpio tras los tres commits (test, arreglo, documentación);
+el `git status -sb` literal de entrega está en el informe. Sin push y sin
+tocar `docs/BACKLOG.json` ni `docs/REGISTRO.md`.

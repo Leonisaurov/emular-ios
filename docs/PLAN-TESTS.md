@@ -561,3 +561,43 @@ con `env ... go test`.
 
 Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
 → `ok  	nucleo/maquina	0.709s`; `gofmt -l` limpio en el archivo tocado.
+
+### 10.8 E5 — solapamiento del canario de heap con la siguiente asignación
+
+Nuevo `maquina/heap_canario_solape_test.go`, con dos tests que fuerzan
+`heapCanario` con save/restore (se lee al init en `dyld.go:126`, como E3/E4) y
+usan `Nueva(0x8000)` para garantizar el asignador bump (`heap.go:26-34`):
+
+- `TestCanarioHeapMallocNoSolapaSiguienteBloque`: dos `malloc(8)` por
+  `m.Llamar`; exige que el canario de A esté dentro de la reserva, que B no
+  arranque sobre él y que escribir en B no rompa el canario de A.
+- `TestCanarioHeapCallocCanarioDentroDelBloque`: un `calloc(8,1)`; exige
+  canario 0xC5 dentro de la reserva, datos a cero y `CanariosRotos()` vacío.
+
+**Rojo antes del arreglo** (`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test
+-count=1 -p 1 -run '^TestCanarioHeap' -v ./maquina`): A `dir=0x2000 Longitud=32
+canario=[0x2020,0x2030) finReserva=0x2020`, B `dir=0x2020`; «1 canarios rotos
+tras escribir B»; en calloc los 16 bytes del canario valían `0x0` en vez de
+`0xC5` y también quedaban fuera de la reserva. `FAIL ... 0.002s`, exit 1.
+
+**Arreglo mínimo** (`maquina/dyld.go:3127-3153` y `:3168-3190`): `longitud` es
+la región de datos (`alinearHeap(pedido)` / `alinearHeap(total)`), `reserva =
+longitud+16` con canario, y el canario se escribe en
+`dir+longitud .. dir+longitud+15`, dentro del bloque. `BloqueHeap.Longitud`
+pasa a ser esa región de datos, coherente con `BloqueDe`/`comprobarCanarios`
+(`maquina.go:421-440`). No cambia el tamaño reservado para peticiones
+habituales (`malloc(8)`: 32 bytes antes y después), así que el test E4 de
+4 MiB sigue sin agotarse. Sin el flag el camino es idéntico. `_realloc` no se
+tocó: se revisó en `heap.go:124-171` y no mueve ni registra canarios; la copia
+de 0xC5 al crecer es una limitación preexistente no agravada.
+
+**Verde después** (`... env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 -run
+'^TestCanarioHeap' -v ./maquina`): A `dir=0x2000 Longitud=16
+canario=[0x2010,0x2020) finReserva=0x2020`, B `dir=0x2020`; ambos `PASS`,
+`ok nucleo/maquina 0.002s`.
+
+Gate: `go build ./cmd/ipaejecutar ./cmd/engine` exit 0; `go test -count=1 -p 1
+./maquina` → `ok 0.650s`; con `IOS_HEAP_CANARIO=1`, `-run 'Canario|Memoria'`
+→ `ok 0.132s` (con `TestMemoriaIPARealTimerEventos` en SKIP por falta de
+`IOS_TIMER_EVENTS`); `gofmt -l` sin salida y `go vet ./maquina` sin avisos.
+Salidas literales completas en `docs/agents/E.md` §«E5».

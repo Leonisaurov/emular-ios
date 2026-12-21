@@ -2,6 +2,13 @@
 
 ## Estado actual
 
+- **2026-12-21 (level1 alcanzado)**: hub → level1 por la puerta Start con entrada
+  legítima y calibración real de la app completada (`_calibmode=1`). Meta de
+  level1 en (1082,−1332), `_par=163`; pendiente recorrerla dentro de la par y
+  cerrar el ciclo (alerta → hub → persistencia). Tarea `J1-LEVEL1-NAVEGACION`
+  en el backlog. Gate `cdp-hud-check` con `okHud:true` (86 brillantes ≥ 40 sin
+  tocar el umbral) y `okMensaje:false` pendiente de terminar un nivel.
+
 - **2026-12-21 (baseline/traspaso)**: `go test -p 1 ./...` verde;
   `cdp-web-check` (trama canónica), `cdp-check` y `cdp-toque-check` ok;
   `engine-check` y `cdp-hud-check` con deriva preexistente registrada sin

@@ -5946,6 +5946,19 @@
       "proxima_accion": "Emitir las claves con pasosPropios==141 (o ausencia) y reconciliar la cadena hasta ==141"
     },
     {
+      "id": "E7-CANARIO-EN-REALLOC",
+      "objetivo": "Completar el diagnostico de IOS_HEAP_CANARIO en realloc/realloc(0): en carga nueva escribir canario dentro del bloque reservado (datos alineados + 16) y registrar el bloque vivo con Longitud=datos; en crecimiento/copia no arrastrar el canario viejo como datos ni leer fuera del bloque; en decrecimiento/encogimiento decidir y documentar la posicion del canario; preservar el contrato de bump sin canario (traza historica intacta)",
+      "prioridad": 4,
+      "dependencias": ["E6-REGISTRO-CANARIOS-ACOTADO"],
+      "criterios_aceptacion": ["con IOS_HEAP_CANARIO=1, realloc(NULL,n), realloc(ptr, n_mayor) y realloc(ptr, n_menor) dejan el registro/indice coherentes con CanariosRotos/BloqueDe y un bloque nuevo con canario dentro del bloque; sin el flag el comportamiento es identico al actual", "tests nuevos que reproduzcan las limitaciones declaradas en E5/E6 (bloque nuevo sin registrar, copia que arrastra 0xC5 al dato) y pasen tras el arreglo; suite completa ./maquina con y sin IOS_HEAP_CANARIO=1 verde", "gate ./maquina, go build ./cmd/ipaejecutar ./cmd/engine, go vet ./maquina y gofmt limpios; docs en docs/agents/E.md (bloque E7 al final) y docs/PLAN-TESTS.md (seccion nueva al final), sin reescribir historial ni tocar BACKLOG/REGISTRO"],
+      "estado": "EN_CURSO",
+      "responsable": "E",
+      "archivos": ["maquina/heap.go", "maquina/dyld.go", "maquina/*_test.go", "docs/agents/E.md", "docs/PLAN-TESTS.md"],
+      "commit_base": "cd1b64f0",
+      "evidencia": "E5/E6 declararon dos limitaciones de realloc con canario: el bloque nuevo no se registra ni lleva canario, y un realloc que crece copia bytes del bloque viejo pudiendo arrastrar 0xC5 del canario como dato; E6 retira el bloque viejo pero no registra el nuevo",
+      "proxima_accion": "Reproducir con tests las dos limitaciones y corregir redimensionarHeap/_realloc con canario dentro del bloque"
+    },
+    {
       "id": "B138-DESPACHARTOQUES-FIX",
       "objetivo": "Arreglo mínimo para abrir el bloque pan de despacharToquesUIKit en idle: liberar el latch condicionado a toque encolado al quedar sin evento activo y sacar el ended de la cola al consumirlo en ese bloque (sin doble entrega), preservando el guard B27",
       "prioridad": 4,

@@ -3147,8 +3147,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 			for k := uint32(0); k < 16; k++ {
 				m.Memoria.Escribir8(dir+longitud+k, patronCanario)
 			}
-			m.heapBloques = append(m.heapBloques, BloqueHeap{
-				Dir: dir, Longitud: longitud, LR: m.Registros.R[14]})
+			// E6: registrar solo el bloque vivo; el free lo retira.
+			m.registrarBloqueCanario(dir, longitud, m.Registros.R[14])
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("%s %d -> 0x%X", simbolo, pedido, dir))
 	case "_calloc", "_strcoll":
@@ -3184,8 +3184,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 			for k := uint32(0); k < 16; k++ {
 				m.Memoria.Escribir8(dir+longitud+k, patronCanario)
 			}
-			m.heapBloques = append(m.heapBloques, BloqueHeap{
-				Dir: dir, Longitud: longitud, LR: m.Registros.R[14]})
+			// E6: registrar solo el bloque vivo; el free lo retira.
+			m.registrarBloqueCanario(dir, longitud, m.Registros.R[14])
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("calloc %d -> 0x%X", longitud, dir))
 	case "_free", "__ZdlPv", "__ZdaPv":

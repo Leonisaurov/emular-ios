@@ -260,11 +260,11 @@ type Maquina struct {
 	Diag      *core.RegistroEventos
 	Imagen    *loader.Imagen
 
-	Estado            core.Estado
-	Pasos             uint64
-	cuadros           uint64 // swaps presentados, para el reloj por cuadros
-	Cargas            uint64
-	SVCs              []uint32
+	Estado  core.Estado
+	Pasos   uint64
+	cuadros uint64 // swaps presentados, para el reloj por cuadros
+	Cargas  uint64
+	SVCs    []uint32
 	// SVCTotal cuenta todos los SVC desde el arranque aunque SVCs se recorte.
 	SVCTotal          uint64
 	Mensajes          []string
@@ -293,22 +293,23 @@ type Maquina struct {
 		cpsr       uint32
 		thumb      bool
 	}
-	pilaEvento       uint32        // región de pila propia para el evento
-	pilaMarcos       []marcoEvento // marcos de eventos anidados (acelerómetro)
-	llamada          *marcoLlamada // llamada nativa síncrona en curso
-	ultimoImpulso    uint64        // paso del último impulso entregado por el sensor
-	toqueActivo      bool          // hay un toque inyectado en curso
-	heap             uint32        // límite superior del asignador del heap simulado
-	heapMapa         []bloqueHeap  // bloques vivos y huecos del heap simulado
-	ganchos          []ganchoHLE   // funciones de la app resueltas en nativo
-	arenaTexturas    uint32        // siguiente hueco de la arena de píxeles decodificados
-	bolaObjeto       uint32        // objeto de la bola localizado en el nivel
-	bolaLoc          uint32        // vector loc de su transform
-	bolaCuerpo       uint32        // cuerpo rígido de Bullet de la bola
-	GanchosJpeg      int           // decodificaciones JPEG resueltas en nativo
-	GanchosFallo     int           // veces que el nativo declinó y se emuló
-	heapBloques      []BloqueHeap
-	heapRotos        []BloqueHeap      // primeros bloques con canario roto
+	pilaEvento       uint32            // región de pila propia para el evento
+	pilaMarcos       []marcoEvento     // marcos de eventos anidados (acelerómetro)
+	llamada          *marcoLlamada     // llamada nativa síncrona en curso
+	ultimoImpulso    uint64            // paso del último impulso entregado por el sensor
+	toqueActivo      bool              // hay un toque inyectado en curso
+	heap             uint32            // límite superior del asignador del heap simulado
+	heapMapa         []bloqueHeap      // bloques vivos y huecos del heap simulado
+	ganchos          []ganchoHLE       // funciones de la app resueltas en nativo
+	arenaTexturas    uint32            // siguiente hueco de la arena de píxeles decodificados
+	bolaObjeto       uint32            // objeto de la bola localizado en el nivel
+	bolaLoc          uint32            // vector loc de su transform
+	bolaCuerpo       uint32            // cuerpo rígido de Bullet de la bola
+	GanchosJpeg      int               // decodificaciones JPEG resueltas en nativo
+	GanchosFallo     int               // veces que el nativo declinó y se emuló
+	heapBloques      []BloqueHeap      // solo bloques vivos (E6); se retiran al liberar
+	heapIndice       map[uint32]int    // Dir -> posición en heapBloques, borrado O(1) (E6)
+	heapRotos        []BloqueHeap      // copias históricas de bloques con canario roto
 	cacheSimbolos    map[string]string // símbolos ya formateados (no cambian)
 	cacheStubs       map[string]string // stubs dyld ya formateados
 	cacheProveedor   map[string]string // mensaje de proveedor por símbolo (no cambia)
@@ -322,7 +323,7 @@ type Maquina struct {
 	colaToqueY       float32
 	colaToqueSel     string        // selector encolado (touchesBegan/Moved/Ended)
 	colaToques       []toqueEnCola // FIFO de fases pendientes (began/moved/ended)
-	colaBypassVista uint32        // B79: destino bypass en drenado (one-shot, sin concurrencia)
+	colaBypassVista  uint32        // B79: destino bypass en drenado (one-shot, sin concurrencia)
 	// Pan de scroll (B27): gesto activo sobre un UIScrollView (ancla y
 	// offsets al empezar); un solo toque modelado, como TocX/TocY.
 	panActivo        bool
@@ -382,7 +383,7 @@ type Maquina struct {
 	pinchDistIni float32
 	// Rotation (B60): ángulo inicial entre dedos (atan2 con y hacia
 	// abajo) fijado al apoyar el segundo dedo.
-	rotAngIni float32
+	rotAngIni        float32
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool
@@ -416,8 +417,11 @@ type BloqueHeap struct {
 // CanariosRotos devuelve los bloques cuyo canario se corrompió.
 func (m *Maquina) CanariosRotos() []BloqueHeap { return m.heapRotos }
 
-// BloqueDe indica a qué asignación pertenece dir y si cae en sus datos o en
-// su canario. Diagnóstico de IOS_HEAP_CANARIO.
+// BloqueDe indica a qué asignación VIVA pertenece dir y si cae en sus datos o
+// en su canario. Diagnóstico de IOS_HEAP_CANARIO. Con E6 el registro solo
+// contiene bloques vivos, así que un puntero ya liberado devuelve "fuera": el
+// volcado de IOS_FAULT (cmd/ipaejecutar/main.go:2868) imprime ese estado sin
+// necesitar cambios.
 func (m *Maquina) BloqueDe(dir uint32) (BloqueHeap, string) {
 	for _, b := range m.heapBloques {
 		if dir >= b.Dir && dir < b.Dir+b.Longitud {

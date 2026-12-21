@@ -41,9 +41,9 @@ import (
 // truncar a 234/235 KiB el guard "no decreciente" daba un falso negativo.
 // Se contabilizan también HeapAlloc de Go (en totalKiB) y el heap simulado
 // (heapMapa/m.heap) para distinguir "acumulación del registro" de "fuga del
-// heap emulado". _free no quita entradas de heapBloques (dyld.go:3180-3182):
-// un incremento sostenido será acumulación del registro, no prueba de fuga del
-// heap simulado.
+// heap emulado". Desde E6 el registro contiene solo bloques vivos: _free retira
+// la entrada (olvidarBloqueCanario, heap.go) incluso con asignador bump. Un
+// incremento sostenido sería acumulación del registro, no fuga del heap simulado.
 // IOS_HEAP_CANARIO también se lee al inicializar (dyld.go:126), antes de go test.
 //
 // Ambos tests se omiten con -short y aceptan IOS_MEM_VENTANAS / IOS_MEM_PASOS
@@ -186,7 +186,7 @@ func TestMemoriaIPARealTimerEventos(t *testing.T) {
 		"Margen=%d KiB/ventana, resta int64, %d ventanas; %s", margenKiB, ventanas, razon)
 }
 
-// TestMemoriaHeapBloquesCanario mide el registro append-only heapBloques con
+// TestMemoriaHeapBloquesCanario mide el registro heapBloques con
 // IOS_HEAP_CANARIO=1, aplicando el mismo criterio predeclarado a su tamaño en
 // KiB. Cada ventana ejecuta el run loop de E3 y hace ciclos malloc/free por la
 // ruta real m.Llamar (dyld.go:3123-3182).
@@ -220,12 +220,17 @@ func TestMemoriaHeapBloquesCanario(t *testing.T) {
 	if err := m.Llamar("_free"); err != nil {
 		t.Fatalf("free con canario: %v", err)
 	}
-	if len(m.heapBloques) != 1 {
-		t.Fatalf("_free borró el registro: heapBloques=%d (dyld.go:3180-3182)", len(m.heapBloques))
+	if len(m.heapBloques) != 0 || len(m.heapIndice) != 0 {
+		t.Fatalf("_free no retiró el bloque: heapBloques=%d índice=%d (E6)",
+			len(m.heapBloques), len(m.heapIndice))
 	}
 
 	var ultimoHeapGo uint64
 	var heapGoSeries []uint64
+	// picos es información adicional, no entra en el criterio: al medir siempre
+	// tras liberar, la tabla quedaría a cero y no mostraría que el registro
+	// está acotado por el número de bloques VIVOS (E6).
+	var picos []int
 	medirCanario := func(ventana int) medicionMemoria {
 		med := medirE4(m, ventana)
 		ultimoHeapGo = med.heapKiB
@@ -239,6 +244,7 @@ func TestMemoriaHeapBloquesCanario(t *testing.T) {
 		if err := m.Ejecutar(pasosPorVentana); err != nil {
 			t.Fatalf("ventana %d: ejecutar demo: %v", v, err)
 		}
+		pico := 0
 		for k := 0; k < porVentana; k++ {
 			m.Registros.R[0] = 0x8
 			if err := m.Llamar("_malloc"); err != nil {
@@ -248,11 +254,15 @@ func TestMemoriaHeapBloquesCanario(t *testing.T) {
 			if dir == 0 {
 				t.Fatalf("ventana %d: malloc %d devolvió 0 (heap simulado agotado)", v, k)
 			}
+			if n := len(m.heapBloques); n > pico {
+				pico = n
+			}
 			m.Registros.R[0] = dir
 			if err := m.Llamar("_free"); err != nil {
 				t.Fatalf("ventana %d: free %d: %v", v, k, err)
 			}
 		}
+		picos = append(picos, pico)
 		mediciones = append(mediciones, medirCanario(v))
 	}
 	if n := len(m.CanariosRotos()); n > 0 {
@@ -263,12 +273,20 @@ func TestMemoriaHeapBloquesCanario(t *testing.T) {
 		bloqueHeapBytes, porVentana, ventanas, pasosPorVentana, time.Since(inicio))
 	logTablaE4(t, mediciones, fmt.Sprintf("bloques*%d", bloqueHeapBytes), "bytes")
 	t.Logf("HeapAlloc de Go por ventana (KiB): %v", heapGoSeries)
+	maxPico := 0
+	for _, p := range picos {
+		if p > maxPico {
+			maxPico = p
+		}
+	}
+	t.Logf("Pico de bloques vivos por ventana: %v (máximo %d = %d bytes): el registro está acotado a los vivos",
+		picos, maxPico, maxPico*bloqueHeapBytes)
 	fuga, razon := criterioFugaConMargen(mediciones, int64(margenKiB)<<10, "bytes")
 	if fuga {
 		t.Logf("VEREDICTO DEL CRITERIO: FUGA/ACUMULACIÓN SOSTENIDA en el registro heapBloques (%s). "+
-			"CAUSA LOCALIZADA: dyld.go:3143 y dyld.go:3176 hacen append en malloc/calloc; "+
-			"dyld.go:3180-3182 (_free) no elimina entradas. No es fuga del heap simulado: "+
-			"heapMapa=%d, heapGo=%d KiB; es un registro de diagnóstico append-only.",
+			"Con E6 el registro solo contiene bloques vivos: revisar registrarBloqueCanario "+
+			"y olvidarBloqueCanario (heap.go). No es fuga del heap simulado: "+
+			"heapMapa=%d, heapGo=%d KiB.",
 			razon, len(m.heapMapa), ultimoHeapGo)
 		return
 	}

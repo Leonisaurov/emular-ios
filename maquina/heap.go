@@ -104,11 +104,50 @@ func (m *Maquina) reservarHeap(n uint32) uint32 {
 	return dir
 }
 
+// registrarBloqueCanario añade un bloque vivo al registro de diagnóstico y
+// mantiene el índice Dir→posición. E6: heapBloques contiene solo bloques vivos,
+// así que el registro deja de crecer con el total histórico de asignaciones.
+func (m *Maquina) registrarBloqueCanario(dir, longitud, lr uint32) {
+	if m.heapIndice == nil {
+		m.heapIndice = make(map[uint32]int)
+	}
+	m.heapIndice[dir] = len(m.heapBloques)
+	m.heapBloques = append(m.heapBloques, BloqueHeap{Dir: dir, Longitud: longitud, LR: lr})
+}
+
+// olvidarBloqueCanario retira un bloque del registro al liberarlo. Quita por
+// intercambio con el último y corrige su índice: O(1) por free, frente a la
+// búsqueda lineal que haría cuadrática una serie de malloc/free. Un puntero
+// ausente (free(NULL), puntero ajeno o bloque sin canario) no hace nada.
+func (m *Maquina) olvidarBloqueCanario(dir uint32) {
+	if m.heapIndice == nil {
+		return
+	}
+	i, ok := m.heapIndice[dir]
+	if !ok || i < 0 || i >= len(m.heapBloques) || m.heapBloques[i].Dir != dir {
+		return
+	}
+	ultimo := len(m.heapBloques) - 1
+	if i != ultimo {
+		m.heapBloques[i] = m.heapBloques[ultimo]
+		m.heapIndice[m.heapBloques[i].Dir] = i
+	}
+	m.heapBloques = m.heapBloques[:ultimo]
+	delete(m.heapIndice, dir)
+}
+
 // liberarHeap marca el bloque como libre. El puntero debe ser exactamente el
 // que devolvió reservarHeap; cualquier otro valor se ignora (free(NULL) y
 // punteros ajenos al heap no tienen efecto, como en C).
 func (m *Maquina) liberarHeap(dir uint32) {
-	if dir == 0 || m.heapEsBump() {
+	if dir == 0 {
+		return
+	}
+	// E6: en modo bump no hay reclamación física, pero el bloque está
+	// conceptualmente liberado: su canario ya no debe vigilarse. Hacerlo aquí
+	// cubre _free/__ZdlPv/__ZdaPv y el realloc del mapa con un solo punto.
+	m.olvidarBloqueCanario(dir)
+	if m.heapEsBump() {
 		return
 	}
 	for i := range m.heapMapa {
@@ -139,6 +178,11 @@ func (m *Maquina) redimensionarHeap(dir, n uint32) uint32 {
 		for k := uint32(0); k < longitud; k++ {
 			m.Memoria.Escribir8(nuevo+k, m.Memoria.Leer8(dir+k))
 		}
+		// E6: el bump no pasa por liberarHeap; el bloque anterior queda
+		// abandonado. Se retira del registro para no vigilar su canario.
+		// El bloque nuevo no se registra: realloc no pasa por la ruta HLE
+		// malloc/calloc que escribe canarios (limitación preexistente, E5).
+		m.olvidarBloqueCanario(dir)
 		return nuevo
 	}
 	longitud := alinearHeap(n)

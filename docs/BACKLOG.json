@@ -5834,12 +5834,25 @@
       "prioridad": 3,
       "dependencias": ["E1-REGRESION-SEGURIDAD"],
       "criterios_aceptacion": ["tope explícito de bytes reales por entrada con io.LimitReader (y decisión documentada del límite), error claro al superarlo, sin panico ni cuelgue", "test de regresion con entrada ZIP que declara poco UncompressedSize64 y descomprime mas (comprimido que expande por encima del tope), mas un test de que la IPA de referencia sigue cargando (34 contenidos, 22 claves, AImagen y Cargar OK)", "gate ./loader ./maquina verde, go vet ./loader y gofmt limpio en lo tocado; diff acotado a loader/* y docs/PLAN-TESTS.md o docs/agents/E.md"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "E",
       "archivos": ["loader/ipa.go", "loader/robustez_test.go", "docs/agents/E.md"],
       "commit_base": "4c1a3aea",
       "evidencia": "E1 lo declaro pendiente: leerEntrada limita UncompressedSize64 declarado pero buf.ReadFrom(lector) no acota los bytes reales descomprimidos (loader/ipa.go:272-286); el critico de E1 lo confirmo como riesgo abierto",
       "proxima_accion": "Acotar bytes reales con io.LimitReader y probar con ZIP que miente el tamano declarado"
+    },
+    {
+      "id": "E3-MEMORIA-SESIONES-LARGAS",
+      "objetivo": "Medir el crecimiento de memoria del emulador en sesiones largas (varias ventanas de ejecución nativa sobre una demo, con runtime.ReadMemStats y GC forzado) y distinguir crecimiento estable (cachés) de fuga real (crecimiento monotónico que no se estabiliza), sin calificar como fuga lo que no se demuestre",
+      "prioridad": 4,
+      "dependencias": ["E1-REGRESION-SEGURIDAD"],
+      "criterios_aceptacion": ["test nativo (sin GPU ni CDP) que ejecute N ventanas largas sobre una demo y registre heap tras GC entre ventanas; criterio explícito de fuga (crecimiento sostenido entre ventanas consecutivas que no tiende a estabilizarse) y de crecimiento estable (se estabiliza o se justifica por cachés)", "si aparece fuga real, se demuestra con los números por ventana y se acota la causa con archivo:linea; si no, se documenta la curva medida y los límites del método", "sin afirmar fuga a partir de una sola ventana ni de runtime.MemStats sin GC; sin tocar producción salvo arreglo mínimo justificado", "gate ./maquina (y el paquete de la demo usada) verde, gofmt limpio; documentación en docs/PLAN-TESTS.md y docs/agents/E.md"],
+      "estado": "EN_CURSO",
+      "responsable": "E",
+      "archivos": ["maquina/*_test.go", "docs/PLAN-TESTS.md", "docs/agents/E.md"],
+      "commit_base": "96bb9148",
+      "evidencia": "E1 completo el fuzzing y la robustez del loader (6 defectos reales arreglados); E2 acoto los bytes reales descomprimidos con LimitReader y tope de 16 MiB por entrada; el alcance original de E1 incluye fugas en sesiones largas sin demostrar",
+      "proxima_accion": "Medir memoria en ventanas largas nativas y clasificar la curva con criterio predeclarado"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

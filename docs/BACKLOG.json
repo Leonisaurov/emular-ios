@@ -5769,7 +5769,7 @@
       "prioridad": 4,
       "dependencias": ["A210-CIENTOVEINTITRES-PASOS-133"],
       "criterios_aceptacion": ["predicado exacto ==134 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado por recuentos", "reconciliación 23/818 y total ==11..==134 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO §8 y del handoff, 0 borrados, 124 términos si la cadena llega a ==134, y ventana de histograma derivada del resumen de la propia corrida (comprobando la posición del 1 contra `cientoVeintiseisPasos=1`), nunca copiada de la sección anterior", "gate ./recompilador ./cpu verde y gofmt limpio"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "7408c8b1",

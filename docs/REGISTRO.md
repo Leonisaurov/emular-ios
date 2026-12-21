@@ -2,6 +2,12 @@
 
 ## Estado actual
 
+- **2026-12-21 (toque web)**: `coordsPuntero` entrega el toque en el espacio de
+  la vista emulada (`motor.dimensionesTrama()`), no en el canvas CSS (320×568);
+  `inclinar` conserva la fracción. Gate nuevo `scripts/cdp-toque-check.mjs`
+  (`ok:true`, 3/3 puntos); `cdp-web-check` sigue `ok` con trama canónica y
+  `cdp-check` `"errores": []`.
+
 - **2026-12-21 (generalización A, cierre de la serie):** serie A cerrada
   **sin abrir A232** con `A_FINAL_HISTOGRAMA` en `recompilador/perfil/main.go`:
   histograma exhaustivo de `lista59`, lista de presencias, reconciliación con
@@ -23200,3 +23206,10 @@
 - Comando: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./recompilador/perfil /data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa 10000000` tres veces (defecto, `A_VENTANA=127,164`, `A_VENTANA=100,130`); `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; `go vet ./recompilador ./recompilador/perfil`; `gofmt -l recompilador/perfil/main.go`.
 - Salida: 145..154 → `ausentes=10/10 pasosVentana=0 siguiente=165 ok=true` exit 0; 127..164 → `38/38 ok=true` exit 0 (29 valores más que A231); 100..130 → `28/31 pasosVentana=354 ok=false` exit 1 (no vacua: 108/120/126). Base preservada: 554 líneas `^A` → 555 (+A_FINAL); `A231_RESUMEN` `7d09107b…`, `A59_CENSO` `886cfa90…`, `A66_TOTAL_CEROS` `08141b0d…`; 568 líneas stdout / 9 stderr. Gate: `ok nucleo/recompilador 1.514s`, `ok nucleo/cpu 0.009s`; vet y gofmt sin salida.
 - Estado: HECHO. Serie A terminada por condición de terminación cumplida; cualquier N futuro se consulta en el histograma o se re-verifica con `A_VENTANA`.
+
+### 2026-12-21 08:45 — Toque web en el espacio de la vista emulada y gate cdp-toque-check
+- Objetivo: que un toque real sobre el teléfono llegue a la app en SUS coordenadas; `coordsPuntero` usaba el tamaño CSS del canvas (320×568) y ningún botón fuera de ese cuadrante podía recibir el clic (el Menu del IPA iPad está en el cuadrante superior derecho de 768×1024).
+- Hecho: `coordsPuntero` (web/arranque.js) calcula la fracción del rect y la multiplica por `motor.dimensionesTrama()` (fallback al canvas si es 0, p. ej. demos sin GL); `inclinar` usa `fraccionX/Y`, así que la inclinación entregada es la misma que antes. Nuevo gate `scripts/cdp-toque-check.mjs`: envuelve `motor.tocar` (solo lectura), hace 3 clics reales en (0.5,0.5), (0.25,0.75) y (0.9,0.1) y exige entregado ≈ fracción×trama (±1,5).
+- Comando: `node scripts/cdp-toque-check.mjs`; `node scripts/cdp-web-check.mjs`; `node scripts/cdp-check.mjs`.
+- Salida: toque-check `"ok": true` con entregado==esperado en los 3 puntos (manic2free, trama 358×247); web-check `"ok": true`, trama canónica `567405AB997D13CF`; cdp-check `"ok": true`, `"errores": []`. Verificado además sobre el IPA iPad con la página en el hub: (0.5,0.5)→(384,512), (0.25,0.75)→(192,768), (0.9,0.1)→(691.2,102.4) sobre 768×1024.
+- Estado: HECHO.

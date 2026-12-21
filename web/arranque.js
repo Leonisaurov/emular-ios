@@ -947,27 +947,39 @@
     var tocando = false;
     var jugando = false;
     if (marco) {
+      // Coordenadas del puntero. La inclinación usa la fracción del canvas
+      // visible (0..1), pero el toque que se entrega a la app debe ir en el
+      // espacio de la vista emulada (dimensiones de la trama HLE: 768×1024 en
+      // el iPad), no en el tamaño CSS del canvas (320×568): enviar 320×568 a
+      // una vista de 768×1024 desplaza el toque al cuadrante inferior
+      // izquierdo y ningún botón de la app recibe el clic.
       function coordsPuntero(evento) {
         var rect = marco.getBoundingClientRect();
-        var escala = Math.min(rect.width / marco.width, rect.height / marco.height);
-        if (!escala) return null;
-        var ancho = marco.width * escala;
-        var alto = marco.height * escala;
-        var x = (evento.clientX - rect.left - (rect.width - ancho) / 2) / escala;
-        var y = (evento.clientY - rect.top - (rect.height - alto) / 2) / escala;
+        if (!rect.width || !rect.height) return null;
+        var fx = Math.max(0, Math.min(1, (evento.clientX - rect.left) / rect.width));
+        var fy = Math.max(0, Math.min(1, (evento.clientY - rect.top) / rect.height));
+        var anchoApp = marco.width;
+        var altoApp = marco.height;
+        try {
+          var dim = motor && typeof motor.dimensionesTrama === "function"
+            ? JSON.parse(motor.dimensionesTrama()) : null;
+          if (dim && dim.ancho > 0 && dim.alto > 0) { anchoApp = dim.ancho; altoApp = dim.alto; }
+        } catch (e) { /* se conserva el tamaño del canvas */ }
         return {
-          x: Math.max(0, Math.min(marco.width - 1, x)),
-          y: Math.max(0, Math.min(marco.height - 1, y)),
-          porcentajeX: ((x / marco.width) * 100),
-          porcentajeY: ((y / marco.height) * 100)
+          x: Math.max(0, Math.min(anchoApp - 1, fx * anchoApp)),
+          y: Math.max(0, Math.min(altoApp - 1, fy * altoApp)),
+          fraccionX: fx,
+          fraccionY: fy,
+          porcentajeX: fx * 100,
+          porcentajeY: fy * 100
         };
       }
       function inclinar(evento, p) {
         if (!motor || typeof motor.inclinar !== "function") return;
         // El centro es 0 g; los bordes son ±9,8 m/s². La app consume este
         // vector por su callback real de acelerómetro.
-        var gx = ((p.x / marco.width) * 2 - 1) * 9.8;
-        var gy = ((p.y / marco.height) * 2 - 1) * 9.8;
+        var gx = (p.fraccionX * 2 - 1) * 9.8;
+        var gy = (p.fraccionY * 2 - 1) * 9.8;
         var respuesta = motor.inclinar(gx, gy);
         if (typeof respuesta === "string" && respuesta.indexOf("error:") === 0) fallar(respuesta);
       }

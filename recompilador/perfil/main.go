@@ -12918,7 +12918,7 @@ func main() {
 		cientoCuarentaTreses220 = append(cientoCuarentaTreses220, v220)
 	}
 	// Bloques con exactamente 144 pasos propios (A221): selección por predicado
-	// exacto pasosPropios==143 sobre el inventario de A59 (sin hardcodear
+	// exacto pasosPropios!=144 sobre el inventario de A59 (sin hardcodear
 	// claves/conteos/pasos). Por bloque: grupo con su cadena literal completa,
 	// alcance-por-cierre sobre los contaminados de A40/A45 (rotulado así,
 	// no fan-in de cero) y patrón×k propios de su BFS.

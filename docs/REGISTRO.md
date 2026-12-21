@@ -23115,3 +23115,10 @@
 - Comando: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build ./cmd/ipaejecutar ./cmd/engine`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./maquina`; `gofmt -l maquina/jpeg_sio2.go maquina/jpeg_robustez_test.go`.
 - Salida: `ok nucleo/maquina 0.420s`, `ok nucleo/loader 0.064s`; build y vet sin salida; `gofmt=0`.
 - Estado: HECHO (E12). Siguiente vía: A223 (==146) en curso; frentes E/V sin pendientes.
+
+### 2026-12-21 14:15 — A223 integrada (ausencia de ==146); A224 asignada
+- Objetivo: integrar A223 tras cerrar las dos condiciones de la crítica.
+- Hecho: **A223 integrada** (`b0d8ce31`..`8042be83`, aditivo 80+169+170, 0 borrados) en `main`. El crítico **APROBÓ CON CONDICIONES** (agotó llamadas): confirmó con corrida propia el predicado `!=146` y comentario correcto, ausencia 0/0, 559+9, controles, sumas **26/1172** y 23/818, 136 términos, ventana `137..146` toda a cero con 126=1, 4 hashes (`dbfc0c60…`/`886cfa90…`/`08141b0d…`/`9ffc9f5c…`), 0 borrados, A222 intacta y `gofmt` limpio; dejó pendientes gate y segunda corrida. **Condiciones cerradas por mí**: (1) gate en worktree `1.059s`/`0.010s` y en destino `0.946s`/`0.010s`; (2) sobre `~/Develop/.tmp/a223-moGR4e/salida{1,2}`: **559/559 líneas, 116 crudas distintas, 0 normalizadas**, stderr idéntico, `A223_RESUMEN` idéntico en crudo (`dbfc0c60…`); (3) cadenas 136/136 con suma 26/1172, prefijo de 135 términos idéntico a A222 y último ==146 = 0/0. Creada **A224** (==147).
+- Comando: `git cherry-pick c7d48257 99369dee 15c14215`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; script de normalización y parseo sobre `~/Develop/.tmp/a223-moGR4e/`.
+- Salida: gate `ok nucleo/recompilador 0.946s`, `ok nucleo/cpu 0.010s`; `lineas 559 559 crudo distintas 116 norm distintas 0 stderr igual True`; `resumen igual crudo True sha dbfc0c60ba1b710e`; `a223 n 136 136 suma 26 1172 prefix c/p True True last 0 0`.
+- Estado: HECHO (A223). Siguiente vía: A224 en curso; frentes E/V sin pendientes.

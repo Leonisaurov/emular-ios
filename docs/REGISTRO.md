@@ -2,6 +2,13 @@
 
 ## Estado actual
 
+- **2026-12-21 (generalización A, cierre de la serie):** serie A cerrada
+  **sin abrir A232** con `A_FINAL_HISTOGRAMA` en `recompilador/perfil/main.go`:
+  histograma exhaustivo de `lista59`, lista de presencias, reconciliación con
+  A67 (23/818) y ventana parametrizable `A_VENTANA=desde,hasta`. Medido:
+  145..154 → 10/10 ok; 127..164 → 38/38 ok; 100..130 → 28/31 falla (no vacua).
+  Detalle: entrada de 08:25, `DISENO-A1.md` §9 y `docs/agents/A.md`.
+
 - **Cierre de sesión 2026-12-21 (instrucción del usuario de parar):** todo el
   backlog está `INTEGRADA` (0 tareas EN_CURSO/PENDIENTE); `main` en el commit
   siguiente a `c647247c` con árbol limpio; serie A con ausencias medidas de
@@ -23186,3 +23193,10 @@
 - Comando: `git cherry-pick 2258266c 1c61b143 a292da75`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; actualización de `docs/BACKLOG.json` y `docs/REGISTRO.md`.
 - Salida: tres commits aplicados (`272929d1`, `bb344dfc`, `c647247c`); gate `ok nucleo/recompilador 1.719s`, `ok nucleo/cpu 0.015s`.
 - Estado: HECHO (A231). Siguiente vía: ninguna abierta; reanudación en A232 (==155) solo si el usuario lo pide.
+
+### 2026-12-21 08:25 — Serie A cerrada por generalización: A_FINAL_HISTOGRAMA y ventana parametrizable (sin A232)
+- Objetivo: no abrir A232; determinar qué demuestra la serie, su utilidad y su condición de terminación, y generalizar las comprobaciones individuales de ausencia preservando la evidencia.
+- Hecho: **A_FIN-HISTOGRAMA** añadido en `recompilador/perfil/main.go` como bloque nuevo tras A231 (0 líneas previas modificadas): `A_FINAL_HISTOGRAMA` calcula el histograma exhaustivo de `lista59`, imprime todas las `presencias` con conteo, el total ≥11 (54 bloques / 1.663.597 pasos), reconcilia el rango [11-100] con A67 (`conteos67[2]`/`pasosRangos67[2]` = 23/818) y comprueba la ventana parametrizable `A_VENTANA=desde,hasta` (por defecto 145..154): `ausentes==total` y pasos 0. Si falla imprime `A_FINAL_FALLO` y sale con 1. Documentado en `recompilador/DISENO-A1.md` §9 y `docs/agents/A.md`; tarea `A-FIN-HISTOGRAMA` INTEGRADA en el backlog. **Serie A cerrada: no se abre A232.**
+- Comando: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./recompilador/perfil /data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa 10000000` tres veces (defecto, `A_VENTANA=127,164`, `A_VENTANA=100,130`); `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; `go vet ./recompilador ./recompilador/perfil`; `gofmt -l recompilador/perfil/main.go`.
+- Salida: 145..154 → `ausentes=10/10 pasosVentana=0 siguiente=165 ok=true` exit 0; 127..164 → `38/38 ok=true` exit 0 (29 valores más que A231); 100..130 → `28/31 pasosVentana=354 ok=false` exit 1 (no vacua: 108/120/126). Base preservada: 554 líneas `^A` → 555 (+A_FINAL); `A231_RESUMEN` `7d09107b…`, `A59_CENSO` `886cfa90…`, `A66_TOTAL_CEROS` `08141b0d…`; 568 líneas stdout / 9 stderr. Gate: `ok nucleo/recompilador 1.514s`, `ok nucleo/cpu 0.009s`; vet y gofmt sin salida.
+- Estado: HECHO. Serie A terminada por condición de terminación cumplida; cualquier N futuro se consulta en el histograma o se re-verifica con `A_VENTANA`.

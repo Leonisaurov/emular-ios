@@ -15213,5 +15213,69 @@ func main() {
 			sumaPasosBloques134+sumaPasosBloques135+sumaPasosBloques136+sumaPasosBloques137+sumaPasosBloques138+sumaPasosBloques139+sumaPasosBloques140+sumaPasosBloques141+sumaPasosBloques142+sumaPasosBloques143+sumaPasosBloques144+sumaPasosBloques145+sumaPasosBloques146+sumaPasosBloques147+sumaPasosBloques148+sumaPasosBloques149+sumaPasosBloques150+sumaPasosBloques151+sumaPasosBloques152+sumaPasosBloques153+sumaPasosBloques154+sumaPasosBloques155+sumaPasosBloques156+sumaPasosBloques157+sumaPasosBloques158+sumaPasosBloques159+sumaPasosBloques160+sumaPasosBloques161+sumaPasosBloques162+sumaPasosBloques163+sumaPasosBloques164+sumaPasosBloques165+sumaPasosBloques166+sumaPasosBloques167+sumaPasosBloques168+sumaPasosBloques169+
 			sumaPasosBloques170+sumaPasosBloques171+sumaPasosBloques172+sumaPasosBloques173+sumaPasosBloques174+sumaPasosBloques175+sumaPasosBloques176+sumaPasosBloques177+sumaPasosBloques178+sumaPasosBloques179+sumaPasosBloques180+sumaPasosBloques181+sumaPasosBloques182+sumaPasosBloques183+sumaPasosBloques184+sumaPasosBloques185+sumaPasosBloques186+sumaPasosBloques187+sumaPasosBloques188+sumaPasosBloques189+sumaPasosBloques190+sumaPasosBloques191+sumaPasosBloques192+sumaPasosBloques193+sumaPasosBloques194+sumaPasosBloques195+sumaPasosBloques196+sumaPasosBloques197+sumaPasosBloques198+sumaPasosBloques199+sumaPasosBloques200+sumaPasosBloques201+sumaPasosBloques202+sumaPasosBloques203+sumaPasosBloques204+sumaPasosBloques205+
 			sumaPasosBloques206+sumaPasosBloques207+sumaPasosBloques208+sumaPasosBloques209+sumaPasosBloques210+sumaPasosBloques211+sumaPasosBloques212+sumaPasosBloques213+sumaPasosBloques214+sumaPasosBloques215+sumaPasosBloques217+sumaPasosBloques218+sumaPasosBloques219+sumaPasosBloques220+sumaPasosBloques223+sumaPasosBloques226+sumaPasosBloques227+sumaPasosBloques228+sumaPasosBloques229+sumaPasosBloques230+sumaPasosBloques231 <= pasosRangos67[2])
+	// Cierre de la serie A (generalización; NO se abre A232): A88..A231
+	// enumeran una ausencia por valor de pasos propios. El histograma completo
+	// sobre el MISMO inventario de A59 demuestra todas a la vez: cualquier N
+	// fuera de las presencias impresas tiene conteo 0 por construcción, y la
+	// ventana parametrizable (A_VENTANA=desde,hasta; por defecto 145..154, la
+	// última cubierta por A231) comprueba ausentes==total en una sola línea.
+	histA := map[int]int{}
+	pasosHistA := 0
+	for _, claveA := range lista59 {
+		nA := pasosPorBloque40[claveA]
+		histA[nA]++
+		if nA >= 11 {
+			pasosHistA += nA
+		}
+	}
+	bloquesHistA := 0
+	presenciasA := []int{}
+	for nA, cA := range histA {
+		if nA >= 11 && cA > 0 {
+			bloquesHistA += cA
+			presenciasA = append(presenciasA, nA)
+		}
+	}
+	sort.Ints(presenciasA)
+	// Reconciliación con A67: el subtotal del rango [11-100] debe ser el de A67.
+	bloquesRangoA, pasosRangoA := 0, 0
+	for nA := 11; nA <= 100; nA++ {
+		bloquesRangoA += histA[nA]
+		pasosRangoA += nA * histA[nA]
+	}
+	ventanaDesde, ventanaHasta := 145, 154
+	if sA := os.Getenv("A_VENTANA"); sA != "" {
+		fmt.Sscanf(sA, "%d,%d", &ventanaDesde, &ventanaHasta)
+	}
+	ausentesA, totalVentanaA, pasosVentanaA := 0, 0, 0
+	for nA := ventanaDesde; nA <= ventanaHasta; nA++ {
+		totalVentanaA++
+		if histA[nA] == 0 {
+			ausentesA++
+		}
+		pasosVentanaA += nA * histA[nA]
+	}
+	partesPresA := []string{}
+	for _, nA := range presenciasA {
+		partesPresA = append(partesPresA, fmt.Sprintf("%d:%d", nA, histA[nA]))
+	}
+	siguienteA := 0
+	for _, nA := range presenciasA {
+		if nA > ventanaHasta {
+			siguienteA = nA
+			break
+		}
+	}
+	histOKA := bloquesRangoA == conteos67[2] && pasosRangoA == pasosRangos67[2] &&
+		ausentesA == totalVentanaA && pasosVentanaA == 0
+	fmt.Printf("A_FINAL_HISTOGRAMA bloques=%d pasos=%d presencias=[%s] rango11a100=%d/%d esperado=%d/%d ventana=%d..%d ausentes=%d/%d pasosVentana=%d siguiente=%d ok=%v nota=generalizaA88A231_sinA232\n",
+		bloquesHistA, pasosHistA, strings.Join(partesPresA, ","), bloquesRangoA, pasosRangoA,
+		conteos67[2], pasosRangos67[2], ventanaDesde, ventanaHasta, ausentesA, totalVentanaA, pasosVentanaA, siguienteA, histOKA)
+	if !histOKA {
+		fmt.Printf("A_FINAL_FALLO presencias=[%s] ventana=%d..%d ausentes=%d/%d pasosVentana=%d rango11a100=%d/%d esperado=%d/%d\n",
+			strings.Join(partesPresA, ","), ventanaDesde, ventanaHasta, ausentesA, totalVentanaA, pasosVentanaA,
+			bloquesRangoA, pasosRangoA, conteos67[2], pasosRangos67[2])
+		os.Exit(1)
+	}
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

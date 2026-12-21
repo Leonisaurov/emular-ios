@@ -15124,3 +15124,50 @@ TEX1 →
 son idénticos en las dos corridas sanas.
 
 Gate literal: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` → `ok  	nucleo/recompilador	1.228s` / `ok  	nucleo/cpu	0.010s`.
+
+## 9. Cierre de la serie A: generalización por histograma (2026-12-21)
+
+La serie A88–A231 enumeró una ausencia por valor N: cada tarea filtraba el
+inventario de A59 (`lista59`) por `pasosPorBloque40[clave] == N`, hacía el BFS
+del bloque (si lo había) y emitía un resumen con la cadena ==11..==N. Esa forma
+no tiene condición de terminación propia: siempre existe un N siguiente, y
+tras el primer histograma completo no aporta información nueva.
+
+**Qué demuestra la serie.** Que en el inventario de A59 no hay bloques con
+exactamente N pasos propios para N en la ventana cubierta, salvo las
+presencias ya documentadas por tareas anteriores. El histograma completo
+(`A_FINAL_HISTOGRAMA`) demuestra lo mismo para todo N de una vez, porque se
+calcula sobre el MISMO inventario y es exhaustivo.
+
+**Generalización implementada** (`recompilador/perfil/main.go`, bloque nuevo
+tras A231, sin tocar ninguna línea anterior): `A_FINAL_HISTOGRAMA` imprime
+`presencias` (todas las longitudes con conteo>0), el total de bloques ≥11 con
+sus pasos, la reconciliación con A67 (`rango11a100` frente a
+`conteos67[2]`/`pasosRangos67[2]`) y comprueba la ventana parametrizable
+`A_VENTANA=desde,hasta` (por defecto 145..154, la última de A231):
+`ausentes==total` y pasos de la ventana 0. Si no cuadra imprime
+`A_FINAL_FALLO` y sale con código 1.
+
+**Medido** (3 corridas de 10M pasos, `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M
+go run ./recompilador/perfil …/mm3freeipad.ipa 10000000`):
+
+- ventana por defecto 145..154: `ausentes=10/10 pasosVentana=0 ok=true`, exit 0:
+  `A_FINAL_HISTOGRAMA bloques=54 pasos=1663597 presencias=[…] rango11a100=23/818 esperado=23/818 ventana=145..154 ausentes=10/10 pasosVentana=0 siguiente=165 ok=true nota=generalizaA88A231_sinA232`
+- `A_VENTANA=127,164`: `ausentes=38/38 pasosVentana=0 ok=true`, exit 0 —
+  29 valores más allá de A231 (hasta el 164) resueltos sin abrir tarea.
+- `A_VENTANA=100,130`: `ausentes=28/31 pasosVentana=354 ok=false`, exit 1 —
+  la comprobación no es vacua: detecta las presencias 108, 120 y 126.
+
+**Condición de terminación: cumplida.** Cualquier N futuro se responde
+consultando el histograma impreso o re-verificando con `A_VENTANA`, sin una
+tarea por valor. **No se abre A232.** La evidencia anterior no se toca: las
+567 líneas de la salida base siguen presentes (la única línea nueva es
+`A_FINAL_HISTOGRAMA`; 554 líneas empiezan por `A` en la base y 555 en la
+nueva), `A231_RESUMEN` conserva su sha256 `7d09107b35a2ac56…`, `A59_CENSO`
+`886cfa90…` y `A66_TOTAL_CEROS` `08141b0d…`, y la salida sigue siendo
+determinista: 568 líneas de stdout y 9 de stderr.
+
+**Utilidad actual de la serie**: el espectro de longitudes de bloque del
+subconjunto queda fijado como dato de referencia para la cobertura de D5
+(54 bloques ≥11 con 1.663.597 pasos). Nada de eso decide D5; la decisión sigue
+siendo del usuario.

@@ -15685,3 +15685,27 @@ TEX1 →
 son idénticos en las dos corridas sanas.
 
 Gate literal: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` → `ok  	nucleo/recompilador	1.228s` / `ok  	nucleo/cpu	0.010s`.
+
+## Cierre de la serie A (2026-12-21): generalización por histograma, sin A232
+
+- **Encargo**: no abrir A232; determinar qué demuestra la serie, su utilidad
+  actual y su condición de terminación, y generalizar las comprobaciones
+  individuales de ausencia si es posible preservando toda la evidencia.
+- **Hecho**: `A_FINAL_HISTOGRAMA` en `recompilador/perfil/main.go` (bloque
+  nuevo tras A231; ninguna línea previa modificada): histograma exhaustivo de
+  `lista59`, lista de `presencias`, total ≥11 (54 bloques / 1.663.597 pasos),
+  reconciliación con A67 (23/818) y ventana parametrizable
+  `A_VENTANA=desde,hasta` (por defecto 145..154) exigiendo `ausentes==total` y
+  pasos 0; si falla, `A_FINAL_FALLO` y exit 1.
+- **Medido**: 145..154 → 10/10, ok=true, exit 0; `A_VENTANA=127,164` → 38/38,
+  ok=true, exit 0 (29 valores más que A231); `A_VENTANA=100,130` → 28/31,
+  pasosVentana=354, ok=false, exit 1 (no vacua: 108/120/126).
+- **Determinismo**: 568 líneas stdout / 9 stderr; `A231_RESUMEN`
+  `7d09107b…`, `A59_CENSO` `886cfa90…`, `A66_TOTAL_CEROS` `08141b0d…`
+  intactos; base preservada (554 líneas `^A` → 555 = +A_FINAL).
+- **Condición de terminación: cumplida**. No se abre A232: cualquier N se
+  consulta en el histograma o se re-verifica con `A_VENTANA`.
+- **Gate**: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1
+  ./recompilador ./cpu` → `ok nucleo/recompilador 1.514s` / `ok nucleo/cpu
+  0.009s`; `go vet ./recompilador ./recompilador/perfil` sin salida;
+  `gofmt -l recompilador/perfil/main.go` sin salida.

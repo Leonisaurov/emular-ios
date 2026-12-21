@@ -7725,6 +7725,25 @@
       "commit_base": "da19a0a",
       "evidencia": "Integrada en main (f8c1f2ec, cc5e3222, 4c1a3aea) tras critica APROBAR: 7 targets de fuzz en loader/fuzz_test.go y 11 tests de regresion; 6 defectos reales corregidos en loader/ipa.go (desborde makeslice, offset negativo, pila por ciclos, cuelgue exponencial con 255 refs, cuelgue cuadratico XML, desborde pos+1) con la IPA de referencia todavia parseando (34 contenidos, 22 claves, AImagen y Cargar OK); zip slip inocuo (no escribe a disco) fijado por test; diff solo loader/* + docs",
       "proxima_accion": "Activo con A213: fuzzing acotado y robustez de loader (Mach-O/ZIP/IPA) en rama/worktree dedicado; defectos hallados se reportan para nuevas tareas"
+    },
+    {
+      "id": "A-FIN-HISTOGRAMA",
+      "objetivo": "Cerrar la serie A sin abrir A232: sustituir la enumeración de una ausencia por valor de pasos propios (A88..A231) por una comprobación única del histograma completo del inventario de A59, parametrizable por ventana, que demuestre todas las ausencias de una vez preservando la evidencia anterior",
+      "prioridad": 2,
+      "dependencias": ["A231-CIENTOCINCUENTAYCUATRO-PASOS-154"],
+      "criterios_aceptacion": [
+        "una sola línea A_FINAL_HISTOGRAMA con el histograma exhaustivo (presencias), total de bloques/pasos >=11 y reconciliación con A67 (23/818), sin tocar las líneas A88..A231",
+        "ventana parametrizable A_VENTANA=desde,hasta (por defecto 145..154): ausentes==total y pasos de ventana 0; fallo => A_FINAL_FALLO y exit 1",
+        "no vacua: una ventana que contiene presencias (100..130) debe fallar; 127..164 debe pasar (29 valores más que A231)",
+        "determinismo y evidencia previa intactos: A231_RESUMEN/A59_CENSO/A66_TOTAL_CEROS con sus sha256; 568 líneas stdout y 9 stderr",
+        "condición de terminación documentada: cualquier N se consulta en el histograma o se re-verifica con A_VENTANA; no se abre A232"
+      ],
+      "estado": "INTEGRADA",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/main.go", "recompilador/DISENO-A1.md", "docs/agents/A.md"],
+      "commit_base": "460852ea",
+      "evidencia": "A_FINAL_HISTOGRAMA implementado tras A231 (0 líneas previas modificadas). Medido en 3 corridas de 10M pasos: 145..154 => ausentes=10/10 pasosVentana=0 ok=true exit 0; A_VENTANA=127,164 => 38/38 ok=true exit 0; A_VENTANA=100,130 => 28/31 pasosVentana=354 ok=false exit 1. Histograma: 54 bloques >=11 con 1.663.597 pasos; presencias 11,12,13,14,16,18x2,19,20,26,27x2,28x3,36,54,60,63,65,70,75,90,108,120,126,165,195,208,220,256,296,308,408,576,600,1529,1792,1867,1946,2520,3356,6570,8418,10899,11560,18030,22965,26088,36744,41337,45930,540290,877352; rango [11-100] 23/818 como A67. Salida base preservada: 554 líneas ^A => 555 (+A_FINAL); A231_RESUMEN 7d09107b…, A59_CENSO 886cfa90…, A66_TOTAL_CEROS 08141b0d…; 568 stdout / 9 stderr. Gate: ok nucleo/recompilador 1.514s / ok nucleo/cpu 0.009s; vet y gofmt limpios.",
+      "proxima_accion": "Serie A cerrada; no abrir A232. Reanudar solo si el usuario pide re-verificar una ventana concreta (A_VENTANA=desde,hasta)"
     }
   ]
 }

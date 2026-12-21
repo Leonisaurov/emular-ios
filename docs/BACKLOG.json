@@ -5925,12 +5925,25 @@
       "prioridad": 4,
       "dependencias": ["A216-CIENTOVEINTINUEVE-PASOS-139"],
       "criterios_aceptacion": ["predicado exacto ==140 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==140 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO y del handoff, 0 borrados, 130 términos si la cadena llega a ==140, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "f7c6bf6c",
       "evidencia": "A216 integrada (ausencia de 139, 129 términos = 26/1172, ventana derivada 131..139 toda a cero con el último 1 comprobado en ==126; crítica APROBAR sin condiciones con hashes reproducidos)",
       "proxima_accion": "Emitir las claves con pasosPropios==140 (o ausencia) y reconciliar la cadena hasta ==140"
+    },
+    {
+      "id": "A218-CIENTOCUARENTAYUNO-PASOS-141",
+      "objetivo": "Bloques con exactamente 141 pasos propios: claves con pasosPropios==141 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-140",
+      "prioridad": 4,
+      "dependencias": ["A217-CIENTOCUARENTA-PASOS-140"],
+      "criterios_aceptacion": ["predicado exacto ==141 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==141 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO y del handoff, 0 borrados, 131 términos si la cadena llega a ==141, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio; convención de hash explícita (sha256 con newline, como grep|sha256sum)"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "37e07d6a",
+      "evidencia": "A217 integrada (ausencia de 140, 130 términos = 26/1172, ventana derivada 132..140 toda a cero con el último 1 comprobado en ==126; crítica APROBAR sin condiciones con hashes reproducidos)",
+      "proxima_accion": "Emitir las claves con pasosPropios==141 (o ausencia) y reconciliar la cadena hasta ==141"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

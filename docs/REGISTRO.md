@@ -22989,3 +22989,10 @@
 - Comando: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_HEAP_CANARIO=1 go test -count=1 -p 1 -run '^TestCanarioHeap' ./maquina`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build ./cmd/ipaejecutar ./cmd/engine`; `gofmt -l maquina/dyld.go maquina/heap_canario_solape_test.go`; `git commit` de prosa.
 - Salida: `ok nucleo/maquina 0.548s`; `ok nucleo/maquina 0.002s`; build sin salida; `gofmt=0`; post-corrección `ok nucleo/maquina 0.432s`.
 - Estado: HECHO (E5). Siguiente vía: E6 en curso; A217 (==140) en curso.
+
+### 2026-12-21 06:20 — A217 integrada (ausencia de ==140); A218 asignada
+- Objetivo: integrar A217 tras crítica APROBAR sin condiciones.
+- Hecho: cherry-pick `970cf543`+`10733815`+`ad8ce953` (aditivo 80+141+141, 0 borrados) → `main` (`91c49899`..`37e07d6a`). Resultado: **ausencia medida de ==140** (553+9 líneas, controles intactos, sin bloque), reconciliación 23/818 y 26/1172 en **130 términos**, ventana derivada `132..140` toda a cero con el último 1 comprobado en ==126. El crítico **APROBÓ sin condiciones**: corrida propia (553/9, histograma 126=1 y 127–140=0), ventana derivada, 130 términos/etiquetas en ambos documentos, tres hashes reproducidos con la convención declarada (`db51d9b2…`, `e5cfc73d…`, `9ffc9f5c…`), 0 borrados/secciones al final y gate verde. Tres puntos `incierto` no bloqueantes (segunda corrida no repetida por presupuesto, frase «sin heredar la ventana de A216» que alude a no heredar datos, 23/818 no recomputado por él; `818+108+120+126=1172` sí cuadra). Gate en destino `0.979s/0.009s`. Creada A218 (==141).
+- Comando: `git cherry-pick 970cf543 10733815 ad8ce953`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: tres commits aplicados; `ok nucleo/recompilador 0.979s`, `ok nucleo/cpu 0.009s`.
+- Estado: HECHO. Siguiente vía: A218 en curso; E6 en curso.

@@ -236,6 +236,7 @@ var (
 	// sirve para probar el mapeo medido sin que los rebotes lo contaminen.
 	autoguiaThetaFijo bool
 	autoguiaThetaGrad float64
+	autoguiaVMax      float64 = 3
 	teleportOn        bool
 	teleportPaso      uint64
 	teleportX         float32
@@ -277,6 +278,7 @@ var (
 	alertaClickHecho  bool
 	acelSecuencia     []acelEnPaso
 	accionesProg      []accionEnPaso
+	toquesProg        []toqueEnPaso
 	trazaPC           uint32
 	trazaN            int = 400
 	trazaRestante     int
@@ -321,6 +323,16 @@ type acelEnPaso struct {
 // (IOS_ACCIONES="paso:selector;paso:selector").
 type accionEnPaso struct {
 	paso int
+	sel  string
+}
+
+// toqueEnPaso es un toque programado en un paso concreto
+// (IOS_TOQUES="paso:x,y[:inicio|movimiento];..."). Sin selector se entrega
+// touchesEnded, igual que IOS_TOUCH; "inicio"/"movimiento" permiten encadenar
+// una pulsación sostenida (began → moved) sobre la misma coordenada o no.
+type toqueEnPaso struct {
+	paso int
+	x, y float32
 	sel  string
 }
 
@@ -499,6 +511,37 @@ func init() {
 			}
 		}
 	}
+	if s := os.Getenv("IOS_TOQUES"); s != "" {
+		// "paso:x,y[:inicio|movimiento];...": secuencia de toques para flujos de
+		// UI que necesitan más de un punto (p. ej. abrir menú y pulsar opción).
+		for _, trozo := range strings.Split(s, ";") {
+			trozo = strings.TrimSpace(trozo)
+			if trozo == "" {
+				continue
+			}
+			var e toqueEnPaso
+			resto := trozo
+			if k := strings.IndexByte(resto, ':'); k > 0 {
+				if _, err := fmt.Sscanf(resto[:k], "%d", &e.paso); err != nil {
+					continue
+				}
+				resto = resto[k+1:]
+			} else {
+				continue
+			}
+			e.sel = "ended"
+			if k := strings.LastIndexByte(resto, ':'); k >= 0 {
+				e.sel = resto[k+1:]
+				resto = resto[:k]
+			}
+			var x, y float64
+			if _, err := fmt.Sscanf(resto, "%f,%f", &x, &y); err != nil {
+				continue
+			}
+			e.x, e.y = float32(x), float32(y)
+			toquesProg = append(toquesProg, e)
+		}
+	}
 	if s := os.Getenv("IOS_ACCIONES"); s != "" {
 		// "paso:selector;…": acciones del delegate en pasos concretos, para
 		// encadenar p. ej. calibclick: y después closemenu: (despausar).
@@ -670,6 +713,13 @@ func init() {
 			autoguiaThetaFijo = true
 			autoguiaThetaGrad = v
 			autoguiaTheta = v * math.Pi / 180
+		}
+	}
+	if s := os.Getenv("IOS_AUTOGUIA_VMAX"); s != "" {
+		// Tope de la velocidad deseada del piloto (por defecto 3): un valor
+		// mayor permite alcanzar el anillo de puertas del hub.
+		if v, err := strconv.ParseFloat(s, 64); err == nil && v > 0 {
+			autoguiaVMax = v
 		}
 	}
 	if s := os.Getenv("IOS_TELEPORT"); s != "" {
@@ -997,7 +1047,7 @@ func main() {
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
 		os.Getenv("IOS_WATCH_97E") != "" || os.Getenv("IOS_ZERO_PAD") != "" || os.Getenv("IOS_WATCH_PAD") != "" || os.Getenv("IOS_GRAV_DUMP") != "" ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || len(toquesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -1536,7 +1586,7 @@ func main() {
 					} else {
 						// Velocidad deseada hacia el objetivo, acotada y frenando
 						// al acercarse para no pasarse de largo.
-						velDes := math.Min(dist*0.1, 3)
+						velDes := math.Min(dist*0.1, autoguiaVMax)
 						if dist < 15 {
 							// Muy cerca: velocidad deseada nula. Frenar dentro de la
 							// ventana deja la bola quieta varios cuadros y la puerta
@@ -2255,6 +2305,20 @@ func main() {
 				} else {
 					_ = m.EnviarToque(tocX, tocY)
 				}
+			}
+			if len(toquesProg) > 0 && i == toquesProg[0].paso {
+				e := toquesProg[0]
+				toquesProg = toquesProg[1:]
+				var err error
+				switch e.sel {
+				case "inicio":
+					err = m.EnviarToqueInicio(e.x, e.y)
+				case "movimiento":
+					err = m.EnviarToqueMovimiento(e.x, e.y)
+				default:
+					err = m.EnviarToque(e.x, e.y)
+				}
+				fmt.Printf("TOQUEPROG paso=%d sel=%s x=%v y=%v err=%v\n", i, e.sel, e.x, e.y, err)
 			}
 			if watch97eActivo && !watch97eArmada && pc == 0x6C97E {
 				// La dirección del cuerpo varía entre corridas: se arma el
@@ -3411,7 +3475,9 @@ func main() {
 			"_vel_offset", "_calibmode", "_throttle", "_speed", "_ballx", "_bally",
 			"_use_thumb_pad", "_thumb_pad_x", "_thumb_pad_y",
 			"_thumb_pad_vel_accel", "_thumb_pad_turn_accel", "_in_reverse",
-			"_orientation",
+			"_orientation", "_target_fps", "_frame_rate_multiplier",
+			"_level_time", "_time_at_level_load", "_time_at_ball_to_start",
+			"_get_last_timer", "_paused", "_par", "_best", "_final_time",
 			"_ZZ14update_physicsvE19regulated_vel_accel",
 			"_ZZ14update_physicsvE20regulated_turn_accel",
 			"_ZZ14update_physicsvE9old_x_dir",

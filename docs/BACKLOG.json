@@ -5808,12 +5808,25 @@
       "prioridad": 4,
       "dependencias": ["A212-CIENTOVEINTICINCO-PASOS-135"],
       "criterios_aceptacion": ["predicado exacto ==136 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==136 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO y del handoff, 0 borrados, 126 términos si la cadena llega a ==136, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "2c19c4e4",
       "evidencia": "A212 integrada (ausencia de 135, 125 términos = 26/1172, ventana derivada 127..135 toda a cero con el 1 comprobado en ==126, determinismo 548/548 con 0 diferencias tras normalizar, gate verde)",
       "proxima_accion": "Emitir las claves con pasosPropios==136 (o ausencia) y reconciliar la cadena hasta ==136"
+    },
+    {
+      "id": "A214-CIENTOVEINTISIETE-PASOS-137",
+      "objetivo": "Bloques con exactamente 137 pasos propios: claves con pasosPropios==137 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-136",
+      "prioridad": 4,
+      "dependencias": ["A213-CIENTOVEINTISEIS-PASOS-136"],
+      "criterios_aceptacion": ["predicado exacto ==137 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado", "reconciliación 23/818 y total ==11..==137 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO y del handoff, 0 borrados, 127 términos si la cadena llega a ==137, ventana derivada del resumen y no copiada", "gate ./recompilador ./cpu verde y gofmt limpio"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "910f4060",
+      "evidencia": "A213 integrada (ausencia de 136, 126 términos = 26/1172, ventana derivada 128..136 toda a cero con el último 1 comprobado en ==126, determinismo 549/549 con 0 diferencias, gate verde)",
+      "proxima_accion": "Emitir las claves con pasosPropios==137 (o ausencia) y reconciliar la cadena hasta ==137"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

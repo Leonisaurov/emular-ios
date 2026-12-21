@@ -22926,3 +22926,10 @@
 - Comando: `git cherry-pick eb9d3145 d9984eed bb5040b5`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; script de normalización sobre `~/Develop/.tmp/a212.1NPwxj/salida{1,2}.txt`; script de términos y hash sobre la misma corrida.
 - Salida: gate `ok nucleo/recompilador 1.055s`, `ok nucleo/cpu 0.015s`; `lineas 548 548 distintas 0`, `stderr iguales True`, `resumen igual crudo True`, `hash censo+A66 e5cfc73d6ba32487`; `terminos [125,125] sumas [26,1172]` en ambos.
 - Estado: HECHO. Siguiente vía: A213 (==136) y E1 en curso.
+
+### 2026-12-21 02:55 — A213 integrada (ausencia de ==136); A214 asignada
+- Objetivo: integrar A213 tras cerrar las tres condiciones de verificación del crítico.
+- Hecho: cherry-pick `fe070f30`+`5663207f`+`1e424dde` (aditivo 80+135+147, 0 borrados) → `main` (`4746a153`..`910f4060`). Resultado: **ausencia medida de ==136** (549+9 líneas, controles intactos, sin bloque), reconciliación 23/818 y 26/1172 en **126 términos**, y **ventana derivada** `128..136 = 0/0/0/0/0/0/0/0/0` con el último 1 comprobado en ==126 (dos posiciones antes). Condiciones cerradas por mí: (1) diff del worktree solo adiciones con 0 borrados, A213 última sección, A212 intacta y sin frase heredada; (2) **126 términos = 26 y 1172** en ambos documentos; (3) determinismo sobre las dos corridas del builder (`a213-RN9zj0/out{1,2}.txt`): **549/549 líneas, 0 distintas tras normalizar**, stderr y resumen idénticos en crudo y hash `e5cfc73d…`; `gofmt` limpio y gate en destino verde (`0.978s/0.010s`). Creada A214 (==137).
+- Comando: `git cherry-pick fe070f30 5663207f 1e424dde`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; normalización y conteos sobre `~/Develop/.tmp/a213-RN9zj0/`.
+- Salida: gate `ok nucleo/recompilador 0.978s`, `ok nucleo/cpu 0.010s`; `lineas 549 549 distintas 0`; `terminos [126, 126] sumas [26, 1172]`; `hash censo+a66 e5cfc73d6ba32487`.
+- Estado: HECHO. Siguiente vía: A214 en curso; crítica de E1 en curso.

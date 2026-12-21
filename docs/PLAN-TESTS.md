@@ -456,3 +456,24 @@ arreglado y se propone como tarea separada: contar bytes durante `ReadFrom`
 con un `io.LimitReader`/`limitedWriter` y devolver `ErrIPANoValido` al
 superar el límite. No se confunde con un defecto confirmado: es una
 limitación de diseño del límite actual.
+
+**Resuelto en E2 (2026-12-21), ver §10.5:** el tope real ya se aplica con
+`io.LimitReader`; el párrafo anterior se conserva como registro histórico de
+E1.
+
+### 10.5 E2 — tope a los bytes reales descomprimidos
+
+`leerEntrada` (`loader/ipa.go:285`) limita ahora los bytes **reales** con
+`io.LimitReader(lector, limiteEntradaIPA+1)` y comprueba la longitud leída,
+además del tamaño declarado. `limiteEntradaIPA = 16 << 20` (`loader/ipa.go:280`):
+la entrada real más grande de las IPA de referencia mide 2.653.904 bytes,
+así que 16 MiB dejan >6x de holgura y sustituyen al antiguo tope declarado de
+64 MiB. Al superarse se devuelve `ErrIPANoValido`, sin pánico ni expansión.
+
+Regresiones nuevas en `loader/robustez_test.go`: entrada de 4 KiB aceptada
+(`:253`), entrada de 16 MiB+1 rechazada (`:267`), ZIP que declara 1 MiB y
+descomprime 16 MiB+1 rechazado (`:284`) y `LeerIPA` con Mach-O rellenado
+rechazado sin pánico ni cuelgue (`:307`). La IPA real `mm3freeipad.ipa` sigue
+dando 34 contenidos y 22 claves Info, con `LeerIPA`, `AImagen` y
+`Cargador.Cargar` correctos. Detalle, salidas literales y gate en
+`docs/agents/E.md` §«E2».

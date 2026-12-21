@@ -106,3 +106,100 @@ requiere decidir el límite correcto antes de tocarlo.
   Siguiente vía concreta si se quiere cerrar esa propuesta: medir primero con
   un ZIP de tamaño declarado pequeño y contenido expandido, decidir el tope y
   añadir un test con `io.LimitReader`.
+
+## E2 — tope a los bytes reales descomprimidos (2026-12-21)
+
+- Objetivo: cerrar la propuesta de E1. `leerEntrada` (`loader/ipa.go:285`)
+  comprobaba sólo `UncompressedSize64`, el valor **declarado** por el ZIP;
+  ahora se acota también el flujo realmente descomprimido.
+- Commit propio: `9eb3a5d3` (`loader: acotar bytes reales descomprimidos por
+  entrada a 16 MiB (E2)`). Sin push. Sin tocar `docs/BACKLOG.json` ni
+  `docs/REGISTRO.md`. Sin CDP, sin procesos en segundo plano.
+
+### Medición y límite elegido
+
+Comando (sólo lectura, Python `zipfile`) y salida literal:
+
+```
+python3 -c "... zipfile ... mm3freeipad.ipa ..."
+entradas: 36
+top 10 por tamano descomprimido:
+     1238976  Payload/mm3freeipad.app/mm3freeipad
+      262188  Payload/mm3freeipad.app/default16x16.tga
+      ...
+suma descomprimido: 4634012
+maximo: 1238976
+```
+
+Las tres IPA de `web/ipa-ref/` miden: `mm3freeipad.ipa` 1.238.976 bytes
+máximo, `manic2free.ipa` 2.653.904 bytes máximo, `manic2free-204.ipa`
+887.680 bytes máximo. `limiteEntradaIPA = 16 << 20` (`loader/ipa.go:280`)
+admite la entrada real más grande con >6x de holgura y baja el tope anterior
+de 64 MiB (que se aplicaba sólo sobre lo declarado) a 16 MiB, tanto para el
+valor declarado como para los bytes leídos.
+
+Nota sobre el toolchain: el `checksumReader` de `archive/zip` de Go 1.27
+(`$GOROOT/src/archive/zip/reader.go:294-309`) ya devuelve `ErrFormat` cuando
+los bytes reales superan el declarado, por lo que un ZIP que declara 1 MiB y
+expande 16 MiB+1 es rechazado por Go. El arreglo no depende de ese detalle
+interno: `io.LimitReader` (`loader/ipa.go:298`) impone un tope explícito de
+16 MiB+1 y la comprobación de `buf.Len()` (`loader/ipa.go:301`) devuelve
+`ErrIPANoValido` con mensaje claro; ni pánico ni memoria desbocada.
+
+### Tests nuevos (`loader/robustez_test.go`)
+
+- `zipConTamanoDeclarado` (`:231`) reescribe el campo de tamaño sin comprimir
+  del directorio central (`PK\x01\x02`, offset 24).
+- `TestRobustezEntradaDentroDelTope` (`:253`): 4 KiB se aceptan intactos.
+- `TestRobustezEntradaSobreElTope` (`:267`): 16 MiB+1 declarados honestamente
+  se rechazan con `ErrIPANoValido`.
+- `TestRobustezEntradaQueMienteTamano` (`:284`): declara 1 MiB y descomprime
+  16 MiB+1; comprueba que el ZIP miente, que `leerEntrada` devuelve error, que
+  no devuelve bytes y que no tarda más de 2 s.
+- `TestRobustezIPAConEntradaExpandida` (`:307`): Mach-O válido con relleno
+  compresible por encima del tope; `LeerIPA` devuelve `ErrIPANoValido` sin
+  pánico ni cuelgue.
+
+Salida literal (`go test -count=1 -v -run
+'TestRobustez(Entrada|IPAConEntradaExpandida)' ./loader`):
+
+```
+=== RUN   TestRobustezEntradaDentroDelTope
+--- PASS: TestRobustezEntradaDentroDelTope (0.00s)
+=== RUN   TestRobustezEntradaSobreElTope
+    robustez_test.go:281: entrada sobre el tope rechazada: ipa: contenedor ZIP no válido: entrada declarada de 16777217 bytes supera el límite de 16777216
+--- PASS: TestRobustezEntradaSobreElTope (0.01s)
+=== RUN   TestRobustezEntradaQueMienteTamano
+    robustez_test.go:304: entrada mentida rechazada: zip: not a valid zip file
+--- PASS: TestRobustezEntradaQueMienteTamano (0.01s)
+=== RUN   TestRobustezIPAConEntradaExpandida
+--- PASS: TestRobustezIPAConEntradaExpandida (0.01s)
+PASS
+ok  	nucleo/loader	0.029s
+```
+
+### Regresión de la IPA real
+
+Programa temporal en `/data/home/Develop/.tmp/e2-check/` (módulo con
+`replace nucleo => /data/home/Develop/Emular/IOS`), **no** dentro del repo.
+Salida literal de `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run .`:
+
+```
+LeerIPA OK: bundle=mm3freeipad ejecutable=Payload/mm3freeipad.app/mm3freeipad arquitectura= archivos=36 recursos=34 contenidos=34 info=22
+AImagen OK: entrada=0x3FD8 segmentos=3; Cargador.Cargar OK: entrada=0x3FD8 segmentos=3
+```
+
+34 contenidos y 22 claves Info: las cifras medidas en la crítica de E1 se
+mantienen. La entrada más grande (1.238.976 bytes) cabe con holgura en 16 MiB.
+
+### Gate
+
+- `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+  → `ok nucleo/loader 0.053s`, `ok nucleo/maquina 0.598s`.
+- `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go vet ./loader` → sin salida.
+- `gofmt -l loader/ipa.go loader/robustez_test.go` → sin salida.
+- `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -run=^$ -fuzz=FuzzLeerIPA -fuzztime=5s ./loader`
+  → `PASS`, `ok nucleo/loader 6.023s`, sin hallazgos (el fuzz generó 3 entradas
+  interesantes nuevas en el caché, ninguna reprodujo un fallo).
+
+Estado: **HECHO**. Sin deuda abierta en este frente.

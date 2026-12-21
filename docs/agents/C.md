@@ -1130,3 +1130,35 @@ discrepantes residuales (0,68 %) son de borde (p99 = 0, máximo 104), no inversi
 Endurecimiento aplicado: `?prof=0` (o `?profile`) **ya no** activa la escena; solo `prof=1`.
 Servidor 8769 parado y verificado `000`. **Sin afirmación de ventaja de rendimiento**: no hay
 GPU real y la medición de costes sigue pendiente de ventana limpia.
+
+## C14 — costes medidos en ventana con load < 2,0 (2026-12-21)
+
+Batería completa con `scripts/c14-costes.py` (guarda de ventana: rechaza la pasada si el load
+de 1 minuto es ≥ 2,0), `build/c2/c2escena.wasm` reconstruido desde `main` (7664786 B), CDP 9222
+y servidor 8769 propio parado al acabar (`000`). Tres pasadas por variante; `errores: []` en
+todas; hash software `AAC203B22ECEFCC1` y chunk 2 `3FE01B4ACFE22325` intactos en todas.
+
+| Variante | sw mediana (ms) | gl mediana (ms) | readback/captura (ms) | exactos chunk 17 | hash WebGL |
+|---|---|---|---|---|---|
+| base | 105,9 | 140,7† | 8,6–18,8 | 98,51 % | `A8866AC70B02DEBD` |
+| `?blend=1` | **102,1** | **127,2** | 11,0–15,4 | **99,90 %** | **`5E4D56E3AC064290`** |
+| `?cull=1` | 101,6 | 119,4 | 2,6–14,7 | 98,51 % | `A8866AC70B02DEBD` |
+| `?prof=1` (pintor) | — | — | — | 80,85 % | `BD0987B357B8FAB1` |
+| `?prof=1&z=1` | — | — | — | **99,32 %** | **`2D25347FB01FB391`** |
+
+† En `base` una de las tres pasadas dio mediana WebGL 156,4 ms (> 153): esa pasada concreta
+queda **inválida para coste** por el criterio predeclarado; base tiene dos pasadas válidas
+(119,4 y 140,7 ms) y se reporta así. `blend` y `cull` tienen las **tres** pasadas válidas
+(sw ≤ 110,4 ms, gl ≤ 140,8 ms, readback ≤ 18,8 ms).
+
+**Conclusiones honestas**
+- **Fidelidad**: blend sube los exactos del 98,51 % al **99,90 %** (3/3 pasadas, mismo hash) y
+  el z real en la escena de profundidad del 80,85 % al **99,32 %** (3/3). Cull sigue neutro.
+- **Coste**: con la máquina en estado comparable al de C12 (sw ~102–106 ms), **blend no cuesta
+  más**: mediana software 102,1 ms frente a 105,9 de la base, y WebGL 127,2 frente a 140,7;
+  cull 101,6/119,4. El readback por captura queda en 2,6–18,8 ms (mejor que los 38,9 ms de
+  C12). Las diferencias WebGL↔software están dentro del ruido (±15 %) y **no se afirma ventaja**:
+  no hay GPU real (SwiftShader) y esta medición no la puede dar.
+- La escena `?prof` no expone medianas por chunk en su bloque de resultados; su medición es solo
+  de píxeles (hashes/exactos), como figura en la tabla.
+- JSON por variante en `~/Develop/.tmp/c14-costes/{base,blend,cull,prof,profz}.json`.

@@ -68,9 +68,11 @@ def resumen(datos):
         }
     else:
         p = datos.get("profundidad", {})
+        c = p.get("comparativa", {})
         capt = {
-            "hashSoftware": p.get("hashSoftware"), "hashWebGL": p.get("hashWebGL"),
-            "exactos": p.get("exactos"), "exactosPct": p.get("exactosPct"),
+            "hashSoftware": p.get("software", {}).get("hashFnv"),
+            "hashWebGL": p.get("webgl2", {}).get("hashFnv"),
+            "exactos": c.get("exactos"), "exactosPct": c.get("exactosPct"),
         }
     return {
         "captura": capt,

@@ -157,8 +157,8 @@ var (
 	// IOS_PUERTA: imprime la posición de la bola que ve el chequeo de puerta
 	// (door_handler) justo cuando pasa las ventanas de x e y.
 	puertaActiva = os.Getenv("IOS_PUERTA") != ""
-	dirRotura        uint32
-	volcarPcs        = os.Getenv("IOS_DUMP_PCS") != ""
+	dirRotura    uint32
+	volcarPcs    = os.Getenv("IOS_DUMP_PCS") != ""
 	// muestreoPC: cada cuántos pasos se clasifica el PC ejecutado contra el
 	// subconjunto recompilable de D5 (0 = desactivado). Da cobertura ponderada
 	// por ejecución, no por PC distinto.
@@ -168,28 +168,28 @@ var (
 	muestrasThumb       int
 	memResumenCada      int
 	muestrasRacha       []int // longitud de la racha recompilable desde el PC muestreado
-	spCada           int
-	memDir           uint32
-	memLen           uint32 = 16
-	memCada          int
-	memDesde         uint64
-	memHasta         uint64
-	pasoRotura       uint64
-	pasoDesde        uint64
-	pasoHasta        uint64
-	pasoVistos       int
-	pasoCap          int = 1500
-	scanValor        uint32
-	scanValorOn      bool
-	autoguiaActiva   bool
-	autoguiaCada     int     = 1000000
-	autoguiaAmp      float64 = 0.5
-	autoguiaObjX     float64 = 137.36
-	autoguiaObjY     float64 = -79.29
-	autoguiaTheta    float64
-	autoguiaAcel     [2]float64
-	autoguiaPos      [2]float64
-	autoguiaTiene    bool
+	spCada              int
+	memDir              uint32
+	memLen              uint32 = 16
+	memCada             int
+	memDesde            uint64
+	memHasta            uint64
+	pasoRotura          uint64
+	pasoDesde           uint64
+	pasoHasta           uint64
+	pasoVistos          int
+	pasoCap             int = 1500
+	scanValor           uint32
+	scanValorOn         bool
+	autoguiaActiva      bool
+	autoguiaCada        int     = 1000000
+	autoguiaAmp         float64 = 0.5
+	autoguiaObjX        float64 = 137.36
+	autoguiaObjY        float64 = -79.29
+	autoguiaTheta       float64
+	autoguiaAcel        [2]float64
+	autoguiaPos         [2]float64
+	autoguiaTiene       bool
 	// Modelo 2x2 de respuesta (velocidad = M · inclinación) estimado en línea:
 	// AA = Σ a·aᵀ, VA = Σ v·aᵀ, M = VA·AA⁻¹; la inclinación de control es
 	// M⁻¹·e = AA·VA⁻¹·e.
@@ -218,9 +218,9 @@ var (
 	// al pad virtual con coordenadas calculadas en el bucle a partir de la
 	// posición de la bola y la puerta. El pad guarda (touch_y, touch_x) enteros
 	// y sólo acepta toques dentro de ±90 de su centro medido (384,128).
-	autoguiaPad       bool
-	autoguiaPadBusca  bool
-	autoguiaPadBegan  bool
+	autoguiaPad      bool
+	autoguiaPadBusca bool
+	autoguiaPadBegan bool
 	autoguiaPadX     float64
 	autoguiaPadY     float64
 	autoguiaPadVela  float64
@@ -236,59 +236,60 @@ var (
 	// sirve para probar el mapeo medido sin que los rebotes lo contaminen.
 	autoguiaThetaFijo bool
 	autoguiaThetaGrad float64
-	teleportOn       bool
-	teleportPaso     uint64
-	teleportX        float32
-	teleportY        float32
-	teleportZ        float32
-	enSondaLectura   bool
-	roturasVistas    int
-	paresVistos      int
-	colisionesVistas int
-	bolaCada         int
-	widgets          int
-	puntos           int
-	fontprint        int
-	fontbuild        int
-	cargando         int
-	inicializaciones int
-	progreso         int
-	acelPaso         int
-	acelEnX          float32
-	giroEn           bool
-	soloGiro         bool
-	acelEnY          float32
-	fisApliques      int
-	reinicioPaso     int
-	rangoDesde       uint32
-	rangoCap         int = 8
-	rangoRo          uint32
-	rangoVistos      int
-	rangoHasta       uint32
-	contarPCs        []uint32
-	contarCada       int = 1000000
-	cuentasPC        map[uint32][]int
-	touchVistos      int
-	verAlerta        = os.Getenv("IOS_DUMP_ALERTA") != ""
-	alertaClickPaso  uint64
-	alertaClickIdx   uint32
-	alertaClickCada  int
-	alertaClickHecho bool
-	acelSecuencia    []acelEnPaso
-	accionesProg     []accionEnPaso
-	trazaPC          uint32
-	trazaN           int = 400
-	trazaRestante    int
-	dirVigilada      uint32
-	valorVigilado    uint32
-	tocX, tocY       float32
-	tocCada          int
-	tocDesde         int
-	tocMovimiento    bool
-	tocBegan         bool
-	tocBeganHecho    bool
-	accion           string
-	accionPaso       int
+	teleportOn        bool
+	teleportPaso      uint64
+	teleportX         float32
+	teleportY         float32
+	teleportZ         float32
+	enSondaLectura    bool
+	roturasVistas     int
+	paresVistos       int
+	colisionesVistas  int
+	bolaCada          int
+	acelVecCada       int
+	widgets           int
+	puntos            int
+	fontprint         int
+	fontbuild         int
+	cargando          int
+	inicializaciones  int
+	progreso          int
+	acelPaso          int
+	acelEnX           float32
+	giroEn            bool
+	soloGiro          bool
+	acelEnY           float32
+	fisApliques       int
+	reinicioPaso      int
+	rangoDesde        uint32
+	rangoCap          int = 8
+	rangoRo           uint32
+	rangoVistos       int
+	rangoHasta        uint32
+	contarPCs         []uint32
+	contarCada        int = 1000000
+	cuentasPC         map[uint32][]int
+	touchVistos       int
+	verAlerta         = os.Getenv("IOS_DUMP_ALERTA") != ""
+	alertaClickPaso   uint64
+	alertaClickIdx    uint32
+	alertaClickCada   int
+	alertaClickHecho  bool
+	acelSecuencia     []acelEnPaso
+	accionesProg      []accionEnPaso
+	trazaPC           uint32
+	trazaN            int = 400
+	trazaRestante     int
+	dirVigilada       uint32
+	valorVigilado     uint32
+	tocX, tocY        float32
+	tocCada           int
+	tocDesde          int
+	tocMovimiento     bool
+	tocBegan          bool
+	tocBeganHecho     bool
+	accion            string
+	accionPaso        int
 )
 
 // escrituraPaso es una escritura de memoria programada en un paso concreto
@@ -538,6 +539,13 @@ func init() {
 	if s := os.Getenv("IOS_BOLA_TRACE"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			bolaTraceCada = n
+		}
+	}
+	if s := os.Getenv("IOS_DUMP_ACEL_VEC"); s != "" {
+		// Cadencia de la sonda del vector de aceleración que consume la física
+		// de la app (_sio2 -> +0x1B8 -> +0x14 -> {x,y,z}).
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			acelVecCada = n
 		}
 	}
 	breakGrande = os.Getenv("IOS_BREAK_BIG") != ""
@@ -836,9 +844,15 @@ func main() {
 
 	m := maquina.Nueva(tamano)
 	if a := os.Getenv("IOS_ACEL"); a != "" {
+		// "x,y" conserva la gravedad por defecto en z; "x,y,z" entrega los tres
+		// ejes (unidades de UIAcceleration: g).
 		var x, y float64
-		if _, err := fmt.Sscanf(a, "%f,%f", &x, &y); err == nil {
+		if n, _ := fmt.Sscanf(a, "%f,%f", &x, &y); n == 2 {
 			m.AcelX, m.AcelY = float32(x), float32(y)
+			var z float64
+			if nz, _ := fmt.Sscanf(a, "%f,%f,%f", &x, &y, &z); nz == 3 {
+				m.AcelZ = float32(z)
+			}
 		}
 	}
 	if g := os.Getenv("IOS_GIRO"); g != "" {
@@ -983,7 +997,7 @@ func main() {
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
 		os.Getenv("IOS_WATCH_97E") != "" || os.Getenv("IOS_ZERO_PAD") != "" || os.Getenv("IOS_WATCH_PAD") != "" || os.Getenv("IOS_GRAV_DUMP") != "" ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -1520,52 +1534,52 @@ func main() {
 							autoguiaCalib++
 						}
 					} else {
-					// Velocidad deseada hacia el objetivo, acotada y frenando
-					// al acercarse para no pasarse de largo.
-					velDes := math.Min(dist*0.1, 3)
-					if dist < 15 {
-						// Muy cerca: velocidad deseada nula. Frenar dentro de la
-						// ventana deja la bola quieta varios cuadros y la puerta
-						// la ve en alguno de sus chequeos.
-						velDes = 0
-					}
-					vdx, vdy := 0.0, 0.0
-					if dist > 1e-6 {
-						vdx = (autoguiaObjX - px) / dist * velDes
-						vdy = (autoguiaObjY - py) / dist * velDes
-					}
-					// Error de velocidad; la inclinación sale del modelo con
-					// inversa regularizada: a = Mᵀ(MMᵀ+λI)⁻¹e, que no amplifica
-					// las direcciones que la bola no alcanza.
-					ex, ey := vdx-vx, vdy-vy
-					var ax, ay float64
-					if autoguiaThetaFijo {
-						c, s := math.Cos(autoguiaTheta), math.Sin(autoguiaTheta)
-						ax = ex*c + ey*s
-						ay = -ex*s + ey*c
-					} else {
-						m00, m01, m10, m11 := autoguiaM[0], autoguiaM[1], autoguiaM[2], autoguiaM[3]
-						g00 := m00*m00 + m01*m01
-						g01 := m00*m10 + m01*m11
-						g11 := m10*m10 + m11*m11
-						lambda := 0.01 * (g00 + g11)
-						if d := (g00+lambda)*(g11+lambda) - g01*g01; d > 1e-12 {
-							ux := ((g11+lambda)*ex - g01*ey) / d
-							uy := (-g01*ex + (g00+lambda)*ey) / d
-							ax = m00*ux + m10*uy
-							ay = m01*ux + m11*uy
-						} else {
-							ax, ay = ex, ey
+						// Velocidad deseada hacia el objetivo, acotada y frenando
+						// al acercarse para no pasarse de largo.
+						velDes := math.Min(dist*0.1, 3)
+						if dist < 15 {
+							// Muy cerca: velocidad deseada nula. Frenar dentro de la
+							// ventana deja la bola quieta varios cuadros y la puerta
+							// la ve en alguno de sus chequeos.
+							velDes = 0
 						}
-					}
-					if n := math.Hypot(ax, ay); n > 1e-9 {
-						ax, ay = ax/n, ay/n
-					}
-					// Magnitud proporcional al error: corrección suave cerca
-					// del objetivo y saturación lejos.
-					mag := math.Min(autoguiaAmp, 0.5*math.Hypot(ex, ey)+0.5)
-					m.AcelX = float32(ax * mag)
-					m.AcelY = float32(ay * mag)
+						vdx, vdy := 0.0, 0.0
+						if dist > 1e-6 {
+							vdx = (autoguiaObjX - px) / dist * velDes
+							vdy = (autoguiaObjY - py) / dist * velDes
+						}
+						// Error de velocidad; la inclinación sale del modelo con
+						// inversa regularizada: a = Mᵀ(MMᵀ+λI)⁻¹e, que no amplifica
+						// las direcciones que la bola no alcanza.
+						ex, ey := vdx-vx, vdy-vy
+						var ax, ay float64
+						if autoguiaThetaFijo {
+							c, s := math.Cos(autoguiaTheta), math.Sin(autoguiaTheta)
+							ax = ex*c + ey*s
+							ay = -ex*s + ey*c
+						} else {
+							m00, m01, m10, m11 := autoguiaM[0], autoguiaM[1], autoguiaM[2], autoguiaM[3]
+							g00 := m00*m00 + m01*m01
+							g01 := m00*m10 + m01*m11
+							g11 := m10*m10 + m11*m11
+							lambda := 0.01 * (g00 + g11)
+							if d := (g00+lambda)*(g11+lambda) - g01*g01; d > 1e-12 {
+								ux := ((g11+lambda)*ex - g01*ey) / d
+								uy := (-g01*ex + (g00+lambda)*ey) / d
+								ax = m00*ux + m10*uy
+								ay = m01*ux + m11*uy
+							} else {
+								ax, ay = ex, ey
+							}
+						}
+						if n := math.Hypot(ax, ay); n > 1e-9 {
+							ax, ay = ax/n, ay/n
+						}
+						// Magnitud proporcional al error: corrección suave cerca
+						// del objetivo y saturación lejos.
+						mag := math.Min(autoguiaAmp, 0.5*math.Hypot(ex, ey)+0.5)
+						m.AcelX = float32(ax * mag)
+						m.AcelY = float32(ay * mag)
 					}
 				} else {
 					m.AcelX = float32(autoguiaAmp)
@@ -1931,8 +1945,8 @@ func main() {
 			bx, by := f(m.Registros.R[2]), f(m.Registros.R[2]+4)
 			px := math.Float32frombits(m.CPU.VF[16])
 			py := math.Float32frombits(m.CPU.VF[18])
-			fmt.Printf("PUERTA paso=%d pc=0x%X puerta=%v,%v bola=%v,%v dx=%v dy=%v\n",
-				i, pc, px, py, bx, by, bx-px, by-py)
+			fmt.Printf("PUERTA paso=%d pc=0x%X puerta=%v,%v bola=%v,%v dx=%v dy=%v destino=0x%X r0=0x%X r8=0x%X\n",
+				i, pc, px, py, bx, by, bx-px, by-py, m.Registros.R[10], m.Registros.R[0], m.Registros.R[8])
 			if pc == 0x6BFB0 {
 				// Cadenas que decide la comparación de la puerta (bloqueada o no).
 				leer := func(d uint32) string {
@@ -2605,6 +2619,18 @@ func main() {
 								m.Memoria.Leer8(dir + 12), m.Memoria.Leer8(dir + 13),
 								m.Memoria.Leer8(dir + 14), m.Memoria.Leer8(dir + 15)}))
 					}
+				}
+			}
+			if acelVecCada > 0 && i%acelVecCada == 0 {
+				if vec, v, ok := vectorAcelApp(m); ok {
+					linea := fmt.Sprintf("ACELVEC paso=%d vec=0x%X x=%v y=%v z=%v", i, vec, v[0], v[1], v[2])
+					if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {
+						linea += fmt.Sprintf(" bola=%v,%v,%v v=%v", math.Float32frombits(m.Memoria.Leer32(loc)),
+							math.Float32frombits(m.Memoria.Leer32(loc+4)),
+							math.Float32frombits(m.Memoria.Leer32(loc+8)),
+							math.Float32frombits(m.Memoria.Leer32(cuerpo+0x130)))
+					}
+					fmt.Println(linea)
 				}
 			}
 			if depurarBola && i%intervaloBola == 0 && m.Memoria.Tamano() > 0x110000 {
@@ -3370,6 +3396,35 @@ func main() {
 			}
 		}
 	}
+	if acelVecCada > 0 {
+		if vec, v, ok := vectorAcelApp(m); ok {
+			fmt.Printf("ACELVECFIN vec=0x%X x=%v y=%v z=%v\n", vec, v[0], v[1], v[2])
+		} else {
+			fmt.Println("ACELVECFIN sin vector (sio2 no inicializado)")
+		}
+	}
+	if os.Getenv("IOS_DUMP_CONTROL") != "" {
+		// Estado del lazo de control de la bola por símbolos: entrada suavizada
+		// del acelerómetro y valores regulados que consume la física.
+		fmt.Printf("CONTROL")
+		for _, nombre := range []string{
+			"_vel_offset", "_calibmode", "_throttle", "_speed", "_ballx", "_bally",
+			"_use_thumb_pad", "_thumb_pad_x", "_thumb_pad_y",
+			"_thumb_pad_vel_accel", "_thumb_pad_turn_accel", "_in_reverse",
+			"_orientation",
+			"_ZZ14update_physicsvE19regulated_vel_accel",
+			"_ZZ14update_physicsvE20regulated_turn_accel",
+			"_ZZ14update_physicsvE9old_x_dir",
+			"_ZZ14update_physicsvE9old_y_dir",
+			"_ZZ14update_physicsvE16count_to_reverse",
+		} {
+			if dir, ok := m.Simbolo(nombre); ok {
+				palabra := m.Memoria.Leer32(dir)
+				fmt.Printf(" %s=%v(0x%08X)", nombre, math.Float32frombits(palabra), palabra)
+			}
+		}
+		fmt.Println()
+	}
 	if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {
 		fmt.Printf("BOLA x=%v y=%v z=%v v=%v\n",
 			math.Float32frombits(m.Memoria.Leer32(loc)),
@@ -3743,4 +3798,31 @@ func unidadBox2(m *maquina.Maquina) {
 			math.Float32frombits(mem.Leer32(par.dir+4)),
 			math.Float32frombits(mem.Leer32(par.dir+8)))
 	}
+}
+
+// vectorAcelApp devuelve la dirección y las tres componentes del vector de
+// aceleración suavizado que la app consume en update_physics:
+// _sio2 -> +0x1B8 -> +0x14 -> {x,y,z}. Es una sonda de solo lectura.
+func vectorAcelApp(m *maquina.Maquina) (uint32, [3]float32, bool) {
+	dir, ok := m.Simbolo("_sio2")
+	if !ok {
+		return 0, [3]float32{}, false
+	}
+	sio2 := m.Memoria.Leer32(dir)
+	if sio2 == 0 {
+		return 0, [3]float32{}, false
+	}
+	objeto := m.Memoria.Leer32(sio2 + 0x1B8)
+	if objeto == 0 {
+		return 0, [3]float32{}, false
+	}
+	vec := m.Memoria.Leer32(objeto + 0x14)
+	if vec == 0 {
+		return 0, [3]float32{}, false
+	}
+	return vec, [3]float32{
+		math.Float32frombits(m.Memoria.Leer32(vec)),
+		math.Float32frombits(m.Memoria.Leer32(vec + 4)),
+		math.Float32frombits(m.Memoria.Leer32(vec + 8)),
+	}, true
 }

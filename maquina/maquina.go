@@ -401,10 +401,10 @@ type Maquina struct {
 	diagDe90, diagDed4, diagDed8, diagDedc          uint32
 	diagDe90Val, diagDed4R2, diagDed4R3, diagDed4R4 uint32
 
-	AcelX, AcelY     float32 // vector del acelerómetro entregado a la app
-	GiroX, GiroY     float32 // velocidad angular del sensor de dispositivo emulado
-	IndicesSiguiente uint32  // asignador de buffers de índices del nivel
-	IndicesCache     map[string][]uint16
+	AcelX, AcelY, AcelZ float32 // vector del acelerómetro entregado a la app (g)
+	GiroX, GiroY        float32 // velocidad angular del sensor de dispositivo emulado
+	IndicesSiguiente    uint32  // asignador de buffers de índices del nivel
+	IndicesCache        map[string][]uint16
 }
 
 // BloqueHeap describe una asignación del heap simulado para el diagnóstico de
@@ -580,6 +580,10 @@ func (m *Maquina) ejecutarGanchos(pc uint32) bool {
 // Nueva crea una máquina con memoria plana y registro de eventos propios.
 func Nueva(tamanoMemoria uint32) *Maquina {
 	m := &Maquina{}
+	// Dispositivo plano por defecto: gravedad sobre -z, como un iPad en la
+	// mesa. Se fija antes de reiniciarEstado para no pisar un vector que el
+	// host haya entregado antes de Cargar (el arnés lo hace así).
+	m.AcelZ = -1
 	m.reiniciarEstado(tamanoMemoria)
 	return m
 }

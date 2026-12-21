@@ -4320,15 +4320,15 @@ func (m *Maquina) iniciarEventoAcelerometro() bool {
 		return false
 	}
 	acel := m.Memoria.Tamano() - 0x300
-	for k, v := range []float64{float64(m.AcelX), float64(m.AcelY), -1} {
+	for k, v := range []float64{float64(m.AcelX), float64(m.AcelY), float64(m.AcelZ)} {
 		bits := math.Float64bits(v)
 		m.Memoria.Escribir32(acel+uint32(k)*8, uint32(bits))
 		m.Memoria.Escribir32(acel+uint32(k)*8+4, uint32(bits>>32))
 	}
 	acelerometro := m.objetoAcelerometro()
 	if depurarAcelEv {
-		fmt.Fprintf(os.Stderr, "ACELEVENT paso=%d imp=0x%X delegado=0x%X acel=0x%X x=%v y=%v\n",
-			m.Pasos, imp, destino, acel, m.AcelX, m.AcelY)
+		fmt.Fprintf(os.Stderr, "ACELEVENT paso=%d imp=0x%X delegado=0x%X acel=0x%X x=%v y=%v z=%v\n",
+			m.Pasos, imp, destino, acel, m.AcelX, m.AcelY, m.AcelZ)
 	}
 	if !m.iniciarEvento4(imp, destino, m.direccionCadena(selector),
 		acelerometro, acel, true) {
@@ -4355,7 +4355,7 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 	// dos palabras y se devuelve en R0/R1. Antes se guardaban float32 y R1
 	// quedaba con basura, por lo que el filtro VFP de la app daba cero.
 	acel := m.Memoria.Tamano() - 0x300
-	for k, v := range []float64{float64(m.AcelX), float64(m.AcelY), -1} {
+	for k, v := range []float64{float64(m.AcelX), float64(m.AcelY), float64(m.AcelZ)} {
 		bits := math.Float64bits(v)
 		m.Memoria.Escribir32(acel+uint32(k)*8, uint32(bits))
 		m.Memoria.Escribir32(acel+uint32(k)*8+4, uint32(bits>>32))
@@ -4364,8 +4364,8 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 	// R2 y el UIAcceleration en R3 (ver desensamblado de 0x5C20).
 	acelerometro := m.objetoAcelerometro()
 	if depurarAcelEv {
-		fmt.Fprintf(os.Stderr, "ACELEVENT2 paso=%d imp=0x%X delegado=0x%X acel=0x%X x=%v y=%v\n",
-			m.Pasos, imp, destino, acel, m.AcelX, m.AcelY)
+		fmt.Fprintf(os.Stderr, "ACELEVENT2 paso=%d imp=0x%X delegado=0x%X acel=0x%X x=%v y=%v z=%v\n",
+			m.Pasos, imp, destino, acel, m.AcelX, m.AcelY, m.AcelZ)
 	}
 	if !m.iniciarEvento4(imp, destino, m.direccionCadena(selector),
 		acelerometro, acel, true) {

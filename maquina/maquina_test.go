@@ -873,6 +873,50 @@ func TestAcelerometroTrasCargaNoIPad(t *testing.T) {
 	}
 }
 
+// TestAcelerometroEntregaTresEjes es la demo propia de diagnóstico del
+// acelerómetro: recorre valores positivos, negativos y nulos en cada eje y
+// comprueba lo que el HLE entrega a la app en el UIAcceleration sintético
+// (tres double en Tamano()-0x300), sin depender de ningún IPA.
+func TestAcelerometroEntregaTresEjes(t *testing.T) {
+	acelAntes, ultAntes := acelHLE, ultimoAcelerometro
+	defer func() { acelHLE, ultimoAcelerometro = acelAntes, ultAntes }()
+	acelHLE, ultimoAcelerometro = false, 0
+
+	m := Nueva(0x20000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	m.HLE.Delegate = "templateAppDelegate"
+	m.HLE.Delegado = 0x4000
+	m.HLE.Temporizador = "sharedAccelerometer"
+	m.HLE.Metodos["templateAppDelegate"] = map[string]uint32{
+		"accelerometer:didAccelerate:": 0x7000,
+	}
+	// Dispositivo plano por defecto (gravedad en -z).
+	if m.AcelZ != -1 {
+		t.Fatalf("AcelZ por defecto = %v, esperaba -1", m.AcelZ)
+	}
+	casos := []struct{ x, y, z float32 }{
+		{0, 0, -1}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0},
+		{0, 0, 1}, {0, 0, 0}, {0.5, -0.25, -0.75},
+	}
+	acel := m.Memoria.Tamano() - 0x300
+	for _, c := range casos {
+		m.AcelX, m.AcelY, m.AcelZ = c.x, c.y, c.z
+		if !m.DespacharEventoTemporizador() {
+			t.Fatalf("%+v: la muestra no se despachó", c)
+		}
+		for k, esperado := range []float32{c.x, c.y, c.z} {
+			bits := uint64(m.Memoria.Leer32(acel+uint32(k)*8)) |
+				uint64(m.Memoria.Leer32(acel+uint32(k)*8+4))<<32
+			if got := math.Float64frombits(bits); got != float64(esperado) {
+				t.Fatalf("%+v eje %d: entregado %v, esperaba %v", c, k, got, esperado)
+			}
+		}
+		// Cierra el marco del evento antes de la muestra siguiente.
+		m.atenderSVC(core.SvcEventoFin)
+	}
+}
+
 // TestFinalizarEventoRedirigeRetornoAlArranque fija que el retorno de un
 // evento cuya continuación apunta al epílogo de _start se desvía a la
 // trampolina del run loop derivando la ventana de la Entrada de la imagen,

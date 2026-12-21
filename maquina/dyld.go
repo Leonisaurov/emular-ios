@@ -3125,10 +3125,18 @@ func (m *Maquina) Llamar(simbolo string) error {
 		// R0 y devuelven un puntero. Sin manejador devolvían el propio
 		// tamaño como dirección y los constructores escribían en el código.
 		pedido := m.Registros.R[0]
+		longitud := alinearHeap(pedido) // datos, sin contar el canario
+		reserva := longitud
 		if heapCanario {
-			pedido += 16
+			// E5: los 16 bytes del canario van AL FINAL del bloque que
+			// reservarHeap entrega, no detrás de él. Con el asignador bump
+			// (heap.go:47-53) dir+longitud era la dirección del siguiente
+			// malloc, así que el canario de A pisaba los datos de B.
+			// Longitud es el final de los datos para que BloqueDe y
+			// comprobarCanarios (maquina.go:421-440) lean ahí el canario.
+			reserva += 16
 		}
-		dir := m.reservarHeap(pedido)
+		dir := m.reservarHeap(reserva)
 		if dir == 0 {
 			m.Registros.R[0] = 0
 			m.Diag.Evento("hle", "malloc: sin espacio en el heap simulado")
@@ -3136,7 +3144,6 @@ func (m *Maquina) Llamar(simbolo string) error {
 		}
 		m.Registros.R[0] = dir
 		if heapCanario {
-			longitud := alinearHeap(pedido)
 			for k := uint32(0); k < 16; k++ {
 				m.Memoria.Escribir8(dir+longitud+k, patronCanario)
 			}
@@ -3158,23 +3165,27 @@ func (m *Maquina) Llamar(simbolo string) error {
 		if total > 1<<20 {
 			total = 0x1000
 		}
-		longitud := uint32(total)
+		longitud := alinearHeap(uint32(total)) // datos, sin contar el canario
+		reserva := longitud
 		if heapCanario {
-			longitud += 16
+			reserva += 16 // canario al final del bloque reservado (E5)
 		}
-		dir := m.reservarHeap(longitud)
+		dir := m.reservarHeap(reserva)
 		if dir == 0 {
 			m.Registros.R[0] = 0
 			m.Diag.Evento("hle", "calloc: sin espacio en el heap simulado")
 			return nil
 		}
-		for k := uint32(0); k < alinearHeap(longitud); k++ {
+		for k := uint32(0); k < longitud; k++ {
 			m.Memoria.Escribir8(dir+k, 0)
 		}
 		m.Registros.R[0] = dir
 		if heapCanario {
+			for k := uint32(0); k < 16; k++ {
+				m.Memoria.Escribir8(dir+longitud+k, patronCanario)
+			}
 			m.heapBloques = append(m.heapBloques, BloqueHeap{
-				Dir: dir, Longitud: alinearHeap(longitud), LR: m.Registros.R[14]})
+				Dir: dir, Longitud: longitud, LR: m.Registros.R[14]})
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("calloc %d -> 0x%X", longitud, dir))
 	case "_free", "__ZdlPv", "__ZdaPv":

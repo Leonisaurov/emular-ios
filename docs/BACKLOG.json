@@ -5847,11 +5847,11 @@
       "prioridad": 4,
       "dependencias": ["E1-REGRESION-SEGURIDAD"],
       "criterios_aceptacion": ["test nativo (sin GPU ni CDP) que ejecute N ventanas largas sobre una demo y registre heap tras GC entre ventanas; criterio explícito de fuga (crecimiento sostenido entre ventanas consecutivas que no tiende a estabilizarse) y de crecimiento estable (se estabiliza o se justifica por cachés)", "si aparece fuga real, se demuestra con los números por ventana y se acota la causa con archivo:linea; si no, se documenta la curva medida y los límites del método", "sin afirmar fuga a partir de una sola ventana ni de runtime.MemStats sin GC; sin tocar producción salvo arreglo mínimo justificado", "gate ./maquina (y el paquete de la demo usada) verde, gofmt limpio; documentación en docs/PLAN-TESTS.md y docs/agents/E.md"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "E",
       "archivos": ["maquina/*_test.go", "docs/PLAN-TESTS.md", "docs/agents/E.md"],
       "commit_base": "96bb9148",
-      "evidencia": "E1 completo el fuzzing y la robustez del loader (6 defectos reales arreglados); E2 acoto los bytes reales descomprimidos con LimitReader y tope de 16 MiB por entrada; el alcance original de E1 incluye fugas en sesiones largas sin demostrar",
+      "evidencia": "Integrada en main (8aefae12, fecb62d0, 157e723d, 7ea6842f, 2dc99cc4) tras dos rondas de critica: TestMemoriaSesionLarga ejecuta 5 ventanas de 200.000 pasos sobre demo propia y 10.000 eventos por ventana, con doble GC y ReadMemStats; veredicto crecimiento estable sin fuga (salto unico de +192 KiB por la cache de diagnostico de 4096 eventos, luego plano 1367-1375 KiB en las ventanas 1-5); criterio predeclarado con resta firmada int64 y guard de 4 ventanas; ronda 2 APROBAR tras corregir el panic con =3, la resta uint64 y las cifras de la doc",
       "proxima_accion": "Medir memoria en ventanas largas nativas y clasificar la curva con criterio predeclarado"
     },
     {

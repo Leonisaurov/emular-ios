@@ -1641,7 +1641,8 @@ func TestHeapReutilizaBloquesLiberados(t *testing.T) {
 	if err := m.Llamar("_free"); err != nil {
 		t.Fatalf("free: %v", err)
 	}
-	m.Registros.R[0] = 0x30
+	// Mismo tamaño: la política por defecto (tamaño exacto) reutiliza el hueco.
+	m.Registros.R[0] = 0x40
 	if err := m.Llamar("_malloc"); err != nil {
 		t.Fatalf("malloc 2: %v", err)
 	}
@@ -1661,6 +1662,9 @@ func TestHeapReutilizaBloquesLiberados(t *testing.T) {
 func TestHeapNoEntregaDosVecesLaMismaDireccion(t *testing.T) {
 	m := Nueva(0x2000000)
 	m.Memoria.Escribir32(0x81B44, 0x819A0)
+	// La política por defecto no divide huecos; esta prueba cubre el camino
+	// de división, que sigue existiendo como variante seleccionable.
+	m.heapPolitica = "primera"
 
 	// Bloque grande, liberado, y dos reservas pequeñas que lo parten.
 	m.Registros.R[0] = 0x200

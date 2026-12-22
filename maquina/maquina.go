@@ -718,6 +718,13 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	// con bloques viejos del mapa (dos dueños para la misma dirección).
 	m.heapMapa = nil
 	m.heapPolitica = heapPoliticaEnv
+	if m.heapPolitica == "" {
+		// Política por defecto del mapa: reutilización solo de tamaño
+		// exacto con fusión de huecos. Medido: la primera adaptación con
+		// división pierde el par bola/placa de level1 y esta lo conserva
+		// (ver docs/REGISTRO.md y docs/agents/E.md).
+		m.heapPolitica = "exacta"
+	}
 	m.heapListas, m.heapPorDir = nil, nil
 	if m.heapPolitica == "clases" || m.heapPolitica == "hibrida" {
 		m.heapListas = make(map[uint32][]uint32)

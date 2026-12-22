@@ -70,7 +70,8 @@ var (
 	cuerposVistos    int
 	gravVistos       int
 	gravUltimo       [4]uint32
-	box2Activo              = os.Getenv("IOS_DUMP_BOX2") != ""
+	box2Activo       = os.Getenv("IOS_DUMP_BOX2") != ""
+	box2Desde        uint64
 	box2Pila                = os.Getenv("IOS_DUMP_BOX2PILA") != ""
 	watchDinamica           = os.Getenv("IOS_WATCH_DINAMICA") != ""
 	watchDinamicaOff uint32 = 0x1E4
@@ -393,6 +394,12 @@ type llamadaEnPaso struct {
 var llamadasProg []llamadaEnPaso
 
 func init() {
+	if s := os.Getenv("IOS_BOX2_DESDE"); s != "" {
+		// Ventana del volcado de cajas: el arranque ya consume el tope de 400.
+		if v, err := strconv.ParseUint(s, 10, 64); err == nil {
+			box2Desde = v
+		}
+	}
 	if s := os.Getenv("IOS_DUMP_MENU"); s != "" && s != "1" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			menuPaso = n
@@ -1200,6 +1207,20 @@ func teleportarBola(m *maquina.Maquina, x, y, z float32) (bool, bool, bool) {
 	}
 	okT := m.LlamarNativoSinEvento(0x2EF74|1, cuerpo, scratch)
 	okA := m.LlamarNativoSinEvento(0x13160|1, cuerpo, 1)
+	// m_activationState1 vive en rb+0xD4 (setActivationState, 0x13150): un
+	// cuerpo dormido no integra gravedad y el teletransporte quedaría inerte.
+	estadoAntes := m.Memoria.Leer32(cuerpo + 0xD4)
+	m.Memoria.Escribir32(cuerpo+0xD4, 1) // ACTIVE_TAG
+	okS := m.LlamarNativoSinEvento(0x13150|1, cuerpo, 1)
+	estadoDespues := m.Memoria.Leer32(cuerpo + 0xD4)
+	fmt.Printf("TELEPORT activacion 0x%X->0x%X set=%v\n", estadoAntes, estadoDespues, okS)
+	// También se mueve el transform SIO2 del objeto: la app resincroniza el
+	// cuerpo desde él y, si no, deshace el teletransporte en el cuadro siguiente.
+	if _, loc, _, ok := m.CuerpoBola(); ok {
+		m.Memoria.Escribir32(loc, math.Float32bits(x))
+		m.Memoria.Escribir32(loc+4, math.Float32bits(y))
+		m.Memoria.Escribir32(loc+8, math.Float32bits(z))
+	}
 	// Sin esto la bola conserva su velocidad y sale volando del teletransporte.
 	for k := uint32(0x130); k <= 0x14C; k += 4 {
 		m.Memoria.Escribir32(cuerpo+k, 0)
@@ -2463,7 +2484,7 @@ func main() {
 				p1, m.Memoria.Leer32(p1), m.Memoria.Leer16(p1+4), m.Memoria.Leer16(p1+6),
 				f(p1+0x10), f(p1+0x14), f(p1+0x18), f(p1+0x20), f(p1+0x24), f(p1+0x28))
 		}
-		if box2Activo && pc == 0x101F8 && colisionesVistas < 400 {
+		if box2Activo && pc == 0x101F8 && colisionesVistas < 400 && uint64(i) >= box2Desde {
 			colisionesVistas++
 			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
 			s1 := m.Registros.R[2]

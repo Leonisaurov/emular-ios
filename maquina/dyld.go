@@ -3124,6 +3124,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 		// __Znwm/__Znam son operator new/new[] de C++: reciben el tamaño en
 		// R0 y devuelven un puntero. Sin manejador devolvían el propio
 		// tamaño como dirección y los constructores escribían en el código.
+		m.vigilaOrigen = m.Registros.R[14]
 		pedido := m.Registros.R[0]
 		longitud := alinearHeap(pedido) // datos, sin contar el canario
 		reserva := longitud
@@ -3152,6 +3153,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("%s %d -> 0x%X", simbolo, pedido, dir))
 	case "_calloc", "_strcoll":
+		m.vigilaOrigen = m.Registros.R[14]
 		// En esta familia de IPA el stub de calloc se resolvía como
 		// _strcoll (colisión en la tabla de símbolos). Sin asignación real,
 		// sio2Init guardaba R0=1 como puntero global y el render leía basura.
@@ -3163,6 +3165,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 		// lee un campo aún no inicializado: devolver 0 hace que la app
 		// escriba a travé s de un puntero nulo. Se acota al bloque HLE.
 		if total > 1<<20 {
+			// El recorte es una concesión al caso absurdo, no una regla:
+			// si una petición legítima supera 1 MiB se está sirviendo un
+			// bloque de 0x1000 y la app desbordaría. Se mide, no se supone.
+			fmt.Fprintf(os.Stderr, "CALLOC-GRANDE paso=%d n=%d size=%d total=%d lr=0x%X\\n",
+				m.Pasos, m.Registros.R[0], m.Registros.R[1], total, m.Registros.R[14])
 			total = 0x1000
 		}
 		longitud := alinearHeap(uint32(total)) // datos, sin contar el canario
@@ -3189,6 +3196,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("calloc %d -> 0x%X", longitud, dir))
 	case "_free", "__ZdlPv", "__ZdaPv":
+		m.vigilaOrigen = m.Registros.R[14]
 		m.liberarHeap(m.Registros.R[0])
 	case "_fprintf", "_printf", "_puts", "_fputs":
 		// Diagnóstico: libjpeg reporta sus errores por stderr. Sin ver el
@@ -3316,8 +3324,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 		}
 		m.Registros.R[0] = encontrado
 	case "_realloc":
+		m.vigilaOrigen = m.Registros.R[14]
 		anterior := m.Registros.R[0]
 		nuevo := m.redimensionarHeap(anterior, m.Registros.R[1], m.Registros.R[14])
+		m.trazaEvento("op=A dir=0x%X n=%d nuevo=0x%X lr=0x%X", anterior, m.Registros.R[1], nuevo, m.Registros.R[14])
 		if nuevo == 0 && depurarRealloc {
 			fmt.Fprintf(os.Stderr, "REALLOC-FALLO paso=%d anterior=0x%X n=%d fin=0x%X lr=0x%X\n",
 				m.Pasos, anterior, m.Registros.R[1], m.Memoria.Tamano(), m.Registros.R[14])

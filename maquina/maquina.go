@@ -319,37 +319,55 @@ type Maquina struct {
 		cpsr       uint32
 		thumb      bool
 	}
-	pilaEvento       uint32            // región de pila propia para el evento
-	pilaMarcos       []marcoEvento     // marcos de eventos anidados (acelerómetro)
-	llamada          *marcoLlamada     // llamada nativa síncrona en curso
-	ultimoImpulso    uint64            // paso del último impulso entregado por el sensor
-	toqueActivo      bool              // hay un toque inyectado en curso
-	heap             uint32            // límite superior del asignador del heap simulado
-	heapMapa         []bloqueHeap      // bloques vivos y huecos del heap simulado
-	ganchos          []ganchoHLE       // funciones de la app resueltas en nativo
-	arenaTexturas    uint32            // siguiente hueco de la arena de píxeles decodificados
-	bolaObjeto       uint32            // objeto de la bola localizado en el nivel
-	bolaLoc          uint32            // vector loc de su transform
-	bolaCuerpo       uint32            // cuerpo rígido de Bullet de la bola
-	GanchosJpeg      int               // decodificaciones JPEG resueltas en nativo
-	GanchosFallo     int               // veces que el nativo declinó y se emuló
-	heapBloques      []BloqueHeap      // solo bloques vivos (E6); se retiran al liberar
-	heapIndice       map[uint32]int    // Dir -> posición en heapBloques, borrado O(1) (E6)
-	heapRotos        []BloqueHeap      // copias históricas de bloques con canario roto
-	cacheSimbolos    map[string]string // símbolos ya formateados (no cambian)
-	cacheStubs       map[string]string // stubs dyld ya formateados
-	cacheProveedor   map[string]string // mensaje de proveedor por símbolo (no cambia)
-	cacheImagen      *loader.Imagen    // imagen para la que vale cacheSimbolos
-	UltimoError      string
-	terminada        bool
-	ToquesUIKit      bool
-	ToquesEntregados int  // toques UIKit realmente entregados a la vista
-	tocoPendiente    bool // toque en cola hasta un límite seguro del bucle
-	colaToqueX       float32
-	colaToqueY       float32
-	colaToqueSel     string        // selector encolado (touchesBegan/Moved/Ended)
-	colaToques       []toqueEnCola // FIFO de fases pendientes (began/moved/ended)
-	colaBypassVista  uint32        // B79: destino bypass en drenado (one-shot, sin concurrencia)
+	pilaEvento    uint32         // región de pila propia para el evento
+	pilaMarcos    []marcoEvento  // marcos de eventos anidados (acelerómetro)
+	llamada       *marcoLlamada  // llamada nativa síncrona en curso
+	ultimoImpulso uint64         // paso del último impulso entregado por el sensor
+	toqueActivo   bool           // hay un toque inyectado en curso
+	heap          uint32         // límite superior del asignador del heap simulado
+	heapMapa      []bloqueHeap   // bloques vivos y huecos del heap simulado
+	ganchos       []ganchoHLE    // funciones de la app resueltas en nativo
+	arenaTexturas uint32         // siguiente hueco de la arena de píxeles decodificados
+	bolaObjeto    uint32         // objeto de la bola localizado en el nivel
+	bolaLoc       uint32         // vector loc de su transform
+	bolaCuerpo    uint32         // cuerpo rígido de Bullet de la bola
+	GanchosJpeg   int            // decodificaciones JPEG resueltas en nativo
+	GanchosFallo  int            // veces que el nativo declinó y se emuló
+	heapBloques   []BloqueHeap   // solo bloques vivos (E6); se retiran al liberar
+	heapIndice    map[uint32]int // Dir -> posición en heapBloques, borrado O(1) (E6)
+	heapRotos     []BloqueHeap   // copias históricas de bloques con canario roto
+	// Vigilante de reutilización (IOS_HEAP_VIGILA): estado solo de diagnóstico
+	// que no altera el asignador. Ver heap_vigila.go.
+	vigilaActivo       bool
+	vigilaVivos        map[uint32]*huecoHeap
+	vigilaHuecos       []huecoHeap
+	vigilaPaginas      map[uint32][]uint32
+	vigilaID           uint32
+	vigilaOrigen       uint32
+	vigilaHistoria     []eventoVigila
+	vigilaHistoriaPos  int
+	vigilaCursor       uint32
+	vigilaCopiaUsada   uint32
+	vigilaUAF          int
+	vigilaSolapes      int
+	vigilaDobles       int
+	vigilaInteriores   int
+	vigilaDesconocidos int
+	vigilaArena        int
+	cacheSimbolos      map[string]string // símbolos ya formateados (no cambian)
+	cacheStubs         map[string]string // stubs dyld ya formateados
+	cacheProveedor     map[string]string // mensaje de proveedor por símbolo (no cambia)
+	cacheImagen        *loader.Imagen    // imagen para la que vale cacheSimbolos
+	UltimoError        string
+	terminada          bool
+	ToquesUIKit        bool
+	ToquesEntregados   int  // toques UIKit realmente entregados a la vista
+	tocoPendiente      bool // toque en cola hasta un límite seguro del bucle
+	colaToqueX         float32
+	colaToqueY         float32
+	colaToqueSel       string        // selector encolado (touchesBegan/Moved/Ended)
+	colaToques         []toqueEnCola // FIFO de fases pendientes (began/moved/ended)
+	colaBypassVista    uint32        // B79: destino bypass en drenado (one-shot, sin concurrencia)
 	// Pan de scroll (B27): gesto activo sobre un UIScrollView (ancla y
 	// offsets al empezar); un solo toque modelado, como TocX/TocY.
 	panActivo        bool
@@ -688,6 +706,23 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 		m.pilaEvento = m.Memoria.Tamano() / 2
 	}
 	m.heap = baseHeap(m.Imagen, m.Memoria.Tamano()) // tras los segmentos, nunca sobre el código
+	// El mapa del asignador describe la vida anterior: si sobrevive al
+	// reinicio, el frente vuelve a la base y las reservas nuevas se solapan
+	// con bloques viejos del mapa (dos dueños para la misma dirección).
+	m.heapMapa = nil
+	m.heapBloques = nil
+	m.heapIndice = nil
+	m.heapRotos = nil
+	// Vigilante de reutilización: solo observa (ver heap_vigila.go).
+	m.vigilaActivo = heapVigila
+	m.vigilaVivos, m.vigilaHuecos, m.vigilaPaginas = nil, nil, nil
+	m.vigilaID, m.vigilaOrigen, m.vigilaCursor, m.vigilaCopiaUsada = 0, 0, 0, 0
+	m.vigilaUAF, m.vigilaSolapes, m.vigilaDobles = 0, 0, 0
+	m.vigilaInteriores, m.vigilaDesconocidos = 0, 0
+	if m.vigilaActivo {
+		m.vigilaVivos = make(map[uint32]*huecoHeap)
+		m.vigilaPaginas = make(map[uint32][]uint32)
+	}
 	m.IndicesSiguiente = m.Memoria.Tamano() - 0x100000
 	m.IndicesCache = make(map[string][]uint16)
 	m.UltimoError = ""
@@ -1045,6 +1080,7 @@ func (m *Maquina) Paso() error {
 	if heapCanario && m.Pasos&0xFFFFF == 0 && len(m.heapBloques) > 0 {
 		m.comprobarCanarios()
 	}
+	m.vigilaTick()
 	if m.Imagen == nil {
 		err := fmt.Errorf("maquina: no hay demo cargada")
 		m.UltimoError = err.Error()

@@ -59,6 +59,8 @@ var (
 	bolaTraceCada      int
 	breakGrande        bool
 	cercaActiva        = os.Getenv("IOS_DUMP_NEAR") != ""
+	cercaBola          = os.Getenv("IOS_NEAR_BOLA") != ""
+	nivelDir           uint32
 	cajaActiva         = os.Getenv("IOS_DUMP_CAJA") != ""
 	convexaActiva      = os.Getenv("IOS_DUMP_CONVEXA") != ""
 	esferaActiva       = os.Getenv("IOS_DUMP_ESFERA") != ""
@@ -71,11 +73,13 @@ var (
 	gravVistos         int
 	gravUltimo         [4]uint32
 	box2Activo         = os.Getenv("IOS_DUMP_BOX2") != ""
+	box2Bola           = os.Getenv("IOS_BOX2_BOLA") != ""
 	box2Desde          uint64
 	box2Min            float64
-	box2Cap            int = 400
-	box2Pila               = os.Getenv("IOS_DUMP_BOX2PILA") != ""
-	traceStepSim           = os.Getenv("IOS_TRACE_STEP") != ""
+	box2Cap            = capDesdeEnv("IOS_BOX2_CAP", 400)
+	nearCap            = capDesdeEnv("IOS_NEAR_CAP", 600)
+	box2Pila           = os.Getenv("IOS_DUMP_BOX2PILA") != ""
+	traceStepSim       = os.Getenv("IOS_TRACE_STEP") != ""
 	pasosStepSimVistos int
 	watchDinamica             = os.Getenv("IOS_WATCH_DINAMICA") != ""
 	watchDinamicaOff   uint32 = 0x1E4
@@ -396,6 +400,14 @@ type llamadaEnPaso struct {
 }
 
 var llamadasProg []llamadaEnPaso
+
+// capDesdeEnv lee un tope de salida de sonda con valor por defecto.
+func capDesdeEnv(nombre string, porDefecto int) int {
+	if v, err := strconv.Atoi(os.Getenv(nombre)); err == nil && v > 0 {
+		return v
+	}
+	return porDefecto
+}
 
 func init() {
 	if s := os.Getenv("IOS_BOX2_DESDE"); s != "" {
@@ -1059,6 +1071,111 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 			// Estado del asignador emulado: si el heap se agota, las reservas
 			// devuelven 0 y la app puede quedar a medias sin avisar.
 			fmt.Printf("HEAP %s\n", m.ResumenHeap())
+			if r := m.ResumenVigila(); r != "vigila=off" {
+				fmt.Printf("VIGILA %s\n", r)
+			}
+		case "bloque":
+			if len(campos) > 1 {
+				v, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimPrefix(campos[1], "0x"), "0X"), 16, 32)
+				if err == nil {
+					fmt.Printf("BLOQUE %s\n", m.HistoriaHeap(uint32(v)))
+				}
+			}
+		case "metodo":
+			// Traduce una dirección de código a clase/selector ObjC: identifica
+			// quién llama a malloc/free cuando solo se conoce el LR.
+			if len(campos) > 1 {
+				v, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimPrefix(campos[1], "0x"), "0X"), 16, 32)
+				if err == nil {
+					objetivo := uint32(v)
+					encontrado := false
+					total := 0
+					for clase, metodos := range m.Imagen.ObjCMetodos {
+						for sel, imp := range metodos {
+							total++
+							if imp == objetivo || imp == objetivo&^1 {
+								fmt.Printf("METODO 0x%X = [%s %s]\n", objetivo, clase, sel)
+								encontrado = true
+							}
+						}
+					}
+					if !encontrado {
+						fmt.Printf("METODO 0x%X sin clase/selector conocido (%d métodos cargados)\n", objetivo, total)
+					}
+				}
+			}
+		case "volcar":
+			// Vuelca palabras de 32 bits desde una base simbólica (bola,
+			// proxy) o hexadecimal: compara estructuras entre modos del
+			// asignador sin depender de sus direcciones absolutas.
+			if len(campos) >= 3 {
+				var base uint32
+				switch campos[1] {
+				case "bola":
+					if _, _, b, ok := m.CuerpoBola(); ok {
+						base = b
+					}
+				case "bolaforma":
+					if _, _, b, ok := m.CuerpoBola(); ok {
+						base = m.Memoria.Leer32(b + 0xC0)
+					}
+				case "bolaproxy":
+					if _, _, b, ok := m.CuerpoBola(); ok {
+						base = m.Memoria.Leer32(b + 0xBC)
+					}
+				default:
+					if v, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimPrefix(campos[1], "0x"), "0X"), 16, 32); err == nil {
+						base = uint32(v)
+					}
+				}
+				if n, err := strconv.ParseUint(campos[2], 0, 32); err == nil && base != 0 {
+					fmt.Printf("VOLCAR %s base=0x%X n=%d\n", campos[1], base, n)
+					for k := uint32(0); k < uint32(n); k += 16 {
+						fmt.Printf("VOLCAR +0x%03X:", k)
+						for j := uint32(0); j < 16 && k+j < uint32(n); j += 4 {
+							fmt.Printf(" %08X", m.Memoria.Leer32(base+k+j))
+						}
+						fmt.Println()
+					}
+				}
+			}
+		case "refs":
+			// Busca referencias de 32 bits a una dirección: localiza quién
+			// conserva un puntero a un bloque (p. ej. uno ya liberado).
+			if len(campos) > 1 {
+				v, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimPrefix(campos[1], "0x"), "0X"), 16, 32)
+				if err == nil {
+					objetivo := uint32(v)
+					var refs []uint32
+					tam := m.Memoria.Tamano()
+					for dir := uint32(0); dir+4 <= tam && len(refs) < 40; dir += 4 {
+						if m.Memoria.Leer32(dir) == objetivo {
+							refs = append(refs, dir)
+						}
+					}
+					fmt.Printf("REFS 0x%X n=%d %v\n", objetivo, len(refs), refs)
+				}
+			}
+		case "simbolo":
+			// Símbolo más cercano por debajo: traduce un LR de malloc/free a
+			// la función C/C++ que lo pidió.
+			if len(campos) > 1 {
+				v, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimPrefix(campos[1], "0x"), "0X"), 16, 32)
+				if err == nil {
+					objetivo := uint32(v)
+					mejor, nombre := uint32(0), ""
+					for n, d := range m.Imagen.Simbolos {
+						if d <= objetivo && d >= mejor {
+							mejor, nombre = d, n
+						}
+					}
+					if nombre == "" {
+						fmt.Printf("SIMBOLO 0x%X sin símbolo anterior\n", objetivo)
+					} else {
+						fmt.Printf("SIMBOLO 0x%X = %s+0x%X\n", objetivo, nombre, objetivo-mejor)
+					}
+				}
+			}
 		case "defaults":
 			// Valores persistidos por la app en NSUserDefaults (progreso).
 			claves := make([]string, 0, len(m.HLE.Defaults))
@@ -1125,9 +1242,17 @@ func volcarObjetos(m *maquina.Maquina, n, lista uint32) {
 					flags = m.Memoria.Leer32(rb + 0xC8)
 				}
 			}
-			fmt.Printf("OBJ %2d 0x%X %-28s pos=%v,%v,%v fric=%v flags=0x%X\n", k, o, nombre,
+			rbDir := uint32(0)
+			if fisica != 0 {
+				rbDir = m.Memoria.Leer32(fisica + 0x28)
+			}
+			proxy := uint32(0)
+			if rbDir != 0 {
+				proxy = m.Memoria.Leer32(rbDir + 0xBC)
+			}
+			fmt.Printf("OBJ %2d 0x%X %-28s pos=%v,%v,%v fric=%v flags=0x%X rb=0x%X proxy=0x%X\n", k, o, nombre,
 				f(v), f(v+4), f(v+8),
-				math.Float32frombits(friccion), flags)
+				math.Float32frombits(friccion), flags, rbDir, proxy)
 		} else {
 			fmt.Printf("OBJ %2d 0x%X %-28s sin transform\n", k, o, nombre)
 		}
@@ -2517,43 +2642,76 @@ func main() {
 				}
 			}
 		}
-		if cercaActiva && pc == 0x12B14 && paresVistos < 600 {
-			paresVistos++
+		if cercaActiva && pc == 0x12B14 && paresVistos < nearCap {
 			par := m.Registros.R[0]
 			p0 := m.Memoria.Leer32(par)
 			p1 := m.Memoria.Leer32(par + 4)
-			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
-			fmt.Printf("NEAR paso=%d p0=0x%X b0=0x%X g0=%d m0=0x%X A0=%v,%v,%v..%v,%v,%v p1=0x%X b1=0x%X g1=%d m1=0x%X A1=%v,%v,%v..%v,%v,%v\n",
-				i, p0, m.Memoria.Leer32(p0), m.Memoria.Leer16(p0+4), m.Memoria.Leer16(p0+6),
-				f(p0+0x10), f(p0+0x14), f(p0+0x18), f(p0+0x20), f(p0+0x24), f(p0+0x28),
-				p1, m.Memoria.Leer32(p1), m.Memoria.Leer16(p1+4), m.Memoria.Leer16(p1+6),
-				f(p1+0x10), f(p1+0x14), f(p1+0x18), f(p1+0x20), f(p1+0x24), f(p1+0x28))
+			mostrar := true
+			if cercaBola {
+				// Solo los pares que implican a la bola EN level1: el censo
+				// general del hub agotaba el tope antes de entrar.
+				_, _, bola, ok := m.CuerpoBola()
+				if nivelDir == 0 {
+					if d, hay := m.Simbolo("_currentlevel"); hay {
+						nivelDir = d
+					}
+				}
+				enNivel := nivelDir != 0 && m.Memoria.Leer32(nivelDir) == 0x71728
+				mostrar = ok && enNivel && (m.Memoria.Leer32(p0) == bola || m.Memoria.Leer32(p1) == bola)
+			}
+			if mostrar {
+				paresVistos++
+				f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+				fmt.Printf("NEAR paso=%d p0=0x%X b0=0x%X g0=%d m0=0x%X A0=%v,%v,%v..%v,%v,%v p1=0x%X b1=0x%X g1=%d m1=0x%X A1=%v,%v,%v..%v,%v,%v\n",
+					i, p0, m.Memoria.Leer32(p0), m.Memoria.Leer16(p0+4), m.Memoria.Leer16(p0+6),
+					f(p0+0x10), f(p0+0x14), f(p0+0x18), f(p0+0x20), f(p0+0x24), f(p0+0x28),
+					p1, m.Memoria.Leer32(p1), m.Memoria.Leer16(p1+4), m.Memoria.Leer16(p1+6),
+					f(p1+0x10), f(p1+0x14), f(p1+0x18), f(p1+0x20), f(p1+0x24), f(p1+0x28))
+			}
 		}
 		if box2Activo && pc == 0x101F8 && colisionesVistas < box2Cap && uint64(i) >= box2Desde {
 			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
 			s1 := m.Registros.R[2]
 			s2 := m.Memoria.Leer32(m.Registros.R[13] + 4)
+			mostrar := true
+			if box2Bola {
+				// Solo los pares cuya forma es la de la bola: demuestra si SU
+				// par llega siquiera a la detección fina.
+				_, _, bola, ok := m.CuerpoBola()
+				forma := uint32(0)
+				if ok {
+					forma = m.Memoria.Leer32(bola + 0xC0)
+				}
+				// dBoxBox2 recibe el vector de semiejes dentro de la forma,
+				// no la base: se acepta cualquier puntero al objeto forma.
+				dentro := func(s uint32) bool { return forma != 0 && s >= forma && s < forma+0x40 }
+				mostrar = dentro(s1) || dentro(s2)
+			}
 			// Filtro por tamaño: el arranque del hub genera miles de pares
 			// ajenos; con IOS_BOX2_MIN solo se vuelcan los pares en los que
 			// alguna caja tiene un semieje por debajo del umbral (la bola).
-			if box2Min > 0 {
+			if mostrar && box2Min > 0 {
 				m1 := math.Min(float64(f(s1)), math.Min(float64(f(s1+4)), float64(f(s1+8))))
 				m2 := math.Min(float64(f(s2)), math.Min(float64(f(s2+4)), float64(f(s2+8))))
 				if m1 > box2Min && m2 > box2Min {
-					continue
+					mostrar = false
 				}
 			}
-			colisionesVistas++
-			p1 := m.Registros.R[0]
-			p2 := m.Registros.R[3]
-			r1 := m.Registros.R[1]
-			r2 := m.Memoria.Leer32(m.Registros.R[13])
-			fmt.Printf("BOX2 paso=%d p1=%v,%v,%v s1=%v,%v,%v p2=%v,%v,%v s2=%v,%v,%v\n", i,
-				f(p1), f(p1+4), f(p1+8), f(s1), f(s1+4), f(s1+8),
-				f(p2), f(p2+4), f(p2+8), f(s2), f(s2+4), f(s2+8))
-			fmt.Printf("BOX2R R1=%v,%v,%v %v,%v,%v %v,%v,%v R2=%v,%v,%v %v,%v,%v %v,%v,%v\n",
-				f(r1), f(r1+4), f(r1+8), f(r1+0x10), f(r1+0x14), f(r1+0x18), f(r1+0x20), f(r1+0x24), f(r1+0x28),
-				f(r2), f(r2+4), f(r2+8), f(r2+0x10), f(r2+0x14), f(r2+0x18), f(r2+0x20), f(r2+0x24), f(r2+0x28))
+			if !mostrar {
+				// Nada que volcar: se sigue con el resto de sondas del paso.
+			} else {
+				colisionesVistas++
+				p1 := m.Registros.R[0]
+				p2 := m.Registros.R[3]
+				r1 := m.Registros.R[1]
+				r2 := m.Memoria.Leer32(m.Registros.R[13])
+				fmt.Printf("BOX2 paso=%d p1=%v,%v,%v s1=%v,%v,%v p2=%v,%v,%v s2=%v,%v,%v\n", i,
+					f(p1), f(p1+4), f(p1+8), f(s1), f(s1+4), f(s1+8),
+					f(p2), f(p2+4), f(p2+8), f(s2), f(s2+4), f(s2+8))
+				fmt.Printf("BOX2R R1=%v,%v,%v %v,%v,%v %v,%v,%v R2=%v,%v,%v %v,%v,%v %v,%v,%v\n",
+					f(r1), f(r1+4), f(r1+8), f(r1+0x10), f(r1+0x14), f(r1+0x18), f(r1+0x20), f(r1+0x24), f(r1+0x28),
+					f(r2), f(r2+4), f(r2+8), f(r2+0x10), f(r2+0x14), f(r2+0x18), f(r2+0x20), f(r2+0x24), f(r2+0x28))
+			}
 		}
 		if signoActivo && signoVistos < 200 {
 			switch pc {

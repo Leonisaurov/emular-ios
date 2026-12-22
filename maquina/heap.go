@@ -51,6 +51,7 @@ func (m *Maquina) reservarHeap(n uint32) uint32 {
 			return 0
 		}
 		m.heap = dir + longitud
+		m.vigilaReservado(dir, longitud)
 		return dir
 	}
 	for i := range m.heapMapa {
@@ -74,6 +75,7 @@ func (m *Maquina) reservarHeap(n uint32) uint32 {
 			m.heapMapa = append(m.heapMapa, resto)
 		}
 		m.heapMapa[i].libre = false
+		m.vigilaReservado(dir, longitud)
 		return dir
 	}
 	dir := (m.heap + alineacionHeap - 1) &^ (alineacionHeap - 1)
@@ -97,6 +99,7 @@ func (m *Maquina) reservarHeap(n uint32) uint32 {
 	}
 	m.heap = dir + longitud
 	m.heapMapa = append(m.heapMapa, bloqueHeap{dir: dir, longitud: longitud})
+	m.vigilaReservado(dir, longitud)
 	if os.Getenv("IOS_HEAPDBG") != "" && longitud >= 0x100000 {
 		fmt.Fprintf(os.Stderr, "HEAPGRANDE paso=%d dir=0x%X len=0x%X fin=0x%X\n",
 			m.Pasos, dir, longitud, m.Memoria.Tamano())
@@ -149,6 +152,7 @@ func (m *Maquina) liberarHeap(dir uint32) {
 	if dir == 0 {
 		return
 	}
+	m.vigilaLiberado(dir)
 	// E6: en modo bump no hay reclamación física, pero el bloque está
 	// conceptualmente liberado: su canario ya no debe vigilarse. Hacerlo aquí
 	// cubre _free/__ZdlPv/__ZdaPv y el realloc del mapa con un solo punto.
@@ -203,11 +207,19 @@ func (m *Maquina) redimensionarHeapHistorico(dir, n uint32) uint32 {
 		return nuevo
 	}
 	longitud := alinearHeap(n)
+	// Solo un bloque VIVO del mapa es un puntero válido de realloc. Con un
+	// puntero ya liberado (comportamiento indefinido en C) el bloque viejo no
+	// debe liberarse al final: reservarHeap puede devolver la misma dirección
+	// y `liberarHeap(dir)` dejaría libre el bloque recién entregado, que otro
+	// malloc reutilizaría con dos dueños a la vez.
+	anterior, vivo := uint32(0), false
 	for i := range m.heapMapa {
 		b := &m.heapMapa[i]
 		if b.dir != dir || b.libre {
 			continue
 		}
+		vivo = true
+		anterior = b.longitud
 		if b.longitud >= longitud {
 			return dir
 		}
@@ -217,17 +229,12 @@ func (m *Maquina) redimensionarHeapHistorico(dir, n uint32) uint32 {
 	if nuevo == 0 {
 		return 0
 	}
-	anterior := uint32(0)
-	for i := range m.heapMapa {
-		if m.heapMapa[i].dir == dir && !m.heapMapa[i].libre {
-			anterior = m.heapMapa[i].longitud
-			break
-		}
-	}
 	for k := uint32(0); k < anterior; k++ {
 		m.Memoria.Escribir8(nuevo+k, m.Memoria.Leer8(dir+k))
 	}
-	m.liberarHeap(dir)
+	if vivo {
+		m.liberarHeap(dir)
+	}
 	return nuevo
 }
 

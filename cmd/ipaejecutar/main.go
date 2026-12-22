@@ -1006,8 +1006,11 @@ func replEstado(m *maquina.Maquina, paso int) {
 	linea := fmt.Sprintf("REPL paso=%d pares=%d", paso, paresTotales)
 	if _, loc, cuerpo, ok := m.CuerpoBola(); ok {
 		f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
-		linea += fmt.Sprintf(" bola=%.3f,%.3f,%.3f v=%.3f,%.3f,%.3f activ=%d",
-			f(loc), f(loc+4), f(loc+8), f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138),
+		// La velocidad lineal real del btRigidBody está en +0x140..+0x148
+		// (update_physics la lee ahí); +0x130.. es el vector interpolado.
+		linea += fmt.Sprintf(" bola=%.3f,%.3f,%.3f rb=0x%X v=%.3f,%.3f,%.3f w=%.3f,%.3f,%.3f activ=%d",
+			f(loc), f(loc+4), f(loc+8), cuerpo, f(cuerpo+0x140), f(cuerpo+0x144), f(cuerpo+0x148),
+			f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138),
 			m.Memoria.Leer32(cuerpo+0xD4))
 	} else {
 		linea += " sin-bola"
@@ -1021,6 +1024,26 @@ func replEstado(m *maquina.Maquina, paso int) {
 		if dir, ok := m.Simbolo(nombre); ok {
 			linea += fmt.Sprintf(" %s=%.2f", nombre, math.Float32frombits(m.Memoria.Leer32(dir)))
 		}
+	}
+	// Salidas del regulador de update_physics: qué aceleración pide la app
+	// con la inclinación actual. Solo si el binario tiene esos símbolos.
+	for _, nombre := range []string{
+		"_vel_offset",
+		"__ZZ14update_physicsvE20regulated_vel_accel",
+		"__ZZ14update_physicsvE20regulated_turn_accel",
+		"__ZZ14update_physicsvE9old_x_dir",
+		"__ZZ14update_physicsvE9old_y_dir",
+	} {
+		dir, ok := m.Simbolo(nombre)
+		if !ok {
+			continue
+		}
+		corto := nombre
+		if i := strings.LastIndex(corto, "E"); i >= 0 {
+			corto = corto[i+1:]
+		}
+		linea += fmt.Sprintf(" %s=%.4f", strings.TrimPrefix(corto, "_"),
+			math.Float32frombits(m.Memoria.Leer32(dir)))
 	}
 	if a := m.HLE.Alerta; a != nil && a.Visible {
 		linea += fmt.Sprintf(" alerta=%q", m.TextoHLE(a.Titulo))
@@ -3246,7 +3269,7 @@ func main() {
 		}
 		if hookVel && !hookVelArmado && !hookVelHecho && i >= hookVelDesde {
 			if _, _, cuerpo, ok := m.CuerpoBola(); ok {
-				hookVelObjetivo = cuerpo + 0x130
+				hookVelObjetivo = cuerpo + 0x140 // velocidad lineal de btRigidBody
 				hookVelArmado = true
 				fmt.Printf("VELARM paso=%d cuerpo=0x%X\n", i, cuerpo)
 			}

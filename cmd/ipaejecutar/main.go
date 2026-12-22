@@ -935,8 +935,9 @@ func replEstado(m *maquina.Maquina, paso int) {
 	linea := fmt.Sprintf("REPL paso=%d", paso)
 	if _, loc, cuerpo, ok := m.CuerpoBola(); ok {
 		f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
-		linea += fmt.Sprintf(" bola=%.3f,%.3f,%.3f v=%.3f,%.3f,%.3f",
-			f(loc), f(loc+4), f(loc+8), f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138))
+		linea += fmt.Sprintf(" bola=%.3f,%.3f,%.3f v=%.3f,%.3f,%.3f activ=%d",
+			f(loc), f(loc+4), f(loc+8), f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138),
+			m.Memoria.Leer32(cuerpo+0xD4))
 	} else {
 		linea += " sin-bola"
 	}

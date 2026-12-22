@@ -23323,3 +23323,11 @@
 - Comando: `ARNES=.../ipaejecutar-probe10 IOS_HEAP_BUMP=1 python3 driver_ab.py`.
 - Salida: `BOLAMAN ... pos=34.120003,-1.9490002,2.456`; `HEAP siguiente=0x1C8D130 memoria=0x41317C0 libre=0 mayorLibre=0 bloques=0`.
 - Estado: ABIERTO (causa acotada, no corregida). Siguiente vía: probar con `IOS_HEAP_CANARIO=1` si hay corrupción real de bloques; si no la hay, decidir la política de reutilización que reproduzca a iOS (p. ej. LIFO/mejor ajuste) con tests de solapamiento y conservación, sin romper el estado canónico de la build iPhone.
+
+### 2026-12-22 05:30 — Con colisión restaurada, la bola queda regulada a ~5 u/s en la placa
+- Objetivo: aprovechar la colisión (heap bump) para mover la bola por level1.
+- Hecho: barrido de magnitudes de inclinación en la placa (1, 3 y 9,8 por eje): la velocidad final se mantiene baja en todos los casos (0–5 u/s) y la posición queda acotada alrededor de la placa; el mapeo medido en el nivel tiene los signos opuestos al del hub: acel Y positivo empuja +x y acel X positivo empuja −y. Con un controlador P+D corregido por ese mapeo la bola rueda despacio por la placa (de ~34,−2 a ~60,3 en 2,6 B pasos) pero no gana velocidad suficiente para saltar el hueco de 42 unidades hasta adfas001; los waypoints se agotan por tiempo, no por éxito. `_level_time` llegó a 320 (> par 163) sin fin de nivel.
+- Lectura: una vez restaurada la colisión, el límite pasa a ser el regulador de velocidad de la app: la inclinación produce una velocidad objetivo pequeña (≈5 u/s con |a|≈1 y sin mejora al subir la magnitud), muy por debajo de la necesaria para cruzar el circuito. No se atribuye a defecto del emulador sin medirlo: puede ser el diseño (la bola rueda por pendientes) o una diferencia de semántica del acelerómetro.
+- Comando: `ARNES=.../ipaejecutar-probe10 IOS_HEAP_BUMP=1 python3 driver_nav3.py`; `driver_escala.py`.
+- Salida: `acel 0 9.8 bola=18.997,2.578,5.489 v=-0.131,-0.299,-1.029`; `acel 9.8 0 bola=-2.952,-9.589,5.489 v=0,0,0`; waypoint 4/5/6/7 «sin progreso tras 80 tramos».
+- Estado: ABIERTO. Siguiente vía: leer en update_physics cómo se calcula la velocidad regulada (constantes y unidades del vector del acelerómetro) para decidir si los ~5 u/s son el límite real del juego o una diferencia de semántica; después, navegar con pendientes si el juego es gravitatorio.

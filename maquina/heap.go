@@ -13,6 +13,7 @@ type bloqueHeap struct {
 	dir      uint32
 	longitud uint32 // bytes útiles, múltiplo de 16
 	libre    bool
+	clase    uint32 // >0 si el hueco está en la lista de esa clase (política híbrida)
 }
 
 const alineacionHeap = 16
@@ -23,7 +24,40 @@ const alineacionHeap = 16
 // porque Bullet crea y destruye pools hasta agotar cualquier margen.
 var heapForzadoBump = os.Getenv("IOS_HEAP_BUMP") == "1"
 
+// heapPoliticaEnv es la política de reutilización pedida por entorno:
+// vacío = primera adaptación con división (histórica), "exacta" = solo
+// reutiliza un hueco del mismo tamaño (sin división), "mejor" = mejor
+// adaptación, "clases" = listas segregadas por clase de tamaño (estilo Darwin).
+// La máquina guarda la suya en heapPolitica para que las pruebas puedan
+// seleccionarla sin variables de proceso.
+var heapPoliticaEnv = os.Getenv("IOS_HEAP_POLITICA")
+
+// heapCero es un discriminador de diagnóstico: entrega cada bloque a cero.
+// Si con esto la app deja de fallar, el problema es una lectura de memoria
+// reutilizada sin inicializar; si sigue igual, apunta a punteros obsoletos.
+var heapCero = os.Getenv("IOS_HEAP_CERO") == "1"
+
 func (m *Maquina) heapEsBump() bool {
+	modo := m.heapCalculaBump()
+	// Un cambio de modo a mitad de corrida mezclaría dos espacios de
+	// direcciones (mapa y bump) sobre la misma memoria: se delata aquí.
+	if m.heapModoVisto && m.heapModoBump != modo && m.heapCambios < 8 {
+		m.heapCambios++
+		fmt.Fprintf(os.Stderr, "HEAPMODO paso=%d bump=%v antes=%v marca=0x%X\n",
+			m.Pasos, modo, m.heapModoBump, m.marcaModoHeap())
+	}
+	m.heapModoBump, m.heapModoVisto = modo, true
+	return modo
+}
+
+func (m *Maquina) marcaModoHeap() uint32 {
+	if m.Memoria == nil || m.Memoria.Tamano() <= 0x81B48 {
+		return 0
+	}
+	return m.Memoria.Leer32(0x81B44)
+}
+
+func (m *Maquina) heapCalculaBump() bool {
 	if heapForzadoBump {
 		return true
 	}
@@ -31,6 +65,36 @@ func (m *Maquina) heapEsBump() bool {
 		return true
 	}
 	return m.Memoria.Leer32(0x81B44) != 0x819A0
+}
+
+// claseHeap agrupa tamaños en clases como el asignador de Darwin: quanta de
+// 16 bytes hasta 1024 y potencias de dos por encima. Un bloque liberado solo
+// sirve a peticiones de su misma clase, así que la reutilización no mezcla
+// subsistemas de tamaños distintos (que es lo que permite a un puntero
+// obsoleto de una clase corromper a otra).
+func claseHeap(n uint32) uint32 {
+	quanta := (n + 15) / 16
+	if quanta == 0 {
+		quanta = 1
+	}
+	if quanta <= 64 {
+		return quanta
+	}
+	c, tam := uint32(64), uint32(1024)
+	for tam < n {
+		tam <<= 1
+		c++
+	}
+	return c
+}
+
+// tamanoClaseHeap es el tamaño nominal de una clase: lo que ocupa un bloque
+// entregado desde el frente para esa clase.
+func tamanoClaseHeap(c uint32) uint32 {
+	if c <= 64 {
+		return c * 16
+	}
+	return 1024 << (c - 64)
 }
 
 func alinearHeap(n uint32) uint32 {
@@ -54,10 +118,56 @@ func (m *Maquina) reservarHeap(n uint32) uint32 {
 		m.vigilaReservado(dir, longitud)
 		return dir
 	}
+	if m.heapPolitica == "clases" || (m.heapPolitica == "hibrida" && longitud <= 1024) {
+		c := claseHeap(longitud)
+		lista := m.heapListas[c]
+		for len(lista) > 0 {
+			dir := lista[len(lista)-1]
+			lista = lista[:len(lista)-1]
+			if i, ok := m.heapPorDir[dir]; ok && m.heapMapa[i].libre {
+				m.heapMapa[i].libre = false
+				m.heapMapa[i].clase = 0
+				m.heapListas[c] = lista
+				m.vigilaReservado(dir, longitud)
+				m.limpiaReserva(dir, longitud)
+				return dir
+			}
+		}
+		m.heapListas[c] = nil
+		dir := (m.heap + alineacionHeap - 1) &^ (alineacionHeap - 1)
+		ocupado := tamanoClaseHeap(c)
+		if uint64(dir)+uint64(ocupado) > uint64(m.Memoria.Tamano()) {
+			return 0
+		}
+		m.heap = dir + ocupado
+		m.heapMapa = append(m.heapMapa, bloqueHeap{dir: dir, longitud: ocupado})
+		m.heapPorDir[dir] = len(m.heapMapa) - 1
+		m.vigilaReservado(dir, longitud)
+		m.limpiaReserva(dir, longitud)
+		return dir
+	}
+	elegido := -1
 	for i := range m.heapMapa {
 		if !m.heapMapa[i].libre || m.heapMapa[i].longitud < longitud {
 			continue
 		}
+		if m.heapPolitica == "hibrida" && m.heapMapa[i].clase != 0 {
+			continue // los huecos de clase solo sirven a su clase
+		}
+		if m.heapPolitica == "exacta" && m.heapMapa[i].longitud != longitud {
+			continue
+		}
+		if m.heapPolitica != "mejor" {
+			elegido = i
+			break
+		}
+		// Mejor adaptación: el hueco más pequeño que cabe.
+		if elegido < 0 || m.heapMapa[i].longitud < m.heapMapa[elegido].longitud {
+			elegido = i
+		}
+	}
+	if elegido >= 0 {
+		i := elegido
 		// El bloque se recorta por índice y no por puntero: `append` puede
 		// reasignar el array y dejar el puntero apuntando a la copia vieja,
 		// con lo que el bloque recién entregado seguía marcado como libre y
@@ -73,9 +183,17 @@ func (m *Maquina) reservarHeap(n uint32) uint32 {
 			}
 			m.heapMapa[i].longitud = longitud
 			m.heapMapa = append(m.heapMapa, resto)
+			if m.heapPolitica == "hibrida" && resto.longitud <= 1024 {
+				// Un resto pequeño pasa a servirse por su clase.
+				m.heapMapa[len(m.heapMapa)-1].clase = claseHeap(resto.longitud)
+				m.heapPorDir[resto.dir] = len(m.heapMapa) - 1
+				c := m.heapMapa[len(m.heapMapa)-1].clase
+				m.heapListas[c] = append(m.heapListas[c], resto.dir)
+			}
 		}
 		m.heapMapa[i].libre = false
 		m.vigilaReservado(dir, longitud)
+		m.limpiaReserva(dir, longitud)
 		return dir
 	}
 	dir := (m.heap + alineacionHeap - 1) &^ (alineacionHeap - 1)
@@ -100,11 +218,22 @@ func (m *Maquina) reservarHeap(n uint32) uint32 {
 	m.heap = dir + longitud
 	m.heapMapa = append(m.heapMapa, bloqueHeap{dir: dir, longitud: longitud})
 	m.vigilaReservado(dir, longitud)
+	m.limpiaReserva(dir, longitud)
 	if os.Getenv("IOS_HEAPDBG") != "" && longitud >= 0x100000 {
 		fmt.Fprintf(os.Stderr, "HEAPGRANDE paso=%d dir=0x%X len=0x%X fin=0x%X\n",
 			m.Pasos, dir, longitud, m.Memoria.Tamano())
 	}
 	return dir
+}
+
+// limpiaReserva aplica IOS_HEAP_CERO: deja a cero el bloque recién entregado.
+func (m *Maquina) limpiaReserva(dir, longitud uint32) {
+	if !heapCero {
+		return
+	}
+	if vista := m.Memoria.Rango(dir, longitud); vista != nil {
+		clear(vista)
+	}
 }
 
 // registrarBloqueCanario añade un bloque vivo al registro de diagnóstico y
@@ -165,6 +294,24 @@ func (m *Maquina) liberarHeap(dir uint32) {
 			continue
 		}
 		m.heapMapa[i].libre = true
+		if m.heapPolitica == "clases" {
+			// Sin fusión: un bloque vuelve a su clase y solo sirve a esa clase.
+			c := claseHeap(m.heapMapa[i].longitud)
+			m.heapListas[c] = append(m.heapListas[c], dir)
+			return
+		}
+		if m.heapPolitica == "hibrida" {
+			if m.heapMapa[i].longitud <= 1024 {
+				// Pequeño: cuarentena por clase, sin fusión con vecinos.
+				c := claseHeap(m.heapMapa[i].longitud)
+				m.heapMapa[i].clase = c
+				m.heapListas[c] = append(m.heapListas[c], dir)
+				return
+			}
+			// Grande: fusión solo entre huecos grandes (clase 0).
+			m.fusionarHeapGrande()
+			return
+		}
 		m.fusionarHeap()
 		return
 	}
@@ -285,6 +432,43 @@ func (m *Maquina) reallocConCanario(dir, n, lr uint32) uint32 {
 	}
 	m.registrarBloqueCanario(nuevo, datos, lrViejo)
 	return nuevo
+}
+
+// fusionarHeapGrande ordena por dirección y une solo huecos libres grandes
+// (clase 0) contiguos: los huecos pequeños viven en sus listas de clase y
+// fusionarlos rompería la segregación que evita reutilizaciones cruzadas.
+func (m *Maquina) fusionarHeapGrande() {
+	if len(m.heapMapa) < 2 {
+		return
+	}
+	sort.Slice(m.heapMapa, func(i, j int) bool { return m.heapMapa[i].dir < m.heapMapa[j].dir })
+	salida := m.heapMapa[:0]
+	for _, b := range m.heapMapa {
+		if n := len(salida); n > 0 {
+			anterior := &salida[n-1]
+			if anterior.libre && b.libre && anterior.clase == 0 && b.clase == 0 &&
+				anterior.dir+anterior.longitud == b.dir {
+				anterior.longitud += b.longitud
+				continue
+			}
+		}
+		salida = append(salida, b)
+	}
+	m.heapMapa = salida
+	m.reindexarHeap()
+}
+
+// reindexarHeap reconstruye Dir→posición tras reordenar heapMapa.
+func (m *Maquina) reindexarHeap() {
+	if m.heapPorDir == nil {
+		return
+	}
+	for k := range m.heapPorDir {
+		delete(m.heapPorDir, k)
+	}
+	for i := range m.heapMapa {
+		m.heapPorDir[m.heapMapa[i].dir] = i
+	}
 }
 
 // fusionarHeap ordena por dirección y une bloques libres contiguos.

@@ -18,6 +18,10 @@ func nuevaConMapa(t *testing.T, tamano uint32) *Maquina {
 	}
 	m := Nueva(tamano)
 	m.Memoria.Escribir32(0x81B44, 0x819A0)
+	// El frente arranca por encima de la marca de modo: en la app real la
+	// marca vive en __DATA, por debajo del heap, pero en una memoria de
+	// prueba pequeña el heap podría pisarla y el modo cambiaría a mitad.
+	m.heap = 0x90000
 	if m.heapEsBump() {
 		t.Fatal("se esperaba el asignador de mapa")
 	}
@@ -144,6 +148,9 @@ func TestHeapDobleLiberacionNoCorrompe(t *testing.T) {
 // TestHeapReallocCreceConserva: realloc a mayor tamaño copia el contenido
 // anterior y no entrega memoria solapada.
 func TestHeapReallocCreceConserva(t *testing.T) {
+	if heapCanario {
+		t.Skip("mide el realloc histórico; con IOS_HEAP_CANARIO la rama es reallocConCanario")
+	}
 	m := nuevaConMapa(t, 0x100000)
 	a := reservarTest(t, m, 0x40)
 	for k := uint32(0); k < 0x40; k += 4 {
@@ -168,6 +175,9 @@ func TestHeapReallocCreceConserva(t *testing.T) {
 // liberado (comportamiento indefinido en C) no debe dejar libre el bloque
 // recién entregado.
 func TestHeapReallocDePunteroLiberadoNoLiberaElNuevo(t *testing.T) {
+	if heapCanario {
+		t.Skip("mide el realloc histórico; con IOS_HEAP_CANARIO la rama es reallocConCanario")
+	}
 	m := nuevaConMapa(t, 0x100000)
 	a := reservarTest(t, m, 0x100)
 	m.liberarHeap(a)
@@ -288,6 +298,214 @@ func TestHeapSecuenciaAleatoriaSinSolape(t *testing.T) {
 	}
 }
 
+// conPolitica deja la máquina con la política pedida y sus listas.
+func conPolitica(t *testing.T, m *Maquina, politica string) *Maquina {
+	t.Helper()
+	m.heapPolitica = politica
+	if politica == "clases" || politica == "hibrida" {
+		m.heapListas = map[uint32][]uint32{}
+		m.heapPorDir = map[uint32]int{}
+	}
+	return m
+}
+
+// nuevaConClases prepara la política de listas segregadas por clase.
+func nuevaConClases(t *testing.T) *Maquina {
+	return conPolitica(t, nuevaConMapa(t, 0x100000), "clases")
+}
+
+// TestHeapClasesNoMezclaTamanos: un bloque liberado solo se reutiliza en su
+// misma clase de tamaño, nunca para otra (que es lo que deja a un puntero
+// obsoleto de una clase corromper a otra).
+func TestHeapClasesNoMezclaTamanos(t *testing.T) {
+	m := nuevaConClases(t)
+	a := reservarTest(t, m, 0x60) // 96 B, clase 6
+	m.liberarHeap(a)
+	b := reservarTest(t, m, 0x50) // 80 B, clase 5
+	if b == a {
+		t.Fatal("una petición de otra clase reutilizó el bloque liberado")
+	}
+	c := reservarTest(t, m, 0x5A) // 90 B → alineado 96, clase 6
+	if c != a {
+		t.Fatalf("la misma clase no reutilizó: 0x%X, esperado 0x%X", c, a)
+	}
+}
+
+// TestHeapClasesConservacion: la política de clases conserva el contenido de
+// los bloques vivos y no solapa.
+func TestHeapClasesConservacion(t *testing.T) {
+	m := nuevaConClases(t)
+	var vivos []struct {
+		dir   uint32
+		datos []byte
+	}
+	for i := 0; i < 40; i++ {
+		dir := reservarTest(t, m, uint32(16*(1+i%8)))
+		datos := make([]byte, 16*(1+i%8))
+		for k := range datos {
+			datos[k] = byte(i*31 + k)
+			m.Memoria.Escribir8(dir+uint32(k), datos[k])
+		}
+		vivos = append(vivos, struct {
+			dir   uint32
+			datos []byte
+		}{dir, datos})
+		if i%3 == 2 {
+			m.liberarHeap(vivos[0].dir)
+			vivos = vivos[1:]
+		}
+	}
+	for _, v := range vivos {
+		for k, b := range v.datos {
+			if got := m.Memoria.Leer8(v.dir + uint32(k)); got != b {
+				t.Fatalf("bloque 0x%X byte %d = 0x%X, esperado 0x%X", v.dir, k, got, b)
+			}
+		}
+	}
+}
+
+// nuevaConHibrida prepara la política híbrida: clases para pequeños y
+// primera adaptación con fusión para grandes.
+func nuevaConHibrida(t *testing.T) *Maquina {
+	return conPolitica(t, nuevaConMapa(t, 0x100000), "hibrida")
+}
+
+// TestHeapHibridaSeparaClases: los bloques pequeños solo se reutilizan en su
+// clase; los grandes se fusionan y sirven peticiones grandes.
+func TestHeapHibridaSeparaClases(t *testing.T) {
+	m := nuevaConHibrida(t)
+	a := reservarTest(t, m, 0x60) // 96 B clase 6
+	m.liberarHeap(a)
+	b := reservarTest(t, m, 0x50) // 80 B clase 5
+	if b == a {
+		t.Fatal("otra clase reutilizó el bloque pequeño")
+	}
+	c := reservarTest(t, m, 0x60)
+	if c != a {
+		t.Fatalf("la misma clase no reutilizó: 0x%X != 0x%X", c, a)
+	}
+	// Dos bloques grandes contiguos liberados se fusionan para una petición
+	// del doble de tamaño.
+	g1 := reservarTest(t, m, 0x2000)
+	g2 := reservarTest(t, m, 0x2000)
+	m.liberarHeap(g1)
+	m.liberarHeap(g2)
+	g3 := reservarTest(t, m, 0x4000)
+	if g3 != g1 {
+		t.Fatalf("los grandes no se fusionaron: 0x%X, esperado 0x%X", g3, g1)
+	}
+}
+
+// TestHeapHibridaPequenoNoSeFusionaConGrande: un hueco pequeño no se entrega
+// como parte de una petición grande ni se fusiona con vecinos grandes.
+func TestHeapHibridaPequenoNoSeFusionaConGrande(t *testing.T) {
+	m := nuevaConHibrida(t)
+	p := reservarTest(t, m, 0x40)   // pequeño
+	g := reservarTest(t, m, 0x1000) // grande, contiguo
+	m.liberarHeap(p)
+	m.liberarHeap(g)
+	// El hueco grande mide 0x1000: una petición de 0x1040 no cabe en él si el
+	// pequeño no se fusionó; debe salir del frente.
+	h := reservarTest(t, m, 0x1040)
+	if h == g {
+		t.Fatal("el hueco pequeño se fusionó con el grande")
+	}
+	// Y el pequeño sigue disponible para su clase.
+	if q := reservarTest(t, m, 0x40); q != p {
+		t.Fatalf("el pequeño no se reutilizó en su clase: 0x%X != 0x%X", q, p)
+	}
+	// El grande sigue entero para una petición grande.
+	if r := reservarTest(t, m, 0x1000); r != g {
+		t.Fatalf("el grande no se reutilizó: 0x%X != 0x%X", r, g)
+	}
+}
+
+// TestHeapExactaNoDivideHuecos: la política exacta solo reutiliza un hueco del
+// mismo tamaño; una petición menor nunca parte un bloque liberado.
+func TestHeapExactaNoDivideHuecos(t *testing.T) {
+	m := conPolitica(t, nuevaConMapa(t, 0x100000), "exacta")
+	a := reservarTest(t, m, 0x60)
+	m.liberarHeap(a)
+	b := reservarTest(t, m, 0x50)
+	if b == a {
+		t.Fatal("una petición menor partió el hueco de 0x60")
+	}
+	c := reservarTest(t, m, 0x60)
+	if c != a {
+		t.Fatalf("el hueco exacto no se reutilizó: 0x%X != 0x%X", c, a)
+	}
+}
+
+// TestHeapEstructurasBullet reproduce el patrón de btAlignedAllocInternal
+// (bloque crudo, puntero alineado con metadatos justo antes y liberación del
+// original) con tamaños reales observados: proxies (~96 B), cuerpos rígidos
+// (~544 B) y pools grandes. Comprueba conservación y ausencia de solapes en
+// cada política.
+func TestHeapEstructurasBullet(t *testing.T) {
+	type bloque struct {
+		original, alineado uint32
+		datos              []byte
+	}
+	for _, politica := range []string{"", "exacta", "hibrida"} {
+		t.Run("politica="+politica, func(t *testing.T) {
+			m := conPolitica(t, nuevaConMapa(t, 0x400000), politica)
+			r := rand.New(rand.NewSource(11))
+			var vivos []bloque
+			reservar := func(n, alineacion uint32) bloque {
+				raw := reservarTest(t, m, n+alineacion+4)
+				alin := (raw + alineacion - 1) &^ (alineacion - 1)
+				m.Memoria.Escribir32(alin-4, raw)
+				datos := make([]byte, n)
+				for k := range datos {
+					datos[k] = byte(r.Intn(256))
+					m.Memoria.Escribir8(alin+uint32(k), datos[k])
+				}
+				return bloque{raw, alin, datos}
+			}
+			liberar := func(b bloque) {
+				if got := m.Memoria.Leer32(b.alineado - 4); got != b.original {
+					t.Fatalf("metadatos de alineación rotos: 0x%X != 0x%X", got, b.original)
+				}
+				m.liberarHeap(b.original)
+			}
+			for i := 0; i < 60; i++ {
+				var n uint32
+				switch i % 10 {
+				case 0:
+					n = 96 // proxy
+				case 1, 2:
+					n = 544 // cuerpo rígido
+				case 3:
+					n = 0x50020 // pool grande
+				default:
+					n = uint32(16 + r.Intn(300))
+				}
+				vivos = append(vivos, reservar(n, 16))
+			}
+			// Libera una parte y vuelve a reservar para forzar reutilización.
+			for k := 0; k < len(vivos); k += 3 {
+				liberar(vivos[k])
+				vivos[k].datos = nil // liberado: ya no se verifica
+			}
+			for i := 0; i < 40; i++ {
+				n := []uint32{96, 544, 32, 4096}[i%4]
+				vivos = append(vivos, reservar(n, 16))
+			}
+			// Todo bloque vivo conserva sus datos.
+			for _, b := range vivos {
+				if b.datos == nil {
+					continue
+				}
+				for k, v := range b.datos {
+					if got := m.Memoria.Leer8(b.alineado + uint32(k)); got != v {
+						t.Fatalf("bloque 0x%X byte %d = 0x%X, esperado 0x%X", b.alineado, k, got, v)
+					}
+				}
+			}
+		})
+	}
+}
+
 // TestHeapReinicioLimpiaElMapa: tras reiniciar la máquina, el asignador no
 // puede conservar bloques de la vida anterior: el frente vuelve a la base y
 // una reserva nueva se solaparía con ellos (dos dueños de la misma dirección).
@@ -302,6 +520,7 @@ func TestHeapReinicioLimpiaElMapa(t *testing.T) {
 		t.Fatalf("heapMapa conserva %d bloques tras reiniciar", len(m.heapMapa))
 	}
 	m.Memoria.Escribir32(0x81B44, 0x819A0)
+	m.heap = 0x90000
 	if dir := reservarTest(t, m, 0x100); dir != m.heap-0x100 {
 		t.Fatalf("la primera reserva tras reiniciar fue 0x%X, esperada 0x%X", dir, m.heap-0x100)
 	}

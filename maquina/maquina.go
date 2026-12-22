@@ -319,27 +319,34 @@ type Maquina struct {
 		cpsr       uint32
 		thumb      bool
 	}
-	pilaEvento    uint32         // región de pila propia para el evento
-	pilaMarcos    []marcoEvento  // marcos de eventos anidados (acelerómetro)
-	llamada       *marcoLlamada  // llamada nativa síncrona en curso
-	ultimoImpulso uint64         // paso del último impulso entregado por el sensor
-	toqueActivo   bool           // hay un toque inyectado en curso
-	heap          uint32         // límite superior del asignador del heap simulado
-	heapMapa      []bloqueHeap   // bloques vivos y huecos del heap simulado
-	ganchos       []ganchoHLE    // funciones de la app resueltas en nativo
-	arenaTexturas uint32         // siguiente hueco de la arena de píxeles decodificados
-	bolaObjeto    uint32         // objeto de la bola localizado en el nivel
-	bolaLoc       uint32         // vector loc de su transform
-	bolaCuerpo    uint32         // cuerpo rígido de Bullet de la bola
-	GanchosJpeg   int            // decodificaciones JPEG resueltas en nativo
-	GanchosFallo  int            // veces que el nativo declinó y se emuló
-	heapBloques   []BloqueHeap   // solo bloques vivos (E6); se retiran al liberar
-	heapIndice    map[uint32]int // Dir -> posición en heapBloques, borrado O(1) (E6)
-	heapRotos     []BloqueHeap   // copias históricas de bloques con canario roto
+	pilaEvento    uint32              // región de pila propia para el evento
+	pilaMarcos    []marcoEvento       // marcos de eventos anidados (acelerómetro)
+	llamada       *marcoLlamada       // llamada nativa síncrona en curso
+	ultimoImpulso uint64              // paso del último impulso entregado por el sensor
+	toqueActivo   bool                // hay un toque inyectado en curso
+	heap          uint32              // límite superior del asignador del heap simulado
+	heapMapa      []bloqueHeap        // bloques vivos y huecos del heap simulado
+	heapModoBump  bool                // último modo del asignador observado
+	heapModoVisto bool                // ya se observó un modo (para detectar cambios)
+	heapCambios   int                 // cambios de modo avisados
+	heapPolitica  string              // política de reutilización del mapa
+	heapListas    map[uint32][]uint32 // clases -> bloques libres (LIFO)
+	heapPorDir    map[uint32]int      // dirección -> índice vivo en heapMapa
+	ganchos       []ganchoHLE         // funciones de la app resueltas en nativo
+	arenaTexturas uint32              // siguiente hueco de la arena de píxeles decodificados
+	bolaObjeto    uint32              // objeto de la bola localizado en el nivel
+	bolaLoc       uint32              // vector loc de su transform
+	bolaCuerpo    uint32              // cuerpo rígido de Bullet de la bola
+	GanchosJpeg   int                 // decodificaciones JPEG resueltas en nativo
+	GanchosFallo  int                 // veces que el nativo declinó y se emuló
+	heapBloques   []BloqueHeap        // solo bloques vivos (E6); se retiran al liberar
+	heapIndice    map[uint32]int      // Dir -> posición en heapBloques, borrado O(1) (E6)
+	heapRotos     []BloqueHeap        // copias históricas de bloques con canario roto
 	// Vigilante de reutilización (IOS_HEAP_VIGILA): estado solo de diagnóstico
 	// que no altera el asignador. Ver heap_vigila.go.
 	vigilaActivo       bool
 	vigilaVivos        map[uint32]*huecoHeap
+	vigilaLibresBump   map[uint32]bool
 	vigilaHuecos       []huecoHeap
 	vigilaPaginas      map[uint32][]uint32
 	vigilaID           uint32
@@ -710,12 +717,19 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	// reinicio, el frente vuelve a la base y las reservas nuevas se solapan
 	// con bloques viejos del mapa (dos dueños para la misma dirección).
 	m.heapMapa = nil
+	m.heapPolitica = heapPoliticaEnv
+	m.heapListas, m.heapPorDir = nil, nil
+	if m.heapPolitica == "clases" || m.heapPolitica == "hibrida" {
+		m.heapListas = make(map[uint32][]uint32)
+		m.heapPorDir = make(map[uint32]int)
+	}
 	m.heapBloques = nil
 	m.heapIndice = nil
 	m.heapRotos = nil
 	// Vigilante de reutilización: solo observa (ver heap_vigila.go).
 	m.vigilaActivo = heapVigila
 	m.vigilaVivos, m.vigilaHuecos, m.vigilaPaginas = nil, nil, nil
+	m.vigilaLibresBump = nil
 	m.vigilaID, m.vigilaOrigen, m.vigilaCursor, m.vigilaCopiaUsada = 0, 0, 0, 0
 	m.vigilaUAF, m.vigilaSolapes, m.vigilaDobles = 0, 0, 0
 	m.vigilaInteriores, m.vigilaDesconocidos = 0, 0

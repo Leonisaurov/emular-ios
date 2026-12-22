@@ -1058,6 +1058,16 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 			// Estado del asignador emulado: si el heap se agota, las reservas
 			// devuelven 0 y la app puede quedar a medias sin avisar.
 			fmt.Printf("HEAP %s\n", m.ResumenHeap())
+		case "defaults":
+			// Valores persistidos por la app en NSUserDefaults (progreso).
+			claves := make([]string, 0, len(m.HLE.Defaults))
+			for k := range m.HLE.Defaults {
+				claves = append(claves, k)
+			}
+			sort.Strings(claves)
+			for _, k := range claves {
+				fmt.Printf("DEFAULTS %q=%d\n", k, m.HLE.Defaults[k])
+			}
 		case "man":
 			volcarMan(m, contactosBola, "BOLAMAN")
 			volcarMan(m, cuerposMan, "MANBODY")

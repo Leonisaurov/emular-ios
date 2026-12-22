@@ -23371,3 +23371,16 @@
 - Salida: `GRAVSET paso=15854306 cuerpo=0xD28270 lr=0x2EA81 v=0,0,-0.58839905,0`; `GRAVSET ... v=-0.12789021,0.131744,-0.58839905,0`; `RESP 0 acel=1,0 antes=[34.391,-2.571,5.489] despues=[34.273,-2.923,5.489] delta=-0.118,-0.352,0.000`; deriva en las cuatro direcciones.
 - Lectura: no es que la inclinación no se entregue (el vector llega con z correcto y la app lo usa para inclinar la gravedad), sino que la componente planar resultante es pequeña y la bola apenas vence la fricción sobre la placa. Falta determinar si eso es el diseño real del juego (la bola rueda por pendientes) o una diferencia de semántica del acelerómetro en el emulador.
 - Estado: ABIERTO. Siguiente vía: comparar GRAVSET con inclinaciones de magnitud mayor y en el hub (donde la autoguía sí mueve la bola con soltura) para fijar la escala real entrada→gravedad; después, controlador lento por waypoints con la escala medida.
+
+### 2026-12-22 18:40 — Escala de gravedad, masa y control relativo al rumbo en level1
+- Objetivo: cerrar la cadena entrada→acelerómetro→gravedad y entender por qué la bola no avanza por level1.
+- Hecho:
+  (1) Escala de tiempo con reloj de diseño: 100M pasos = 5 s de juego (`_level_time` 14→19), es decir ~20M pasos/s.
+  (2) `btRigidBody::setGravity` recibe `R1=&aceleración` por referencia; la app pide z=-58.84 CONSTANTE (0xC26B5C0F en el pool de literales) y planar de hasta ±53 (6g), calculado en update_physics (0x6C976) a partir de la velocidad de la bola y del acelerómetro filtrado.
+  (3) `applyGravity` aplica `m_gravity` (offset 0x174, ya escalado por masa) con `applyCentralForce` (0x2F014); la masa de la bola en level1 es 0.01 (`invm=100`), así que m_gravity=0.588 y la aceleración efectiva vuelve a ser el argumento (58.84). En caída libre desde z=300 la bola cae del orden de 100 u/s², coherente.
+  (4) El filtro del delegado (0x4D84) llega exacto a −acel (constantes 0.4/0.6); el vector filtrado vive en pvars+0x6C→[objeto]→0x1B8→0x14.
+  (5) Con la bola parada la gravedad planar pedida es (0,0,-58.84): la componente planar la genera la realimentación con la velocidad.
+  (6) Control medido (piloto4): la inclinación actúa en el marco del rumbo de la bola: y− acelera a lo largo del rumbo, x+ gira el rumbo en sentido antihorario. Un signo invertido en el volante alejaba la bola del waypoint.
+- Comando: `ARNES=.../ipaejecutar-v29 python3 driver_piloto4.py piloto4.log 100`; `printf 'run 1100000000\nreloj 20\nteleporta 0 0 300\nrun 1000000\nrun 100000000\nquit\n' | env ... ipaejecutar-v28 ...`
+- Salida: `paso=1201000000 ... t=19`; `GRAVSET ... v=...,-58.84`; `AGRAV ... off=0x174`; `VENTANA 2 ... rumbo=-73 ... acel=-0.60,0.00` → `VENTANA 6 ... rumbo=-104`; `invm=100.0000`.
+- Estado: la geografía del nivel son islas separadas (juego de saltos, como dice la documentación oficial del juego) y la placa start es plana. Siguiente vía: volante con el signo correcto y jacobiano desde reposo (driver_map.py) para llevar la bola a velocidad de salto.

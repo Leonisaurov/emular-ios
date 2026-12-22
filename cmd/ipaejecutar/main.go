@@ -1153,7 +1153,7 @@ func volcarFormas(m *maquina.Maquina, n, lista uint32) {
 			// grupos/máscara de colisión (P+4, P+8).
 			for d := uint32(0); d < 0x130; d += 4 {
 				if q := m.Memoria.Leer32(rb + d); q > 0x1000 && m.Memoria.Leer32(q) == rb {
-					fmt.Printf(" proxy=+0x%X grupo=0x%X mascara=0x%X", d,
+					fmt.Printf(" proxy=0x%X(+0x%X) grupo=0x%X mascara=0x%X", q, d,
 						m.Memoria.Leer32(q+4), m.Memoria.Leer32(q+8))
 					break
 				}
@@ -1434,36 +1434,45 @@ func volcarPares(m *maquina.Maquina, n, lista uint32) {
 		bola, proxyBola, m.Memoria.Leer32(bola+0xC8), len(refs), refs[:min(len(refs), 10)])
 }
 
-// volcarAABB imprime la vecindad de las referencias al proxy de la bola:
-// el nodo del árbol de broadphase guarda su volumen (6 floats) junto al
-// puntero al proxy, así que se ve el AABB real con el que se empareja.
+// volcarAABB busca en memoria cajas (6 floats: mín, máx) del tamaño de la bola
+// y las compara con su posición real: si el AABB de su proxy estuviera
+// congelado en el spawn, aparecería ahí y no donde la bola está.
 func volcarAABB(m *maquina.Maquina) {
-	_, _, bola, ok := m.CuerpoBola()
+	_, loc, _, ok := m.CuerpoBola()
 	if !ok {
 		fmt.Println("AABB sin bola")
 		return
 	}
-	proxy := m.Memoria.Leer32(bola + 0xBC)
-	if proxy == 0 {
-		fmt.Println("AABB bola sin proxy")
-		return
-	}
 	f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
 	tam := m.Memoria.Tamano()
-	hechos := 0
-	for dir := uint32(0); dir+4 <= tam && hechos < 4; dir += 4 {
-		if m.Memoria.Leer32(dir) != proxy {
-			continue
-		}
-		hechos++
-		fmt.Printf("AABB proxy=0x%X ref@0x%X\n", proxy, dir)
-		for k := uint32(1); k <= 10; k++ {
-			if uint32(k)*4 > dir {
+	fmt.Printf("AABB bola=%v,%v,%v\n", f(loc), f(loc+4), f(loc+8))
+	vistos := 0
+	bx, by, bz := float64(f(loc)), float64(f(loc+4)), float64(f(loc+8))
+	for dir := uint32(0); dir+24 <= tam && vistos < 40; dir += 4 {
+		var v [6]float32
+		valido := true
+		for k := 0; k < 6; k++ {
+			v[k] = f(dir + uint32(k)*4)
+			if math.IsNaN(float64(v[k])) || math.IsInf(float64(v[k]), 0) || math.Abs(float64(v[k])) > 1e6 {
+				valido = false
 				break
 			}
-			d := dir - k*4
-			fmt.Printf("  -0x%02X: %08X %v\n", k*4, m.Memoria.Leer32(d), f(d))
 		}
+		if !valido {
+			continue
+		}
+		dx, dy, dz := v[3]-v[0], v[4]-v[1], v[5]-v[2]
+		if dx < 1 || dx > 20 || dy < 1 || dy > 20 || dz < 1 || dz > 20 {
+			continue
+		}
+		cx2, cy2, cz2 := float64((v[0]+v[3])/2), float64((v[1]+v[4])/2), float64((v[2]+v[5])/2)
+		cerca := (cx2-bx)*(cx2-bx)+(cy2-by)*(cy2-by)+(cz2-bz)*(cz2-bz) < 40000
+		if !cerca {
+			continue
+		}
+		vistos++
+		fmt.Printf("AABB caja@0x%X centro=%v,%v,%v tamaño=%v,%v,%v\n", dir,
+			(v[0]+v[3])/2, (v[1]+v[4])/2, (v[2]+v[5])/2, dx, dy, dz)
 	}
 }
 
@@ -2862,7 +2871,7 @@ func main() {
 				pc == 0x20270: // removeRigidBody(body)
 				if cuerposVistos < 400 {
 					cuerposVistos++
-					fmt.Printf("CUERPOADD pc=0x%X paso=%d cuerpo=0x%X\n", pc, i, m.Registros.R[1])
+					fmt.Printf("CUERPOADD pc=0x%X paso=%d mundo=0x%X cuerpo=0x%X\n", pc, i, m.Registros.R[0], m.Registros.R[1])
 				}
 			}
 		}

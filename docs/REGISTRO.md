@@ -23281,3 +23281,11 @@
 - Comando: `ARNES=.../ipaejecutar-probe IOS_TRACE_CUERPOS=1 python3 driver_pares.py`; `formas`/`mundo`/`pares` por el REPL.
 - Salida: `CUERPOADD pc=0x20270 paso=1014075956 cuerpo=0x40AE30`; `CUERPOADD pc=0x20790 paso=1029336546 cuerpo=0x4198B0`; `CUERPOADD pc=0x20790 paso=1029341224 cuerpo=0x419AD0`; `REFS bola rb=0x4198B0 proxy=0x423770 flags=0x0 n=4`.
 - Estado: ABIERTO. Siguiente vía: prueba de caída sobre la placa por teletransporte diagnóstico (con parada adaptativa) y volcado de `dBoxBox2` para el par bola/placa; si la placa sostiene a la bola, el fallo es del par concreto, no global.
+
+### 2026-12-22 01:10 — Ninguna pieza de level1 sostiene a la bola; el par bola/placa no llega a dBoxBox2
+- Objetivo: comprobar si el fallo de colisión es global o de una pieza concreta.
+- Hecho: con teletransporte diagnóstico (escribe el transform de Bullet y el del objeto SIO2 y anula velocidad) se dejó caer la bola desde arriba sobre tres piezas muy distintas: la placa start (34,12,-1,95, z 40), un suelo grande floor2012001001001 (1145,34,121,71, z 30) y el obstáculo obst555 (995,97,-72,47, z 90). En las TRES la bola atravesó (z siguió bajando hasta -60 sin parada ni rebote). En el hub, el mismo teletransporte sobre floor4 deja la bola sostenida.
+- Hecho: `IOS_DUMP_BOX2` con `IOS_BOX2_DESDE` en la ventana del nivel capturó 400 llamadas a dBoxBox2 y TODAS son el mismo par ajeno (s1=80,356,330,9,17,296; s2=45,786,18,742,45,786; repetido ~1,06-1,06 B). El par bola/placa (s1≈47,8,41,2,1,845; s2≈3,1,3,1,3,1) no aparece NUNCA: el fallo es aguas arriba del detector de cajas.
+- Comando: `ARNES=.../ipaejecutar-probe3 IOS_DUMP_BOX2=1 IOS_BOX2_DESDE=1030000000 python3 driver_teleport.py`.
+- Salida: `start ATRAVIESA z=-61.897 bola=94.778,-58.225,-61.897`; `floor2012001001001 ATRAVIESA z=-62.83`; `obst555 ATRAVIESA z=-60.174`.
+- Estado: ABIERTO. Siguiente vía: AABB real del proxy de la bola en la broadphase (sonda `aabb`) y direcciones de proxy de cada objeto (`formas`) para decidir entre AABB congelado, proxy fuera del árbol o par rechazado por el despachador.

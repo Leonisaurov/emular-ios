@@ -1824,3 +1824,57 @@ gofmt -l maquina/jpeg_robustez_test.go
 Sin cambios en el motor: la laguna era de cobertura del test, no de
 comportamiento. Disco 522 M libres al 98 %, sin ENOSPC. Sin push, sin tocar
 `BACKLOG`/`REGISTRO` y sin reescribir commits.
+
+## E13 — reutilización del heap y pérdida del par de colisión (2026-12-22)
+
+**Síntoma.** En level1 la bola no colisiona con la placa `start` con el
+asignador de mapa; con `IOS_HEAP_BUMP=1` o `IOS_HEAP_CANARIO=1` sí (reposa a
+z=5,49 y se expulsa al hundirla).
+
+**Cadena medida** (arnés `cmd/ipaejecutar`, misma receta y secuencia):
+
+1. `btDbvtBroadphase::setAabb` (0x1E898) recibe el AABB correcto de la bola
+   en ambos modos (`DBVT-SETAABB`).
+2. `btDbvtTreeCollider::Process(nodo0,nodo1)` (0x1EE44, datos del proxy en
+   nodo+0x24) compara los volúmenes bola/placa con bump (`DBVT-PAR`, 60
+   coincidencias) pero no con mapa.
+3. `btHashedOverlappingPairCache::internalAddPair` (0x2B510) nunca se llama
+   para la bola en level1 con mapa; con bump se repite.
+4. Con mapa no hay ningún manifold en level1 tras `manreset`; con bump solo
+   bola/placa. `PARPROX` no encuentra la entrada conjunta en el pair cache con
+   mapa y sí con bump.
+5. El AABB del proxy, los grupos/máscaras de filtrado (bola g=1 m=0xFFFF,
+   placa g=2 m=0xFFFD) y la pertenencia al mismo mundo de colisión son iguales
+   en ambos modos; los bloques de rb/proxy son asignaciones de
+   `btAlignedAllocInternal` en ambos.
+
+**Causa acotada.** La reutilización de bloques del heap emulado. El vigilante
+`IOS_HEAP_VIGILA=1` (maquina/heap_vigila.go) documenta en la transición de
+nivel un use-after-free real del subsistema de sonido (bloque de 96 B de
+`sio2SoundInit` liberado por `sio2SoundFree+0x35`, liberado dos veces más y
+reutilizado después). Pero el UAF por sí solo no basta: con la política
+exacta el vigilante sigue viendo UAF (uaf=6, dobles=3) y la física funciona.
+
+**Políticas evaluadas** con el mismo A/B de la placa:
+
+| política | par bola/placa | heap final | estabilidad |
+|---|---|---|---|
+| mapa histórico (primera adaptación + división) | NO | 23 % | estable |
+| exacta (reutilizar solo tamaño exacto, con fusión) | SÍ | 44 %, hueco 6,1 MB | estable |
+| clases (listas segregadas, sin fusión) | contacta otros objetos, no la placa | — | termina detenida |
+| híbrida (clases ≤1024 B + fusión grandes) | — | — | termina detenida |
+| bump | SÍ | 45 % | estable |
+| canario (+16, realloc reubica) | SÍ | 44 % | estable |
+
+Las variantes de clases se detienen en `btDbvt::insertleaf` con un puntero de
+nodo basura; el vigilante no delata solapes ni escrituras tardías antes del
+fallo, así que la causa de esa corrupción queda **abierta** y esas políticas
+no se adoptan.
+
+**Integrado.** `reservarHeap` en modo mapa reutiliza un hueco solo si su
+tamaño es exacto (`IOS_HEAP_POLITICA` puede forzar `primera`, `mejor`,
+`clases` o `hibrida` para diagnóstico); `reiniciarEstado` limpia el mapa y
+reindexa el registro al reiniciar; `realloc` de un puntero ya liberado no
+suelta el bloque recién entregado. Pruebas en `maquina/heap_asignador_test.go`
+y adaptación de `TestHeapReutilizaBloquesLiberados` /
+`TestHeapNoEntregaDosVecesLaMismaDireccion`.

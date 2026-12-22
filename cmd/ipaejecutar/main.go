@@ -82,6 +82,9 @@ var (
 	cuerposVistos      int
 	gravVistos         int
 	gravUltimo         [4]uint32
+	xformVistos        int
+	xformDumpActivo    = os.Getenv("IOS_XFORM_DUMP") != ""
+	agravDumpActivo    = os.Getenv("IOS_AGRAV_DUMP") != ""
 	box2Activo         = os.Getenv("IOS_DUMP_BOX2") != ""
 	box2Bola           = os.Getenv("IOS_BOX2_BOLA") != ""
 	box2Desde          uint64
@@ -144,6 +147,7 @@ var (
 	objetoTriPrev      int
 	hookVelDesde       = 27400000
 	hookVelHasta       = 27510000
+	hookBolaOff        uint32
 	hookVelObjetivo    uint32
 	hookVelArmado      bool
 	hookVelHecho       bool
@@ -173,6 +177,7 @@ var (
 	viewportFixActivo = os.Getenv("IOS_VIEWPORT_FIX") != ""
 	dumpWidgetActivo  = os.Getenv("IOS_DUMP_WIDGET") != ""
 	gravDumpActivo    = os.Getenv("IOS_GRAV_DUMP") != ""
+	gravMax           = capDesdeEnv("IOS_GRAV_MAX", 20)
 	watch97eActivo    = os.Getenv("IOS_WATCH_97E") != ""
 	zeroPadActivo     = os.Getenv("IOS_ZERO_PAD") != ""
 	watchPadActivo    = os.Getenv("IOS_WATCH_PAD") != ""
@@ -580,6 +585,14 @@ func init() {
 		var desde, hasta int
 		if _, err := fmt.Sscanf(s, "%d:%d", &desde, &hasta); err == nil && desde > 0 && hasta > desde {
 			hookVelDesde, hookVelHasta = desde, hasta
+		}
+	}
+	if s := os.Getenv("IOS_HOOK_BOLA"); s != "" {
+		// Offset (hex) dentro del btRigidBody de la bola que se vigila por
+		// escrituras; se arma en cuanto la bola existe.
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			hookBolaOff = uint32(v)
+			hookEscritura = true
 		}
 	}
 	if s := os.Getenv("IOS_DUMP_LOOKAT_DESDE"); s != "" {
@@ -1008,10 +1021,11 @@ func replEstado(m *maquina.Maquina, paso int) {
 		f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
 		// La velocidad lineal real del btRigidBody está en +0x140..+0x148
 		// (update_physics la lee ahí); +0x130.. es el vector interpolado.
-		linea += fmt.Sprintf(" bola=%.3f,%.3f,%.3f rb=0x%X v=%.3f,%.3f,%.3f w=%.3f,%.3f,%.3f activ=%d grav=%.2f,%.2f,%.2f",
+		linea += fmt.Sprintf(" bola=%.3f,%.3f,%.3f rb=0x%X v=%.3f,%.3f,%.3f w=%.3f,%.3f,%.3f activ=%d grav=%.2f,%.2f,%.2f invm=%.4f",
 			f(loc), f(loc+4), f(loc+8), cuerpo, f(cuerpo+0x140), f(cuerpo+0x144), f(cuerpo+0x148),
 			f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138),
-			m.Memoria.Leer32(cuerpo+0xD4), f(cuerpo+0x174), f(cuerpo+0x178), f(cuerpo+0x17C))
+			m.Memoria.Leer32(cuerpo+0xD4), f(cuerpo+0x174), f(cuerpo+0x178), f(cuerpo+0x17C),
+			f(cuerpo+0x150))
 	} else {
 		linea += " sin-bola"
 	}
@@ -1456,6 +1470,39 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 			for _, k := range claves {
 				fmt.Printf("DEFAULTS %q=%d\n", k, m.HLE.Defaults[k])
 			}
+		case "filtro":
+			// Vector filtrado del acelerómetro que guarda el delegado
+			// (-[test_ipadAppDelegate accelerometer:didAccelerate:] en 0x4D84):
+			// pvars+0x6C → [objeto] → +0x1B8 → +0x14 → 3 float32 (x,y,z).
+			// Separa el filtro de la app de la matemática que luego inclina la
+			// gravedad: si el filtro llega bien a ±1, el problema está después.
+			if pv, ok := m.Simbolo("_pvars"); ok {
+				a := m.Memoria.Leer32(pv + 0x6C)
+				b := m.Memoria.Leer32(a)
+				c := m.Memoria.Leer32(b + 0x1B8)
+				d := m.Memoria.Leer32(c + 0x14)
+				if d != 0 {
+					f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+					fmt.Printf("FILTRO pvars=0x%X a=0x%X b=0x%X c=0x%X d=0x%X v=%v,%v,%v acel=%v,%v,%v\n",
+						pv, a, b, c, d, f(d), f(d+4), f(d+8), m.AcelX, m.AcelY, m.AcelZ)
+				} else {
+					fmt.Printf("FILTRO sin cadena pvars=0x%X a=0x%X b=0x%X c=0x%X d=0x0 acel=%v,%v,%v\n",
+						pv, a, b, c, m.AcelX, m.AcelY, m.AcelZ)
+				}
+			} else {
+				fmt.Println("FILTRO sin símbolo _pvars")
+			}
+		case "gravdump":
+			// Enciende/apaga el volcado GRAVSET en caliente: se activa solo
+			// durante la ventana de medida y se reinicia el contador, para no
+			// gastar el límite en el arranque.
+			if len(campos) > 1 && campos[1] == "on" {
+				gravDumpActivo = true
+				gravVistos = 0
+			} else {
+				gravDumpActivo = false
+			}
+			fmt.Printf("REPL gravdump=%v\n", gravDumpActivo)
 		case "man":
 			volcarMan(m, contactosBola, "BOLAMAN")
 			volcarMan(m, cuerposMan, "MANBODY")
@@ -3274,6 +3321,17 @@ func main() {
 				fmt.Printf("VELARM paso=%d cuerpo=0x%X\n", i, cuerpo)
 			}
 		}
+		if hookBolaOff != 0 && !hookActivo && (hookDesde == 0 || uint64(i) >= hookDesde) {
+			// Hook de escritura sobre un campo de la bola (p. ej. +0x34,
+			// el origen del transform): distingue la integración de Bullet
+			// de una escritura directa del controlador de la app.
+			if _, _, cuerpo, ok := m.CuerpoBola(); ok {
+				hookObjetivo = cuerpo + hookBolaOff
+				hookEscritura = true
+				hookActivo = true
+				fmt.Printf("HOOKBOLA paso=%d cuerpo=0x%X objetivo=0x%X\n", i, cuerpo, hookObjetivo)
+			}
+		}
 		if hookVel && hookVelArmado && i > hookVelHasta {
 			hookVelArmado = false
 			hookVelHecho = true
@@ -3472,17 +3530,43 @@ func main() {
 					math.Float32frombits(m.Memoria.Leer32(pt+0x64)))
 			}
 		}
-		if gravDumpActivo && pc == 0x2EA88 && gravVistos < 20 {
-			// Entrada que setGravity guarda en el cuerpo de la bola:
-			// distingue un control cero de que la función no se llame.
-			if _, _, cuerpo, okBola := m.CuerpoBola(); okBola && m.Registros.R[5] == cuerpo {
-				vector := [4]uint32{m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3]}
+		if agravDumpActivo && pc == 0x2EAB6 {
+			// En btRigidBody::applyGravity, justo tras calcular r1 = this+off:
+			// el offset identifica el vector que se aplica como fuerza
+			// (m_gravity escalado en 0x174 o el crudo en 0x184).
+			if _, _, cuerpo, okBola := m.CuerpoBola(); okBola && m.Registros.R[0] == cuerpo {
+				fmt.Printf("AGRAV paso=%d r0=0x%X r1=0x%X off=0x%X\n",
+					i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[1]-m.Registros.R[0])
+			}
+		}
+		if xformDumpActivo && pc == 0x2EEE0 && xformVistos < 40 {
+			// Entrada de btRigidBody::setCenterOfMassTransform: R0=this,
+			// R1=&transform. El LR dice si la posición la integra Bullet
+			// (integrateTransforms) o la impone el controlador de la app.
+			if _, _, cuerpo, okBola := m.CuerpoBola(); okBola && m.Registros.R[0] == cuerpo {
+				xformVistos++
+				t := m.Registros.R[1]
+				f := func(b uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(b)) }
+				fmt.Printf("XFORM paso=%d lr=0x%X t=0x%X origen=%v,%v,%v\n",
+					i, m.Registros.R[14], t, f(t+0x30), f(t+0x34), f(t+0x38))
+			}
+		}
+		if gravDumpActivo && pc == 0x2EA50 && gravVistos < gravMax {
+			// Entrada de btRigidBody::setGravity: R0=this, R1=&aceleración
+			// (por referencia: el cuerpo la copia con `ldm r4` en 0x2EA8C).
+			// El vector es la aceleración pedida por la app; lo que queda
+			// guardado en el cuerpo es ese vector escalado por la masa.
+			if _, _, cuerpo, okBola := m.CuerpoBola(); okBola && m.Registros.R[0] == cuerpo {
+				dir := m.Registros.R[1]
+				vector := [4]uint32{m.Memoria.Leer32(dir), m.Memoria.Leer32(dir + 4),
+					m.Memoria.Leer32(dir + 8), m.Memoria.Leer32(dir + 12)}
 				if gravVistos == 0 || vector != gravUltimo {
 					gravVistos++
 					gravUltimo = vector
 					f := func(b uint32) float32 { return math.Float32frombits(b) }
-					fmt.Printf("GRAVSET paso=%d cuerpo=0x%X lr=0x%X v=%v,%v,%v,%v\n", i, cuerpo,
-						m.Registros.R[14], f(vector[0]), f(vector[1]), f(vector[2]), f(vector[3]))
+					fmt.Printf("GRAVSET paso=%d cuerpo=0x%X lr=0x%X v=%v,%v,%v,%v acel=%v,%v,%v\n", i, cuerpo,
+						m.Registros.R[14], f(vector[0]), f(vector[1]), f(vector[2]), f(vector[3]),
+						m.AcelX, m.AcelY, m.AcelZ)
 				}
 			}
 		}

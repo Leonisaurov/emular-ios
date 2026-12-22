@@ -377,7 +377,8 @@ func (m *Maquina) vigilaLiberado(dir uint32) {
 		if m.vigilaHuecoEn(dir) {
 			m.vigilaDobles++
 			if m.vigilaDobles <= 16 {
-				fmt.Fprintf(os.Stderr, "HV DOBLE paso=%d dir=0x%X ya estaba libre\n", m.Pasos, dir)
+				fmt.Fprintf(os.Stderr, "HV DOBLE paso=%d dir=0x%X ya estaba libre lr=0x%X\n",
+					m.Pasos, dir, m.vigilaOrigen)
 			}
 			if m.vigilaDobles <= 4 {
 				m.vuelcaHistoria(dir, 16, "doble")
@@ -401,7 +402,20 @@ func (m *Maquina) vigilaLiberado(dir uint32) {
 	m.trazaEvento("op=L id=%d dir=0x%X len=%d lr=0x%X", bloque.id, dir, bloque.longitud, m.vigilaOrigen)
 	if m.heapEsBump() {
 		// En bump el bloque no se reutiliza nunca: vigilarlo solo acumularía
-		// huellas sin posibilidad de reuso.
+		// huellas sin posibilidad de reuso. Pero un segundo free de la MISMA
+		// dirección sí es una doble liberación genuina y se delata.
+		if m.vigilaLibresBump == nil {
+			m.vigilaLibresBump = make(map[uint32]bool)
+		}
+		if m.vigilaLibresBump[dir] {
+			m.vigilaDobles++
+			if m.vigilaDobles <= 16 {
+				fmt.Fprintf(os.Stderr, "HV DOBLE paso=%d dir=0x%X ya estaba libre lr=0x%X (bump)\n",
+					m.Pasos, dir, m.vigilaOrigen)
+			}
+		} else if len(m.vigilaLibresBump) < 4<<20 {
+			m.vigilaLibresBump[dir] = true
+		}
 		return
 	}
 	h := m.vigilaNuevaHuella(bloque.id, dir, bloque.longitud, bloque.lr, m.Pasos)

@@ -23289,3 +23289,12 @@
 - Comando: `ARNES=.../ipaejecutar-probe3 IOS_DUMP_BOX2=1 IOS_BOX2_DESDE=1030000000 python3 driver_teleport.py`.
 - Salida: `start ATRAVIESA z=-61.897 bola=94.778,-58.225,-61.897`; `floor2012001001001 ATRAVIESA z=-62.83`; `obst555 ATRAVIESA z=-60.174`.
 - Estado: ABIERTO. Siguiente vía: AABB real del proxy de la bola en la broadphase (sonda `aabb`) y direcciones de proxy de cada objeto (`formas`) para decidir entre AABB congelado, proxy fuera del árbol o par rechazado por el despachador.
+
+### 2026-12-22 02:00 — La colisión de level1 existe pero es incompleta: reposo lento sí, impacto rápido no
+- Objetivo: decidir si el fallo es total o depende de la velocidad/geometría.
+- Hecho (colocación suave, teletransporte): sobre el suelo grande floor2012001001001 desde z=3 la bola frena y queda a z≈1,27, que es exactamente la superficie del suelo más su semieje (reposo correcto). Sobre la placa start desde z=6 la bola frena pero queda hundida a z≈2,8 (dentro del grosor de la caja; no la expulsa). Desde z=40 sobre la misma placa atraviesa sin frenar.
+- Hecho: la placa es una caja horizontal real (base identidad, semiejes 46,8/40,2/0,845 + margen), la bola otra caja de 2,108 de semieje, y ambas están en la misma lista del mundo (mundo=0x3EB630 en la traza de alta/baja). El par bola/placa no llega nunca a dBoxBox2 en las ventanas medidas.
+- Lectura: no es «colisión ausente» sin matices: a baja velocidad hay respuesta de contacto; a la velocidad de juego (caída libre de decenas de unidades por cuadro) la bola penetra y atraviesa cajas finas. La causa concreta (túnel por paso discreto, margen/penetración, o resolución de contacto) sigue sin demostrarse.
+- Comando: `ARNES=.../ipaejecutar-probe6 python3 driver_final.py`; logs `/data/home/Develop/.tmp/f1acel/final.log`.
+- Salida: `suave-start bola=37.142,-4.086,2.769`; `suave-floor bola=1146.582,120.468,1.265`; `caida-start bola=80.884,-48.714,-41.330`.
+- Estado: ABIERTO. Siguiente vía: medir con `IOS_DUMP_BOX2` acotado a una colocación suave (donde sí hay par) y comparar los puntos de contacto con los de una caída rápida; revisar el dt real que recibe stepSimulation y si la app usa subpasos fijos.

@@ -299,3 +299,20 @@ func (m *Maquina) fusionarHeap() {
 	}
 	m.heapMapa = salida
 }
+
+// ResumenHeap describe el estado del asignador emulado: siguiente dirección
+// libre, memoria total, bytes libres, hueco mayor y número de bloques. Un
+// heap agotado hace que las reservas devuelvan 0 y la app quede a medias.
+func (m *Maquina) ResumenHeap() string {
+	libre, mayor := uint64(0), uint32(0)
+	for _, b := range m.heapMapa {
+		if b.libre {
+			libre += uint64(b.longitud)
+			if b.longitud > mayor {
+				mayor = b.longitud
+			}
+		}
+	}
+	return fmt.Sprintf("siguiente=0x%X memoria=0x%X libre=%d mayorLibre=%d bloques=%d",
+		m.heap, m.Memoria.Tamano(), libre, mayor, len(m.heapMapa))
+}

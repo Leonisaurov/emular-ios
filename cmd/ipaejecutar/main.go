@@ -1039,6 +1039,10 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 			}
 		case "aabb":
 			volcarAABB(m)
+		case "heap":
+			// Estado del asignador emulado: si el heap se agota, las reservas
+			// devuelven 0 y la app puede quedar a medias sin avisar.
+			fmt.Printf("HEAP %s\n", m.ResumenHeap())
 		case "man":
 			volcarMan(m, contactosBola, "BOLAMAN")
 			volcarMan(m, cuerposMan, "MANBODY")
@@ -1448,7 +1452,7 @@ func volcarAABB(m *maquina.Maquina) {
 	fmt.Printf("AABB bola=%v,%v,%v\n", f(loc), f(loc+4), f(loc+8))
 	vistos := 0
 	bx, by, bz := float64(f(loc)), float64(f(loc+4)), float64(f(loc+8))
-	for dir := uint32(0); dir+24 <= tam && vistos < 40; dir += 4 {
+	for dir := uint32(0); dir+24 <= tam && vistos < 20; dir += 4 {
 		var v [6]float32
 		valido := true
 		for k := 0; k < 6; k++ {
@@ -1462,7 +1466,7 @@ func volcarAABB(m *maquina.Maquina) {
 			continue
 		}
 		dx, dy, dz := v[3]-v[0], v[4]-v[1], v[5]-v[2]
-		if dx < 1 || dx > 20 || dy < 1 || dy > 20 || dz < 1 || dz > 20 {
+		if dx < 0 || dx > 200 || dy < 0 || dy > 200 || dz < 0 || dz > 200 {
 			continue
 		}
 		cx2, cy2, cz2 := float64((v[0]+v[3])/2), float64((v[1]+v[4])/2), float64((v[2]+v[5])/2)

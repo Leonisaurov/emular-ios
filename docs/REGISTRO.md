@@ -23298,3 +23298,11 @@
 - Comando: `ARNES=.../ipaejecutar-probe6 python3 driver_final.py`; logs `/data/home/Develop/.tmp/f1acel/final.log`.
 - Salida: `suave-start bola=37.142,-4.086,2.769`; `suave-floor bola=1146.582,120.468,1.265`; `caida-start bola=80.884,-48.714,-41.330`.
 - Estado: ABIERTO. Siguiente vía: medir con `IOS_DUMP_BOX2` acotado a una colocación suave (donde sí hay par) y comparar los puntos de contacto con los de una caída rápida; revisar el dt real que recibe stepSimulation y si la app usa subpasos fijos.
+
+### 2026-12-22 02:40 — A/B en la misma placa: cero puntos de contacto en ambos regímenes
+- Objetivo: separar detección de resolución comparando la placa start con la bola colocada suave y llegando a velocidad de juego.
+- Hecho: con el censo de manifolds reiniciado antes de cada fase (`manreset`), tras A) colocación suave en z=6, A2) z=5 y B) caída desde z=40, el censo da CERO puntos de contacto en las tres (`man` sin líneas MANBODY/BOLAMAN). El volcado de dBoxBox2 filtrado por cajas pequeñas (`IOS_BOX2_MIN=15`) solo registra 6 llamadas de un par con s1=(0,0,0) en los pasos del teletransporte, ninguna del par bola/placa.
+- Lectura: la deceleración observada antes en la colocación suave (z 6,0→2,8) NO es el solver: sin ningún manifold, es el regulador de velocidad de la propia app (`regulated_vel_accel`/`_throttle`) frenando la bola con inclinación neutra. La bola nunca llega a colisionar con objetos de level1, a ninguna velocidad.
+- Comando: `ARNES=.../ipaejecutar-probe8 IOS_DUMP_BOX2=1 IOS_BOX2_DESDE=1030000000 IOS_BOX2_MIN=15 python3 driver_ab.py`.
+- Salida: 6 líneas `BOX2` con `s1=0,0,0`; sin `MANBODY`; `HEAP siguiente=0x94E210 memoria=0x41317C0 libre=1330288`.
+- Estado: ABIERTO. Siguiente vía: AABB real del proxy de la bola y de la placa en el árbol de broadphase, y traza de `stepSimulation` (dt, subpasos, paso fijo).

@@ -28,126 +28,130 @@ import (
 var (
 	// Las sondas se cachean una vez: os.Getenv dentro del bucle de pasos
 	// costaba más que el intérprete (syscall.Getenv + sync/atomic).
-	dbgEvery         = os.Getenv("IOS_DUMP_EVERY") != ""
-	dbgPath          = os.Getenv("IOS_DUMP_PATH") != ""
-	dbgCond          = os.Getenv("IOS_DUMP_COND") != ""
-	dbgGet           = os.Getenv("IOS_DUMP_GET") != ""
-	dbgRes           = os.Getenv("IOS_DUMP_RES") != ""
-	dbgR4            = os.Getenv("IOS_DUMP_R4") != ""
-	dbgGetEntry      = os.Getenv("IOS_DUMP_GETENTRY") != ""
-	dbgCall          = os.Getenv("IOS_DUMP_CALL") != ""
-	dbgAcc           = os.Getenv("IOS_DUMP_ACC") != ""
-	dbgTbl           = os.Getenv("IOS_DUMP_TBL") != ""
-	dbgCmp           = os.Getenv("IOS_DUMP_CMP") != ""
-	dbgDiv           = os.Getenv("IOS_DUMP_DIV") != ""
-	dbgStep          = os.Getenv("IOS_DUMP_STEP") != ""
-	dbgBody          = os.Getenv("IOS_DUMP_BODY") != ""
-	dbgSrc           = os.Getenv("IOS_DUMP_SRC") != ""
-	dbgBadPtr        = os.Getenv("IOS_SCAN_BADPTR") != ""
-	dbgFinish        = os.Getenv("IOS_SCAN_FINISH") != ""
-	dbgName          = os.Getenv("IOS_SCAN_NAME") != ""
-	pasoScanTexto    = os.Getenv("IOS_SCAN_STEP")
-	dbgReloj         = os.Getenv("IOS_DUMP_RELOJ") != ""
-	dbgStart         = os.Getenv("IOS_DUMP_START") != ""
-	dbgPredict       = os.Getenv("IOS_DUMP_PREDICT") != ""
-	dbgVf14          = os.Getenv("IOS_DUMP_VF14") != ""
-	dbgGuard         = os.Getenv("IOS_DUMP_GUARD") != ""
-	dbgNan           = os.Getenv("IOS_DUMP_NAN") != ""
-	dbgXform         = os.Getenv("IOS_DUMP_XFORM") != ""
-	dbgMotion        = os.Getenv("IOS_DUMP_MOTION") != ""
-	bolaXformPaso    int
-	bolaTraceCada    int
-	breakGrande      bool
-	cercaActiva      = os.Getenv("IOS_DUMP_NEAR") != ""
-	cajaActiva       = os.Getenv("IOS_DUMP_CAJA") != ""
-	convexaActiva    = os.Getenv("IOS_DUMP_CONVEXA") != ""
-	esferaActiva     = os.Getenv("IOS_DUMP_ESFERA") != ""
-	manifoldActivo   = os.Getenv("IOS_DUMP_MANIFOLD") != ""
-	manFiltro        uint32
-	manVistos        int
-	cuerposMan       map[uint32]int
-	contactosBola    map[uint32]int
-	cuerposVistos    int
-	gravVistos       int
-	gravUltimo       [4]uint32
-	box2Activo       = os.Getenv("IOS_DUMP_BOX2") != ""
-	box2Desde        uint64
-	box2Pila                = os.Getenv("IOS_DUMP_BOX2PILA") != ""
-	watchDinamica           = os.Getenv("IOS_WATCH_DINAMICA") != ""
-	watchDinamicaOff uint32 = 0x1E4
-	watchArmada      bool
-	watchPadArmada   bool
-	watch97eArmada   bool
-	hookArmadaUnaVez bool
-	slArmada         bool
-	slHecha          bool
-	slAnterior       uint32
-	slPcAnterior     uint32
-	escriturasPaso   []escrituraPaso
-	signoActivo      = os.Getenv("IOS_DUMP_SIGNO") != ""
-	signoVistos      int
-	puntoActivo      = os.Getenv("IOS_DUMP_PUNTO") != ""
-	puntoVistos      int
-	hookEscritura           = os.Getenv("IOS_HOOK_ESCRITURA") != ""
-	hookLongitud     uint32 = 8
-	menuActivo              = os.Getenv("IOS_DUMP_MENU") != ""
-	tablaActiva             = os.Getenv("IOS_DUMP_TABLA") != ""
-	tablaHecha       bool
-	menuPaso         = 15000000
-	menuHecho        bool
-	metaActivo       = os.Getenv("IOS_DUMP_META") != ""
-	hookVel          = os.Getenv("IOS_HOOK_VEL") != ""
-	amortActivo      = os.Getenv("IOS_DUMP_AMORT") != ""
-	amortVistos      int
-	objetoActivo            = os.Getenv("IOS_DUMP_OBJ") != ""
-	objetoDir        uint32 = 0x65DB4
-	objetoProy              = os.Getenv("IOS_DUMP_OBJPROY") != ""
-	objProyVistos    int
-	lookAtActivo            = os.Getenv("IOS_DUMP_LOOKAT") != ""
-	lookAtDir        uint32 = 0x6A680
-	lookAtDesde      int
-	lookAtVistos     int
-	verIvars         = os.Getenv("IOS_DUMP_IVARS") != ""
-	ivarVistos       int
-	objPathActivo    = os.Getenv("IOS_DUMP_OBJPATH") != ""
-	objPathActual    uint32
-	objPathSets      = map[uint32]map[uint32]bool{}
-	levelPathDump    = os.Getenv("IOS_DUMP_LEVELPATH") != ""
-	levelPathActivo  bool
-	levelPathHecho   bool
-	levelPathSeq     []uint32
-	objDistCeros     = map[uint32][2]int{}
-	objFlag800       = map[uint32][2]int{}
-	objetosVistos    = map[string]int{}
-	objetosCampos    = map[uint32][2]uint32{}
-	objTransVistos   int
-	objetosTriang    = map[string]int{}
-	objetoClaveAnt   string
-	objetoTriPrev    int
-	hookVelDesde     = 27400000
-	hookVelHasta     = 27510000
-	hookVelObjetivo  uint32
-	hookVelArmado    bool
-	hookVelHecho     bool
-	hookVelVistos    int
-	metaMin          float64 = 1e30
-	nextLevelVisto   bool
-	hookObjetivo     uint32
-	hookActivo       bool
-	hookVistos       int
-	hookCap          = 80
-	hookFijo         bool
-	hookDesde        uint64
-	hookHasta        uint64
-	leerDir          uint32
-	leerLen          uint32 = 8
-	leerVistos       int
-	pilaDumps        int
-	depurarBola      = os.Getenv("IOS_DEBUG_BALL") != ""
-	depurarLoop      = os.Getenv("IOS_DEBUG_LOOP") != ""
-	verColores       = os.Getenv("IOS_FBCOLORS") != ""
-	rutaPNG          = os.Getenv("IOS_DUMP_PNG")
-	intervaloBola    = 1000000
+	dbgEvery           = os.Getenv("IOS_DUMP_EVERY") != ""
+	dbgPath            = os.Getenv("IOS_DUMP_PATH") != ""
+	dbgCond            = os.Getenv("IOS_DUMP_COND") != ""
+	dbgGet             = os.Getenv("IOS_DUMP_GET") != ""
+	dbgRes             = os.Getenv("IOS_DUMP_RES") != ""
+	dbgR4              = os.Getenv("IOS_DUMP_R4") != ""
+	dbgGetEntry        = os.Getenv("IOS_DUMP_GETENTRY") != ""
+	dbgCall            = os.Getenv("IOS_DUMP_CALL") != ""
+	dbgAcc             = os.Getenv("IOS_DUMP_ACC") != ""
+	dbgTbl             = os.Getenv("IOS_DUMP_TBL") != ""
+	dbgCmp             = os.Getenv("IOS_DUMP_CMP") != ""
+	dbgDiv             = os.Getenv("IOS_DUMP_DIV") != ""
+	dbgStep            = os.Getenv("IOS_DUMP_STEP") != ""
+	dbgBody            = os.Getenv("IOS_DUMP_BODY") != ""
+	dbgSrc             = os.Getenv("IOS_DUMP_SRC") != ""
+	dbgBadPtr          = os.Getenv("IOS_SCAN_BADPTR") != ""
+	dbgFinish          = os.Getenv("IOS_SCAN_FINISH") != ""
+	dbgName            = os.Getenv("IOS_SCAN_NAME") != ""
+	pasoScanTexto      = os.Getenv("IOS_SCAN_STEP")
+	dbgReloj           = os.Getenv("IOS_DUMP_RELOJ") != ""
+	dbgStart           = os.Getenv("IOS_DUMP_START") != ""
+	dbgPredict         = os.Getenv("IOS_DUMP_PREDICT") != ""
+	dbgVf14            = os.Getenv("IOS_DUMP_VF14") != ""
+	dbgGuard           = os.Getenv("IOS_DUMP_GUARD") != ""
+	dbgNan             = os.Getenv("IOS_DUMP_NAN") != ""
+	dbgXform           = os.Getenv("IOS_DUMP_XFORM") != ""
+	dbgMotion          = os.Getenv("IOS_DUMP_MOTION") != ""
+	bolaXformPaso      int
+	bolaTraceCada      int
+	breakGrande        bool
+	cercaActiva        = os.Getenv("IOS_DUMP_NEAR") != ""
+	cajaActiva         = os.Getenv("IOS_DUMP_CAJA") != ""
+	convexaActiva      = os.Getenv("IOS_DUMP_CONVEXA") != ""
+	esferaActiva       = os.Getenv("IOS_DUMP_ESFERA") != ""
+	manifoldActivo     = os.Getenv("IOS_DUMP_MANIFOLD") != ""
+	manFiltro          uint32
+	manVistos          int
+	cuerposMan         map[uint32]int
+	contactosBola      map[uint32]int
+	cuerposVistos      int
+	gravVistos         int
+	gravUltimo         [4]uint32
+	box2Activo         = os.Getenv("IOS_DUMP_BOX2") != ""
+	box2Desde          uint64
+	box2Min            float64
+	box2Cap            int = 400
+	box2Pila               = os.Getenv("IOS_DUMP_BOX2PILA") != ""
+	traceStepSim           = os.Getenv("IOS_TRACE_STEP") != ""
+	pasosStepSimVistos int
+	watchDinamica             = os.Getenv("IOS_WATCH_DINAMICA") != ""
+	watchDinamicaOff   uint32 = 0x1E4
+	watchArmada        bool
+	watchPadArmada     bool
+	watch97eArmada     bool
+	hookArmadaUnaVez   bool
+	slArmada           bool
+	slHecha            bool
+	slAnterior         uint32
+	slPcAnterior       uint32
+	escriturasPaso     []escrituraPaso
+	signoActivo        = os.Getenv("IOS_DUMP_SIGNO") != ""
+	signoVistos        int
+	puntoActivo        = os.Getenv("IOS_DUMP_PUNTO") != ""
+	puntoVistos        int
+	hookEscritura             = os.Getenv("IOS_HOOK_ESCRITURA") != ""
+	hookLongitud       uint32 = 8
+	menuActivo                = os.Getenv("IOS_DUMP_MENU") != ""
+	tablaActiva               = os.Getenv("IOS_DUMP_TABLA") != ""
+	tablaHecha         bool
+	menuPaso           = 15000000
+	menuHecho          bool
+	metaActivo         = os.Getenv("IOS_DUMP_META") != ""
+	hookVel            = os.Getenv("IOS_HOOK_VEL") != ""
+	amortActivo        = os.Getenv("IOS_DUMP_AMORT") != ""
+	amortVistos        int
+	objetoActivo              = os.Getenv("IOS_DUMP_OBJ") != ""
+	objetoDir          uint32 = 0x65DB4
+	objetoProy                = os.Getenv("IOS_DUMP_OBJPROY") != ""
+	objProyVistos      int
+	lookAtActivo              = os.Getenv("IOS_DUMP_LOOKAT") != ""
+	lookAtDir          uint32 = 0x6A680
+	lookAtDesde        int
+	lookAtVistos       int
+	verIvars           = os.Getenv("IOS_DUMP_IVARS") != ""
+	ivarVistos         int
+	objPathActivo      = os.Getenv("IOS_DUMP_OBJPATH") != ""
+	objPathActual      uint32
+	objPathSets        = map[uint32]map[uint32]bool{}
+	levelPathDump      = os.Getenv("IOS_DUMP_LEVELPATH") != ""
+	levelPathActivo    bool
+	levelPathHecho     bool
+	levelPathSeq       []uint32
+	objDistCeros       = map[uint32][2]int{}
+	objFlag800         = map[uint32][2]int{}
+	objetosVistos      = map[string]int{}
+	objetosCampos      = map[uint32][2]uint32{}
+	objTransVistos     int
+	objetosTriang      = map[string]int{}
+	objetoClaveAnt     string
+	objetoTriPrev      int
+	hookVelDesde       = 27400000
+	hookVelHasta       = 27510000
+	hookVelObjetivo    uint32
+	hookVelArmado      bool
+	hookVelHecho       bool
+	hookVelVistos      int
+	metaMin            float64 = 1e30
+	nextLevelVisto     bool
+	hookObjetivo       uint32
+	hookActivo         bool
+	hookVistos         int
+	hookCap            = 80
+	hookFijo           bool
+	hookDesde          uint64
+	hookHasta          uint64
+	leerDir            uint32
+	leerLen            uint32 = 8
+	leerVistos         int
+	pilaDumps          int
+	depurarBola        = os.Getenv("IOS_DEBUG_BALL") != ""
+	depurarLoop        = os.Getenv("IOS_DEBUG_LOOP") != ""
+	verColores         = os.Getenv("IOS_FBCOLORS") != ""
+	rutaPNG            = os.Getenv("IOS_DUMP_PNG")
+	intervaloBola      = 1000000
 	// Sondas consultadas por paso dentro del bucle: se cachean una vez como
 	// las demás (os.Getenv por paso dominaba el perfil de CPU).
 	dumpToqueActivo   = os.Getenv("IOS_DUMP_TOUCH") != ""
@@ -395,9 +399,20 @@ var llamadasProg []llamadaEnPaso
 
 func init() {
 	if s := os.Getenv("IOS_BOX2_DESDE"); s != "" {
-		// Ventana del volcado de cajas: el arranque ya consume el tope de 400.
+		// Ventana del volcado de cajas: el arranque ya consume el tope.
 		if v, err := strconv.ParseUint(s, 10, 64); err == nil {
 			box2Desde = v
+		}
+	}
+	if s := os.Getenv("IOS_BOX2_MIN"); s != "" {
+		// Solo vuelca pares con alguna caja de semieje menor que el umbral.
+		if v, err := strconv.ParseFloat(s, 64); err == nil && v > 0 {
+			box2Min = v
+		}
+	}
+	if s := os.Getenv("IOS_BOX2_CAP"); s != "" {
+		if v, err := strconv.Atoi(s); err == nil && v > 0 {
+			box2Cap = v
 		}
 	}
 	if s := os.Getenv("IOS_DUMP_MENU"); s != "" && s != "1" {
@@ -1442,41 +1457,47 @@ func volcarPares(m *maquina.Maquina, n, lista uint32) {
 // y las compara con su posición real: si el AABB de su proxy estuviera
 // congelado en el spawn, aparecería ahí y no donde la bola está.
 func volcarAABB(m *maquina.Maquina) {
-	_, loc, _, ok := m.CuerpoBola()
+	_, loc, cuerpo, ok := m.CuerpoBola()
 	if !ok {
 		fmt.Println("AABB sin bola")
 		return
 	}
 	f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
 	tam := m.Memoria.Tamano()
-	fmt.Printf("AABB bola=%v,%v,%v\n", f(loc), f(loc+4), f(loc+8))
+	proxy := m.Memoria.Leer32(cuerpo + 0xBC)
+	fmt.Printf("AABB bola=%v,%v,%v proxy=0x%X\n", f(loc), f(loc+4), f(loc+8), proxy)
+	// En cada referencia al proxy se prueban todas las ventanas de 6 floats
+	// que podrían ser su volumen: una caja válida (mín<máx por eje y tamaño
+	// razonable) se imprime con su centro y tamaño.
 	vistos := 0
-	bx, by, bz := float64(f(loc)), float64(f(loc+4)), float64(f(loc+8))
-	for dir := uint32(0); dir+24 <= tam && vistos < 20; dir += 4 {
-		var v [6]float32
-		valido := true
-		for k := 0; k < 6; k++ {
-			v[k] = f(dir + uint32(k)*4)
-			if math.IsNaN(float64(v[k])) || math.IsInf(float64(v[k]), 0) || math.Abs(float64(v[k])) > 1e6 {
-				valido = false
-				break
+	for dir := uint32(0); dir+4 <= tam && vistos < 30; dir += 4 {
+		if m.Memoria.Leer32(dir) != proxy {
+			continue
+		}
+		for inicio := int64(dir) - 0x30; inicio <= int64(dir); inicio += 4 {
+			if inicio < 0 || inicio+24 > int64(tam) {
+				continue
 			}
+			var v [6]float32
+			valido := true
+			for k := 0; k < 6; k++ {
+				v[k] = f(uint32(inicio) + uint32(k)*4)
+				if math.IsNaN(float64(v[k])) || math.IsInf(float64(v[k]), 0) || math.Abs(float64(v[k])) > 1e6 {
+					valido = false
+					break
+				}
+			}
+			if !valido {
+				continue
+			}
+			dx, dy, dz := v[3]-v[0], v[4]-v[1], v[5]-v[2]
+			if dx <= 0.01 || dy <= 0.01 || dz <= 0.01 || dx > 5000 || dy > 5000 || dz > 5000 {
+				continue
+			}
+			vistos++
+			fmt.Printf("AABB caja@0x%X (ref proxy@0x%X) centro=%v,%v,%v tamaño=%v,%v,%v\n",
+				uint32(inicio), dir, (v[0]+v[3])/2, (v[1]+v[4])/2, (v[2]+v[5])/2, dx, dy, dz)
 		}
-		if !valido {
-			continue
-		}
-		dx, dy, dz := v[3]-v[0], v[4]-v[1], v[5]-v[2]
-		if dx < 0 || dx > 200 || dy < 0 || dy > 200 || dz < 0 || dz > 200 {
-			continue
-		}
-		cx2, cy2, cz2 := float64((v[0]+v[3])/2), float64((v[1]+v[4])/2), float64((v[2]+v[5])/2)
-		cerca := (cx2-bx)*(cx2-bx)+(cy2-by)*(cy2-by)+(cz2-bz)*(cz2-bz) < 40000
-		if !cerca {
-			continue
-		}
-		vistos++
-		fmt.Printf("AABB caja@0x%X centro=%v,%v,%v tamaño=%v,%v,%v\n", dir,
-			(v[0]+v[3])/2, (v[1]+v[4])/2, (v[2]+v[5])/2, dx, dy, dz)
 	}
 }
 
@@ -1724,7 +1745,7 @@ func main() {
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
 		os.Getenv("IOS_WATCH_97E") != "" || os.Getenv("IOS_ZERO_PAD") != "" || os.Getenv("IOS_WATCH_PAD") != "" || os.Getenv("IOS_GRAV_DUMP") != "" ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || len(toquesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0 || alertaAuto || sondaCada > 0 || pngCada > 0 || traceCuerpos
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || len(toquesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0 || alertaAuto || sondaCada > 0 || pngCada > 0 || traceCuerpos || traceStepSim
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -2497,11 +2518,21 @@ func main() {
 				p1, m.Memoria.Leer32(p1), m.Memoria.Leer16(p1+4), m.Memoria.Leer16(p1+6),
 				f(p1+0x10), f(p1+0x14), f(p1+0x18), f(p1+0x20), f(p1+0x24), f(p1+0x28))
 		}
-		if box2Activo && pc == 0x101F8 && colisionesVistas < 400 && uint64(i) >= box2Desde {
-			colisionesVistas++
+		if box2Activo && pc == 0x101F8 && colisionesVistas < box2Cap && uint64(i) >= box2Desde {
 			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
 			s1 := m.Registros.R[2]
 			s2 := m.Memoria.Leer32(m.Registros.R[13] + 4)
+			// Filtro por tamaño: el arranque del hub genera miles de pares
+			// ajenos; con IOS_BOX2_MIN solo se vuelcan los pares en los que
+			// alguna caja tiene un semieje por debajo del umbral (la bola).
+			if box2Min > 0 {
+				m1 := math.Min(float64(f(s1)), math.Min(float64(f(s1+4)), float64(f(s1+8))))
+				m2 := math.Min(float64(f(s2)), math.Min(float64(f(s2+4)), float64(f(s2+8))))
+				if m1 > box2Min && m2 > box2Min {
+					continue
+				}
+			}
+			colisionesVistas++
 			p1 := m.Registros.R[0]
 			p2 := m.Registros.R[3]
 			r1 := m.Registros.R[1]
@@ -2867,6 +2898,14 @@ func main() {
 					}
 				}
 			}
+		}
+		if traceStepSim && pc == 0x20580 && pasosStepSimVistos < 40 && uint64(i) >= pasoDesde {
+			// stepSimulation(dt, maxSubSteps, fixedTimeStep): argumentos reales
+			// con los que la app integra la física.
+			pasosStepSimVistos++
+			fmt.Printf("STEPSIM paso=%d dt=%v maxSub=%d fijo=%v\n", i,
+				math.Float32frombits(m.Registros.R[1]), int32(m.Registros.R[2]),
+				math.Float32frombits(m.Registros.R[3]))
 		}
 		if traceCuerpos {
 			switch {

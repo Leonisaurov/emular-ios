@@ -67,6 +67,7 @@ var (
 	manVistos        int
 	cuerposMan       map[uint32]int
 	contactosBola    map[uint32]int
+	cuerposVistos    int
 	gravVistos       int
 	gravUltimo       [4]uint32
 	box2Activo              = os.Getenv("IOS_DUMP_BOX2") != ""
@@ -313,9 +314,13 @@ var (
 	// replHasta imprime el estado y espera un comando por stdin ("run N",
 	// "acel x y [z]", "click", "png ruta", "toque x,y", "sonda", "quit").
 	// Permite muchas pruebas de control dentro de una sola corrida larga.
-	replActivo    bool
-	replHasta     uint64
-	replLector    *bufio.Reader
+	replActivo bool
+	replHasta  uint64
+	replLector *bufio.Reader
+	// traceCuerpos registra las llamadas de alta/baja de cuerpos en el mundo
+	// (addRigidBody/removeRigidBody) con el puntero del cuerpo: explica si la
+	// bola y los objetos del nivel acaban registrados en el mismo mundo.
+	traceCuerpos  bool
 	acelSecuencia []acelEnPaso
 	accionesProg  []accionEnPaso
 	toquesProg    []toqueEnPaso
@@ -551,6 +556,7 @@ func init() {
 	if replActivo {
 		replLector = bufio.NewReader(os.Stdin)
 	}
+	traceCuerpos = os.Getenv("IOS_TRACE_CUERPOS") != ""
 	if s := os.Getenv("IOS_ACEL_SECUENCIA"); s != "" {
 		// "paso:x,y;paso:x,y;…": cambia el acelerómetro en pasos concretos,
 		// necesario para recorrer las orientaciones de la calibración.
@@ -1024,6 +1030,8 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 					volcarPares(m, m.Memoria.Leer32(nivel+0x84), m.Memoria.Leer32(nivel+0x88))
 				}
 			}
+		case "aabb":
+			volcarAABB(m)
 		case "man":
 			volcarMan(m, contactosBola, "BOLAMAN")
 			volcarMan(m, cuerposMan, "MANBODY")
@@ -1405,6 +1413,39 @@ func volcarPares(m *maquina.Maquina, n, lista uint32) {
 		bola, proxyBola, m.Memoria.Leer32(bola+0xC8), len(refs), refs[:min(len(refs), 10)])
 }
 
+// volcarAABB imprime la vecindad de las referencias al proxy de la bola:
+// el nodo del árbol de broadphase guarda su volumen (6 floats) junto al
+// puntero al proxy, así que se ve el AABB real con el que se empareja.
+func volcarAABB(m *maquina.Maquina) {
+	_, _, bola, ok := m.CuerpoBola()
+	if !ok {
+		fmt.Println("AABB sin bola")
+		return
+	}
+	proxy := m.Memoria.Leer32(bola + 0xBC)
+	if proxy == 0 {
+		fmt.Println("AABB bola sin proxy")
+		return
+	}
+	f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+	tam := m.Memoria.Tamano()
+	hechos := 0
+	for dir := uint32(0); dir+4 <= tam && hechos < 4; dir += 4 {
+		if m.Memoria.Leer32(dir) != proxy {
+			continue
+		}
+		hechos++
+		fmt.Printf("AABB proxy=0x%X ref@0x%X\n", proxy, dir)
+		for k := uint32(1); k <= 10; k++ {
+			if uint32(k)*4 > dir {
+				break
+			}
+			d := dir - k*4
+			fmt.Printf("  -0x%02X: %08X %v\n", k*4, m.Memoria.Leer32(d), f(d))
+		}
+	}
+}
+
 func main() {
 	// El perfil de CPU puede arrancar tarde (IOS_CPU_PROFILE_DESDE): así se
 	// compara la ventana inicial con una tardía de la misma corrida.
@@ -1649,7 +1690,7 @@ func main() {
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
 		os.Getenv("IOS_WATCH_97E") != "" || os.Getenv("IOS_ZERO_PAD") != "" || os.Getenv("IOS_WATCH_PAD") != "" || os.Getenv("IOS_GRAV_DUMP") != "" ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || len(toquesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0 || alertaAuto || sondaCada > 0 || pngCada > 0
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || len(toquesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0 || alertaAuto || sondaCada > 0 || pngCada > 0 || traceCuerpos
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -2790,6 +2831,17 @@ func main() {
 					if v != 0 || math.IsNaN(float64(v)) {
 						fmt.Printf("BOX2P +0x%03X bits=%08X v=%v\n", k, m.Memoria.Leer32(sp+k), v)
 					}
+				}
+			}
+		}
+		if traceCuerpos {
+			switch {
+			case pc == 0x20738, // addRigidBody(body[, grupo, máscara])
+				pc == 0x20790, // addRigidBody(body)
+				pc == 0x20270: // removeRigidBody(body)
+				if cuerposVistos < 400 {
+					cuerposVistos++
+					fmt.Printf("CUERPOADD pc=0x%X paso=%d cuerpo=0x%X\n", pc, i, m.Registros.R[1])
 				}
 			}
 		}

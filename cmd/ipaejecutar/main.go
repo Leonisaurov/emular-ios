@@ -66,6 +66,7 @@ var (
 	manFiltro        uint32
 	manVistos        int
 	cuerposMan       map[uint32]int
+	contactosBola    map[uint32]int
 	gravVistos       int
 	gravUltimo       [4]uint32
 	box2Activo              = os.Getenv("IOS_DUMP_BOX2") != ""
@@ -982,6 +983,54 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 					fmt.Printf("REPL reloj=%d ms emulado=%d->%d\n", v, antes, m.TiempoEmuladoMs())
 				}
 			}
+		case "obj":
+			if sio := m.Memoria.Leer32(0x8FE8C); sio != 0 {
+				if nivel := m.Memoria.Leer32(sio + 0x1C0); nivel != 0 {
+					volcarObjetos(m, m.Memoria.Leer32(nivel+0x84), m.Memoria.Leer32(nivel+0x88))
+				} else {
+					fmt.Println("REPL sin nivel cargado")
+				}
+			} else {
+				fmt.Println("REPL sin sio2")
+			}
+		case "formas":
+			if sio := m.Memoria.Leer32(0x8FE8C); sio != 0 {
+				if nivel := m.Memoria.Leer32(sio + 0x1C0); nivel != 0 {
+					volcarFormas(m, m.Memoria.Leer32(nivel+0x84), m.Memoria.Leer32(nivel+0x88))
+				}
+			}
+		case "teleporta":
+			if len(campos) >= 4 {
+				var x, y, z float32
+				if _, err := fmt.Sscanf(campos[1]+" "+campos[2]+" "+campos[3], "%f %f %f", &x, &y, &z); err == nil {
+					ok, okT, okA := teleportarBola(m, x, y, z)
+					if ok {
+						fmt.Printf("REPL teleporta=%v,%v,%v transform=%v activa=%v\n", x, y, z, okT, okA)
+					} else {
+						fmt.Println("REPL teleporta sin bola")
+					}
+				}
+			}
+		case "mundo":
+			if sio := m.Memoria.Leer32(0x8FE8C); sio != 0 {
+				if nivel := m.Memoria.Leer32(sio + 0x1C0); nivel != 0 && len(campos) > 1 {
+					k, _ := strconv.ParseUint(campos[1], 10, 32)
+					volcarMundo(m, m.Memoria.Leer32(nivel+0x84), m.Memoria.Leer32(nivel+0x88), uint32(k))
+				}
+			}
+		case "pares":
+			if sio := m.Memoria.Leer32(0x8FE8C); sio != 0 {
+				if nivel := m.Memoria.Leer32(sio + 0x1C0); nivel != 0 {
+					volcarPares(m, m.Memoria.Leer32(nivel+0x84), m.Memoria.Leer32(nivel+0x88))
+				}
+			}
+		case "man":
+			volcarMan(m, contactosBola, "BOLAMAN")
+			volcarMan(m, cuerposMan, "MANBODY")
+		case "manreset":
+			cuerposMan = map[uint32]int{}
+			contactosBola = map[uint32]int{}
+			fmt.Println("REPL manreset")
 		case "png":
 			if len(campos) > 1 {
 				if err := guardarPNG(m, campos[1]); err == nil {
@@ -996,6 +1045,364 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 			fmt.Printf("REPL desconocido=%q\n", campos[0])
 		}
 	}
+}
+
+// volcarObjetos imprime los objetos del nivel actual (lista sio2+0x88) con
+// su transformación de posición y datos de física. Lo usan el volcado final
+// (IOS_DUMP_OBJLIST) y el comando `obj` del REPL.
+func volcarObjetos(m *maquina.Maquina, n, lista uint32) {
+	cadena := func(dir uint32) string {
+		var b []byte
+		for k := uint32(0); k < 40; k++ {
+			ch := m.Memoria.Leer8(dir + k)
+			if ch == 0 || ch < 32 || ch > 126 {
+				break
+			}
+			b = append(b, ch)
+		}
+		return string(b)
+	}
+	f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+	for k := uint32(0); k < n; k++ {
+		o := m.Memoria.Leer32(lista + k*4)
+		if o == 0 {
+			continue
+		}
+		nombre := cadena(m.Memoria.Leer32(o)) + "/" + cadena(m.Memoria.Leer32(o+8))
+		if tr := m.Memoria.Leer32(o + 0x10C); tr != 0 {
+			v := m.Memoria.Leer32(tr)
+			fisica := m.Memoria.Leer32(o + 0x110)
+			friccion := uint32(0)
+			flags := uint32(0)
+			if fisica != 0 {
+				if rb := m.Memoria.Leer32(fisica + 0x28); rb != 0 {
+					friccion = m.Memoria.Leer32(rb + 0xDC)
+					flags = m.Memoria.Leer32(rb + 0xC8)
+				}
+			}
+			fmt.Printf("OBJ %2d 0x%X %-28s pos=%v,%v,%v fric=%v flags=0x%X\n", k, o, nombre,
+				f(v), f(v+4), f(v+8),
+				math.Float32frombits(friccion), flags)
+		} else {
+			fmt.Printf("OBJ %2d 0x%X %-28s sin transform\n", k, o, nombre)
+		}
+	}
+}
+
+// volcarFormas resume, por objeto del nivel, la transformación SIO2 y la del
+// cuerpo rígido de Bullet, la forma de colisión y sus primeros campos. Sirve
+// para comparar la geometría declarada con la que la física usa de verdad.
+func volcarFormas(m *maquina.Maquina, n, lista uint32) {
+	f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+	for k := uint32(0); k < n; k++ {
+		o := m.Memoria.Leer32(lista + k*4)
+		if o == 0 {
+			continue
+		}
+		tr := m.Memoria.Leer32(o + 0x10C)
+		fis := m.Memoria.Leer32(o + 0x110)
+		rb := uint32(0)
+		if fis != 0 {
+			rb = m.Memoria.Leer32(fis + 0x28)
+		}
+		forma := uint32(0)
+		if rb != 0 {
+			forma = m.Memoria.Leer32(rb + 0xC0)
+		}
+		vt := uint32(0)
+		if forma != 0 {
+			vt = m.Memoria.Leer32(forma)
+		}
+		fmt.Printf("FORMA %2d obj=0x%X tr=0x%X rb=0x%X forma=0x%X vt=0x%X", k, o, tr, rb, forma, vt)
+		if tr != 0 {
+			v := m.Memoria.Leer32(tr)
+			fmt.Printf(" sio2pos=%v,%v,%v", f(v), f(v+4), f(v+8))
+		}
+		if rb != 0 {
+			fmt.Printf(" rbpos=%v,%v,%v", f(rb+0x34), f(rb+0x38), f(rb+0x3C))
+			// base del btTransform (matriz 3x3 en rb+4..rb+0x34): con ella se
+			// sabe si el cuerpo está girado respecto al asset.
+			fmt.Printf(" rbbase=(%v,%v,%v)(%v,%v,%v)(%v,%v,%v)",
+				f(rb+4), f(rb+8), f(rb+0xC), f(rb+0x14), f(rb+0x18), f(rb+0x1C),
+				f(rb+0x24), f(rb+0x28), f(rb+0x2C))
+		}
+		if forma != 0 {
+			fmt.Printf(" f+4=%v,%v,%v f+10=%v f+14=%v f+18=%v f+1c=%v,%v,%v",
+				f(forma+4), f(forma+8), f(forma+0xC), f(forma+0x10),
+				f(forma+0x14), f(forma+0x18),
+				f(forma+0x1C), f(forma+0x20), f(forma+0x24))
+		}
+		if rb != 0 {
+			// El btBroadphaseProxy empieza con m_clientObject = rb: se busca
+			// en el cuerpo un puntero P tal que *P == rb para leer sus
+			// grupos/máscara de colisión (P+4, P+8).
+			for d := uint32(0); d < 0x130; d += 4 {
+				if q := m.Memoria.Leer32(rb + d); q > 0x1000 && m.Memoria.Leer32(q) == rb {
+					fmt.Printf(" proxy=+0x%X grupo=0x%X mascara=0x%X", d,
+						m.Memoria.Leer32(q+4), m.Memoria.Leer32(q+8))
+					break
+				}
+			}
+		}
+		fmt.Println()
+	}
+}
+
+// volcarMan lista los cuerpos con más contactos acumulados en un censo: con
+// el mapa general identifica choques del mundo; con contactosBola, contra qué
+// choca la bola (el otro cuerpo de cada par).
+func volcarMan(m *maquina.Maquina, contactos map[uint32]int, etiqueta string) {
+	f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+	type par struct {
+		dir uint32
+		n   int
+	}
+	lista := make([]par, 0, len(contactos))
+	for d, n := range contactos {
+		lista = append(lista, par{d, n})
+	}
+	sort.Slice(lista, func(a, b int) bool {
+		if lista[a].n != lista[b].n {
+			return lista[a].n > lista[b].n
+		}
+		return lista[a].dir < lista[b].dir
+	})
+	for k, p := range lista {
+		if k >= 20 {
+			break
+		}
+		fmt.Printf("%s 0x%X n=%d pos=%v,%v,%v\n", etiqueta, p.dir, p.n,
+			f(p.dir+0x34), f(p.dir+0x38), f(p.dir+0x3C))
+	}
+}
+
+// teleportarBola mueve la bola a (x,y,z) con transformación real: construye un
+// btTransform (base identidad + origen), llama a proceedToTransform y activate
+// y anula la velocidad. Es una sonda de diagnóstico (IOS_TELEPORT y el comando
+// REPL `teleporta`), nunca un atajo de juego.
+func teleportarBola(m *maquina.Maquina, x, y, z float32) (bool, bool, bool) {
+	_, _, cuerpo, okBola := m.CuerpoBola()
+	if !okBola {
+		return false, false, false
+	}
+	scratch := m.Memoria.Tamano() - 0x600
+	vals := []float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 0}
+	for k, v := range vals {
+		m.Memoria.Escribir32(scratch+uint32(k)*4, math.Float32bits(v))
+	}
+	okT := m.LlamarNativoSinEvento(0x2EF74|1, cuerpo, scratch)
+	okA := m.LlamarNativoSinEvento(0x13160|1, cuerpo, 1)
+	// Sin esto la bola conserva su velocidad y sale volando del teletransporte.
+	for k := uint32(0x130); k <= 0x14C; k += 4 {
+		m.Memoria.Escribir32(cuerpo+k, 0)
+	}
+	return true, okT, okA
+}
+
+// volcarMundo comprueba si el cuerpo de la bola y el del objeto k están en la
+// misma lista de cuerpos del mundo de colisión: busca en toda la memoria una
+// aparición del puntero de la bola y mira si el del objeto está cerca (las
+// listas btAlignedObjectArray son bloques contiguos de punteros).
+func volcarMundo(m *maquina.Maquina, n, lista, k uint32) {
+	_, _, bola, ok := m.CuerpoBola()
+	if !ok {
+		fmt.Println("MUNDO sin bola")
+		return
+	}
+	rb := uint32(0)
+	if k < n {
+		if o := m.Memoria.Leer32(lista + k*4); o != 0 {
+			if fis := m.Memoria.Leer32(o + 0x110); fis != 0 {
+				rb = m.Memoria.Leer32(fis + 0x28)
+			}
+		}
+	}
+	if rb == 0 {
+		fmt.Printf("MUNDO objeto %d sin cuerpo\n", k)
+		return
+	}
+	tam := m.Memoria.Tamano()
+	visto := 0
+	for dir := uint32(0); dir+4 <= tam; dir += 4 {
+		if m.Memoria.Leer32(dir) != bola {
+			continue
+		}
+		for d := int64(-0x1000); d <= 0x1000; d += 4 {
+			q := int64(dir) + d
+			if q < 0 || q+4 > int64(tam) {
+				continue
+			}
+			if m.Memoria.Leer32(uint32(q)) == rb {
+				fmt.Printf("MUNDO bola@0x%X obj%d@0x%X delta=%d JUNTOS\n", dir, k, uint32(q), d)
+				visto++
+				break
+			}
+		}
+	}
+	if visto == 0 {
+		fmt.Printf("MUNDO bola=0x%X obj%d=0x%X sin lista común\n", bola, k, rb)
+	}
+	// Segunda parte: ¿existe el PAR (proxy de la bola, proxy del objeto) en la
+	// caché de pares de la broadphase? Los proxies se localizan como punteros
+	// dentro de cada cuerpo que apuntan a una estructura cuyo primer campo es
+	// el propio cuerpo.
+	proxies := func(cuerpo uint32) []uint32 {
+		var out []uint32
+		for d := uint32(0); d < 0x130; d += 4 {
+			if q := m.Memoria.Leer32(cuerpo + d); q > 0x1000 && q+0xC <= tam {
+				if m.Memoria.Leer32(q) != cuerpo {
+					continue
+				}
+				// Un proxy real de broadphase lleva grupo/máscara de
+				// colisión en +4/+6 (shorts); una ranura de la lista de
+				// cuerpos llevaría otro puntero.
+				g, ma := m.Memoria.Leer16(q+4), m.Memoria.Leer16(q+6)
+				if (g == 1 || g == 2 || g == 4) && ma != 0 {
+					out = append(out, q)
+				}
+			}
+		}
+		return out
+	}
+	pb, po := proxies(bola), proxies(rb)
+	pares := 0
+	for _, qb := range pb {
+		for dir := uint32(0); dir+4 <= tam; dir += 4 {
+			if m.Memoria.Leer32(dir) != qb {
+				continue
+			}
+			for d := int64(-0x1000); d <= 0x1000; d += 4 {
+				q := int64(dir) + d
+				if q < 0 || q+4 > int64(tam) {
+					continue
+				}
+				for _, qo := range po {
+					if m.Memoria.Leer32(uint32(q)) == qo {
+						fmt.Printf("PAR proxyBola@0x%X proxyObj@0x%X delta=%d EXISTE\n", dir, uint32(q), d)
+						pares++
+					}
+				}
+			}
+		}
+	}
+	if pares == 0 {
+		fmt.Printf("PAR proxies bola=%v obj=%v sin par en memoria\n", pb, po)
+	}
+	// Tercera parte: lista completa de cuerpos del mundo alrededor de una
+	// ranura conocida (bola junto a objeto): revela si hay colisionadores
+	// además de los objetos del nivel.
+	f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+	plausible := func(v uint32) bool {
+		if v <= 0x1000 || v+0x40 > tam || v%4 != 0 {
+			return false
+		}
+		vt := m.Memoria.Leer32(v)
+		return vt > 0x1000 && vt < tam
+	}
+	for dir := uint32(0); dir+4 <= tam; dir += 4 {
+		if m.Memoria.Leer32(dir) != bola {
+			continue
+		}
+		ini, fin := dir, dir
+		for ini >= 4 && plausible(m.Memoria.Leer32(ini-4)) {
+			ini -= 4
+		}
+		for fin+8 <= tam && plausible(m.Memoria.Leer32(fin+4)) {
+			fin += 4
+		}
+		if fin-ini < 8 {
+			continue
+		}
+		fmt.Printf("MUNDOLISTA ini=0x%X fin=0x%X n=%d\n", ini, fin, (fin-ini)/4+1)
+		n := 0
+		for q := ini; q <= fin && n < 120; q += 4 {
+			c := m.Memoria.Leer32(q)
+			fmt.Printf("  %d 0x%X pos=%v,%v,%v\n", n, c, f(c+0x34), f(c+0x38), f(c+0x3C))
+			n++
+		}
+		// Cabecera del btAlignedObjectArray: se busca el puntero a los datos
+		// y se imprime su vecindad (m_size/m_capacity/m_data/m_ownsMemory).
+		for q := uint32(0); q+4 <= tam; q += 4 {
+			if m.Memoria.Leer32(q) != ini {
+				continue
+			}
+			fmt.Printf("CABECERA data en 0x%X:", q)
+			for d := int64(-12); d <= 8; d += 4 {
+				x := int64(q) + d
+				if x >= 0 && x+4 <= int64(tam) {
+					fmt.Printf(" [%+d]=0x%X", d, m.Memoria.Leer32(uint32(x)))
+				}
+			}
+			fmt.Println()
+		}
+		break
+	}
+}
+
+// volcarPares comprueba si la bola tiene pares de broadphase vigentes con
+// algún objeto del nivel: busca su proxy en memoria y mira si en la misma
+// entrada de par aparece el proxy de otro objeto. Es la prueba de si el motor
+// de colisión llega a considerar el par.
+func volcarPares(m *maquina.Maquina, n, lista uint32) {
+	_, _, bola, ok := m.CuerpoBola()
+	if !ok {
+		fmt.Println("PARES sin bola")
+		return
+	}
+	proxyBola := m.Memoria.Leer32(bola + 0xBC)
+	if proxyBola == 0 {
+		fmt.Println("PARES bola sin proxy")
+		return
+	}
+	proxies := map[uint32]string{}
+	for k := uint32(0); k < n; k++ {
+		o := m.Memoria.Leer32(lista + k*4)
+		if o == 0 {
+			continue
+		}
+		fis := m.Memoria.Leer32(o + 0x110)
+		if fis == 0 {
+			continue
+		}
+		rb := m.Memoria.Leer32(fis + 0x28)
+		if rb == 0 {
+			continue
+		}
+		if q := m.Memoria.Leer32(rb + 0xBC); q != 0 {
+			proxies[q] = fmt.Sprintf("obj%d", k)
+		}
+	}
+	tam := m.Memoria.Tamano()
+	vistos := 0
+	for dir := uint32(0); dir+16 <= tam; dir += 4 {
+		if m.Memoria.Leer32(dir) != proxyBola {
+			continue
+		}
+		for _, d := range []int64{-4, 4, -16, 16, 8, -8} {
+			x := int64(dir) + d
+			if x < 0 || x+4 > int64(tam) {
+				continue
+			}
+			if nombre, ok := proxies[m.Memoria.Leer32(uint32(x))]; ok {
+				fmt.Printf("PAR bola-%s proxyBola@0x%X delta=%d\n", nombre, dir, d)
+				vistos++
+			}
+		}
+	}
+	if vistos == 0 {
+		fmt.Println("PARES bola sin pares con objetos del nivel")
+	}
+	// ¿Está el proxy de la bola registrado en una broadphase? Un proxy vivo se
+	// referencia desde su hoja del árbol y desde sus pares además del campo del
+	// cuerpo; si solo aparece una vez, no está registrado.
+	var refs []uint32
+	for dir := uint32(0); dir+4 <= tam; dir += 4 {
+		if m.Memoria.Leer32(dir) == proxyBola {
+			refs = append(refs, dir)
+		}
+	}
+	fmt.Printf("REFS bola rb=0x%X proxy=0x%X flags=0x%X n=%d %v\n",
+		bola, proxyBola, m.Memoria.Leer32(bola+0xC8), len(refs), refs[:min(len(refs), 10)])
 }
 
 func main() {
@@ -1594,25 +2001,10 @@ func main() {
 			}
 		}
 		if teleportOn && uint64(i) == teleportPaso {
-			// Teletransporte efectivo: se construye un btTransform (base
-			// identidad + origen) y se llama a proceedToTransform (actualiza
-			// transform, interpolación y AABB) y a activate para despertar el
-			// cuerpo. Una escritura cruda del transform no reactivaba nada.
-			if _, _, cuerpo, okBola := m.CuerpoBola(); okBola {
-				scratch := m.Memoria.Tamano() - 0x600
-				vals := []float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, teleportX, teleportY, teleportZ, 0}
-				for k, v := range vals {
-					m.Memoria.Escribir32(scratch+uint32(k)*4, math.Float32bits(v))
-				}
-				okTransform := m.LlamarNativoSinEvento(0x2EF74|1, cuerpo, scratch)
-				okActiva := m.LlamarNativoSinEvento(0x13160|1, cuerpo, 1)
-				// Sin esto la bola conserva su velocidad y sale volando del
-				// teletransporte; se deja cayendo en reposo sobre el agujero.
-				for k := uint32(0x130); k <= 0x14C; k += 4 {
-					m.Memoria.Escribir32(cuerpo+k, 0)
-				}
-				fmt.Printf("TELEPORT paso=%d cuerpo=0x%X a=%v,%v,%v transform=%v activa=%v\n",
-					i, cuerpo, teleportX, teleportY, teleportZ, okTransform, okActiva)
+			// Teletransporte efectivo al paso programado (ver teleportarBola).
+			ok, okT, okA := teleportarBola(m, teleportX, teleportY, teleportZ)
+			if ok {
+				fmt.Printf("TELEPORT paso=%d a=%v,%v,%v transform=%v activa=%v\n", i, teleportX, teleportY, teleportZ, okT, okA)
 			} else {
 				fmt.Printf("TELEPORT paso=%d sin bola\n", i)
 			}
@@ -2412,6 +2804,18 @@ func main() {
 			}
 			cuerposMan[b0]++
 			cuerposMan[b1]++
+			// Contactos de la bola, separados del censo general: en level1 la
+			// pregunta es si la bola toca algo. Se guarda el OTRO cuerpo.
+			if _, _, bola, ok := m.CuerpoBola(); ok {
+				if contactosBola == nil {
+					contactosBola = map[uint32]int{}
+				}
+				if b0 == bola {
+					contactosBola[b1]++
+				} else if b1 == bola {
+					contactosBola[b0]++
+				}
+			}
 			// Reconstruye el punto de mundo a partir de cada punto local con
 			// el transform de su cuerpo (btTransform en cuerpo+4, origen +0x34).
 			mundo := func(cuerpo uint32, local uint32) (float32, float32, float32) {
@@ -3686,42 +4090,7 @@ func main() {
 			}
 		}
 		if os.Getenv("IOS_DUMP_OBJLIST") != "" && lista != 0 {
-			cadena := func(dir uint32) string {
-				var b []byte
-				for k := uint32(0); k < 40; k++ {
-					ch := m.Memoria.Leer8(dir + k)
-					if ch == 0 || ch < 32 || ch > 126 {
-						break
-					}
-					b = append(b, ch)
-				}
-				return string(b)
-			}
-			f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
-			for k := uint32(0); k < n; k++ {
-				o := m.Memoria.Leer32(lista + k*4)
-				if o == 0 {
-					continue
-				}
-				nombre := cadena(m.Memoria.Leer32(o)) + "/" + cadena(m.Memoria.Leer32(o+8))
-				if tr := m.Memoria.Leer32(o + 0x10C); tr != 0 {
-					v := m.Memoria.Leer32(tr)
-					fisica := m.Memoria.Leer32(o + 0x110)
-					friccion := uint32(0)
-					flags := uint32(0)
-					if fisica != 0 {
-						if rb := m.Memoria.Leer32(fisica + 0x28); rb != 0 {
-							friccion = m.Memoria.Leer32(rb + 0xDC)
-							flags = m.Memoria.Leer32(rb + 0xC8)
-						}
-					}
-					fmt.Printf("OBJ %2d 0x%X %-28s pos=%v,%v,%v fric=%v flags=0x%X\n", k, o, nombre,
-						f(v), f(v+4), f(v+8),
-						math.Float32frombits(friccion), flags)
-				} else {
-					fmt.Printf("OBJ %2d 0x%X %-28s sin transform\n", k, o, nombre)
-				}
-			}
+			volcarObjetos(m, n, lista)
 		}
 	}
 	fmt.Printf("PANTALLA frame=%dx%d viewport=%dx%d\n",
@@ -3812,28 +4181,8 @@ func main() {
 		}
 	}
 	if manifoldActivo && len(cuerposMan) > 0 {
-		f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
-		type par struct {
-			dir uint32
-			n   int
-		}
-		lista := make([]par, 0, len(cuerposMan))
-		for d, n := range cuerposMan {
-			lista = append(lista, par{d, n})
-		}
-		sort.Slice(lista, func(a, b int) bool {
-			if lista[a].n != lista[b].n {
-				return lista[a].n > lista[b].n
-			}
-			return lista[a].dir < lista[b].dir
-		})
-		for k, p := range lista {
-			if k >= 15 {
-				break
-			}
-			fmt.Printf("MANBODY 0x%X n=%d pos=%v,%v,%v\n", p.dir, p.n,
-				f(p.dir+0x34), f(p.dir+0x38), f(p.dir+0x3C))
-		}
+		volcarMan(m, contactosBola, "BOLAMAN")
+		volcarMan(m, cuerposMan, "MANBODY")
 	}
 	fmt.Printf("CUADRO llamadas=%d triangulos=%d saltados=%d maxVertices=%d maxElementos=%d\n", m.HLE.CuadroLlamadas, m.HLE.CuadroTriangulos, m.HLE.CuadroSaltados, m.HLE.MaximoVertices, m.HLE.MaximoElementos)
 	if scanValorOn {

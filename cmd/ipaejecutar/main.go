@@ -1008,10 +1008,10 @@ func replEstado(m *maquina.Maquina, paso int) {
 		f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
 		// La velocidad lineal real del btRigidBody está en +0x140..+0x148
 		// (update_physics la lee ahí); +0x130.. es el vector interpolado.
-		linea += fmt.Sprintf(" bola=%.3f,%.3f,%.3f rb=0x%X v=%.3f,%.3f,%.3f w=%.3f,%.3f,%.3f activ=%d",
+		linea += fmt.Sprintf(" bola=%.3f,%.3f,%.3f rb=0x%X v=%.3f,%.3f,%.3f w=%.3f,%.3f,%.3f activ=%d grav=%.2f,%.2f,%.2f",
 			f(loc), f(loc+4), f(loc+8), cuerpo, f(cuerpo+0x140), f(cuerpo+0x144), f(cuerpo+0x148),
 			f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138),
-			m.Memoria.Leer32(cuerpo+0xD4))
+			m.Memoria.Leer32(cuerpo+0xD4), f(cuerpo+0x174), f(cuerpo+0x178), f(cuerpo+0x17C))
 	} else {
 		linea += " sin-bola"
 	}
@@ -3481,8 +3481,8 @@ func main() {
 					gravVistos++
 					gravUltimo = vector
 					f := func(b uint32) float32 { return math.Float32frombits(b) }
-					fmt.Printf("GRAVSET paso=%d cuerpo=0x%X v=%v,%v,%v,%v\n", i, cuerpo,
-						f(vector[0]), f(vector[1]), f(vector[2]), f(vector[3]))
+					fmt.Printf("GRAVSET paso=%d cuerpo=0x%X lr=0x%X v=%v,%v,%v,%v\n", i, cuerpo,
+						m.Registros.R[14], f(vector[0]), f(vector[1]), f(vector[2]), f(vector[3]))
 				}
 			}
 		}

@@ -60,7 +60,17 @@ var (
 	breakGrande        bool
 	cercaActiva        = os.Getenv("IOS_DUMP_NEAR") != ""
 	cercaBola          = os.Getenv("IOS_NEAR_BOLA") != ""
+	cercaNivel         = os.Getenv("IOS_NEAR_NIVEL") != ""
+	dbvtBola           = os.Getenv("IOS_DBVT_BOLA") != ""
+	dbvtPar            = os.Getenv("IOS_DBVT_PAR") != ""
+	dbvtParVistos      int
+	proxyPlaca         uint32
+	proxyBolaCache     uint32
+	sondaDesde         uint64
+	dbvtBolaVistos     int
+	parBolaVistos      int
 	nivelDir           uint32
+	paresTotales       uint64
 	cajaActiva         = os.Getenv("IOS_DUMP_CAJA") != ""
 	convexaActiva      = os.Getenv("IOS_DUMP_CONVEXA") != ""
 	esferaActiva       = os.Getenv("IOS_DUMP_ESFERA") != ""
@@ -401,6 +411,52 @@ type llamadaEnPaso struct {
 
 var llamadasProg []llamadaEnPaso
 
+// enNivel1 indica si la app está en level1 (_currentlevel==0x71728): las
+// sondas del par de la bola se acotan ahí para no agotar su tope en el hub.
+func enNivel1(m *maquina.Maquina) bool {
+	if nivelDir == 0 {
+		if d, hay := m.Simbolo("_currentlevel"); hay {
+			nivelDir = d
+		}
+	}
+	return nivelDir != 0 && m.Memoria.Leer32(nivelDir) == 0x71728
+}
+
+// proxyDePlaca localiza el proxy de broadphase de la placa start por su
+// posición en el nivel (34.12,-1.949,2.456): el índice del asset es estable
+// pero no se depende de él.
+func proxyDePlaca(m *maquina.Maquina) uint32 {
+	if proxyPlaca != 0 {
+		return proxyPlaca
+	}
+	if sio := m.Memoria.Leer32(0x8FE8C); sio != 0 {
+		if nivel := m.Memoria.Leer32(sio + 0x1C0); nivel != 0 {
+			n, lista := m.Memoria.Leer32(nivel+0x84), m.Memoria.Leer32(nivel+0x88)
+			f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+			for k := uint32(0); k < n; k++ {
+				o := m.Memoria.Leer32(lista + k*4)
+				if o == 0 {
+					continue
+				}
+				tr := m.Memoria.Leer32(o + 0x10C)
+				if tr == 0 {
+					continue
+				}
+				v := m.Memoria.Leer32(tr)
+				if math.Abs(float64(f(v)-34.12)) < 0.5 && math.Abs(float64(f(v+4)+1.949)) < 0.5 {
+					if fis := m.Memoria.Leer32(o + 0x110); fis != 0 {
+						if rb := m.Memoria.Leer32(fis + 0x28); rb != 0 {
+							proxyPlaca = m.Memoria.Leer32(rb + 0xBC)
+						}
+					}
+					break
+				}
+			}
+		}
+	}
+	return proxyPlaca
+}
+
 // capDesdeEnv lee un tope de salida de sonda con valor por defecto.
 func capDesdeEnv(nombre string, porDefecto int) int {
 	if v, err := strconv.Atoi(os.Getenv(nombre)); err == nil && v > 0 {
@@ -410,6 +466,9 @@ func capDesdeEnv(nombre string, porDefecto int) int {
 }
 
 func init() {
+	if s := os.Getenv("IOS_SONDA_DESDE"); s != "" {
+		sondaDesde, _ = strconv.ParseUint(s, 10, 64)
+	}
 	if s := os.Getenv("IOS_BOX2_DESDE"); s != "" {
 		// Ventana del volcado de cajas: el arranque ya consume el tope.
 		if v, err := strconv.ParseUint(s, 10, 64); err == nil {
@@ -944,7 +1003,7 @@ func guardarPNG(m *maquina.Maquina, ruta string) error {
 // replEstado imprime una línea compacta con lo que un driver externo necesita
 // para decidir el siguiente comando.
 func replEstado(m *maquina.Maquina, paso int) {
-	linea := fmt.Sprintf("REPL paso=%d", paso)
+	linea := fmt.Sprintf("REPL paso=%d pares=%d", paso, paresTotales)
 	if _, loc, cuerpo, ok := m.CuerpoBola(); ok {
 		f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
 		linea += fmt.Sprintf(" bola=%.3f,%.3f,%.3f v=%.3f,%.3f,%.3f activ=%d",
@@ -1052,11 +1111,174 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 					}
 				}
 			}
+		case "par":
+			// ¿Existe una entrada de pair cache entre el proxy de la bola y el
+			// de otro objeto del nivel? Se busca el proxy de la bola y se mira
+			// si el otro está a ±12 bytes (btBroadphasePair son 3 palabras).
+			if len(campos) > 1 {
+				sio := m.Memoria.Leer32(0x8FE8C)
+				nivel := uint32(0)
+				if sio != 0 {
+					nivel = m.Memoria.Leer32(sio + 0x1C0)
+				}
+				_, _, bola, okBola := m.CuerpoBola()
+				proxyBola := uint32(0)
+				if okBola {
+					proxyBola = m.Memoria.Leer32(bola + 0xBC)
+				}
+				proxyOtro, rbOtro := uint32(0), uint32(0)
+				if nivel != 0 {
+					n, lista := m.Memoria.Leer32(nivel+0x84), m.Memoria.Leer32(nivel+0x88)
+					indice, errIndice := strconv.ParseUint(campos[1], 10, 32)
+					for k := uint32(0); k < n && proxyOtro == 0; k++ {
+						o := m.Memoria.Leer32(lista + k*4)
+						if o == 0 {
+							continue
+						}
+						cadena := func(dir uint32) string {
+							var b []byte
+							for j := uint32(0); j < 40; j++ {
+								ch := m.Memoria.Leer8(dir + j)
+								if ch == 0 || ch < 32 || ch > 126 {
+									break
+								}
+								b = append(b, ch)
+							}
+							return string(b)
+						}
+						if errIndice == nil {
+							if k != uint32(indice) {
+								continue
+							}
+						} else if !strings.Contains(cadena(o), campos[1]) {
+							continue
+						}
+						if fis := m.Memoria.Leer32(o + 0x110); fis != 0 {
+							rbOtro = m.Memoria.Leer32(fis + 0x28)
+							if rbOtro != 0 {
+								proxyOtro = m.Memoria.Leer32(rbOtro + 0xBC)
+							}
+						}
+					}
+				}
+				fmt.Printf("PARCABEZAS bola=0x%X proxyBola=0x%X otro=0x%X proxyOtro=0x%X\n",
+					bola, proxyBola, rbOtro, proxyOtro)
+				if proxyBola != 0 && proxyOtro != 0 {
+					tam := m.Memoria.Tamano()
+					encontrados := 0
+					for dir := uint32(0); dir+4 <= tam && encontrados < 20; dir += 4 {
+						if m.Memoria.Leer32(dir) != proxyBola {
+							continue
+						}
+						for d := int64(-12); d <= 12; d += 4 {
+							q := int64(dir) + d
+							if q < 0 || q+4 > int64(tam) || m.Memoria.Leer32(uint32(q)) != proxyOtro {
+								continue
+							}
+							fmt.Printf("PARPROX bola@0x%X otro@0x%X delta=%d contexto=%08X %08X %08X %08X %08X\n",
+								dir, uint32(q), d,
+								m.Memoria.Leer32(dir-8), m.Memoria.Leer32(dir-4), m.Memoria.Leer32(dir),
+								m.Memoria.Leer32(dir+4), m.Memoria.Leer32(dir+8))
+							encontrados++
+						}
+					}
+					if encontrados == 0 {
+						fmt.Println("PARPROX sin entrada conjunta")
+					}
+				}
+			}
+		case "objeto":
+			// Localiza un objeto del nivel por nombre y publica sus punteros
+			// de física y quién referencia su proxy de broadphase.
+			if len(campos) > 1 {
+				if sio := m.Memoria.Leer32(0x8FE8C); sio != 0 {
+					if nivel := m.Memoria.Leer32(sio + 0x1C0); nivel != 0 {
+						n, lista := m.Memoria.Leer32(nivel+0x84), m.Memoria.Leer32(nivel+0x88)
+						cadena := func(dir uint32) string {
+							var b []byte
+							for k := uint32(0); k < 40; k++ {
+								ch := m.Memoria.Leer8(dir + k)
+								if ch == 0 || ch < 32 || ch > 126 {
+									break
+								}
+								b = append(b, ch)
+							}
+							return string(b)
+						}
+						indice, errIndice := strconv.ParseUint(campos[1], 10, 32)
+						for k := uint32(0); k < n; k++ {
+							o := m.Memoria.Leer32(lista + k*4)
+							if o == 0 {
+								continue
+							}
+							// El nombre del objeto SIO2 está inline al inicio
+							// (CuerpoBola lee m.leerCadena(o)); acepta también
+							// un índice numérico de la lista.
+							if errIndice == nil {
+								if k != uint32(indice) {
+									continue
+								}
+							} else if !strings.Contains(cadena(o), campos[1]) {
+								continue
+							}
+							fis := m.Memoria.Leer32(o + 0x110)
+							rb := uint32(0)
+							if fis != 0 {
+								rb = m.Memoria.Leer32(fis + 0x28)
+							}
+							proxy, forma := uint32(0), uint32(0)
+							if rb != 0 {
+								proxy = m.Memoria.Leer32(rb + 0xBC)
+								forma = m.Memoria.Leer32(rb + 0xC0)
+							}
+							fmt.Printf("OBJETO k=%d o=0x%X rb=0x%X proxy=0x%X forma=0x%X flags=0x%X activ=%d\n",
+								k, o, rb, proxy, forma, m.Memoria.Leer32(rb+0xC8), m.Memoria.Leer32(rb+0xD4))
+							if proxy != 0 {
+								var refs []uint32
+								tam := m.Memoria.Tamano()
+								for dir := uint32(0); dir+4 <= tam && len(refs) < 40; dir += 4 {
+									if m.Memoria.Leer32(dir) == proxy {
+										refs = append(refs, dir)
+									}
+								}
+								fmt.Printf("OBJETOREFS 0x%X n=%d %v\n", proxy, len(refs), refs)
+							}
+							for _, d := range []uint32{rb, proxy, forma} {
+								if d != 0 {
+									if h := m.HistoriaHeap(d); h != "" {
+										fmt.Printf("OBJETOHIST 0x%X %s\n", d, h)
+									}
+								}
+							}
+							break
+						}
+					}
+				}
+			}
 		case "mundo":
 			if sio := m.Memoria.Leer32(0x8FE8C); sio != 0 {
 				if nivel := m.Memoria.Leer32(sio + 0x1C0); nivel != 0 && len(campos) > 1 {
-					k, _ := strconv.ParseUint(campos[1], 10, 32)
-					volcarMundo(m, m.Memoria.Leer32(nivel+0x84), m.Memoria.Leer32(nivel+0x88), uint32(k))
+					n, lista := m.Memoria.Leer32(nivel+0x84), m.Memoria.Leer32(nivel+0x88)
+					if k, err := strconv.ParseUint(campos[1], 10, 32); err == nil {
+						volcarMundo(m, n, lista, uint32(k))
+					} else {
+						// Por nombre: busca el objeto cuyo nombre contenga el
+						// texto (p. ej. `mundo start`).
+						encontrados := 0
+						for k := uint32(0); k < n && encontrados < 4; k++ {
+							o := m.Memoria.Leer32(lista + k*4)
+							if o == 0 {
+								continue
+							}
+							if strings.Contains(m.TextoHLE(o), campos[1]) {
+								volcarMundo(m, n, lista, k)
+								encontrados++
+							}
+						}
+						if encontrados == 0 {
+							fmt.Printf("REPL mundo sin objeto %q\n", campos[1])
+						}
+					}
 				}
 			}
 		case "pares":
@@ -1137,6 +1359,9 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 						}
 						fmt.Println()
 					}
+					if h := m.HistoriaHeap(base); h != "" {
+						fmt.Printf("HISTORIA 0x%X %s\n", base, h)
+					}
 				}
 			}
 		case "refs":
@@ -1154,6 +1379,28 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 						}
 					}
 					fmt.Printf("REFS 0x%X n=%d %v\n", objetivo, len(refs), refs)
+				}
+			}
+		case "busca":
+			// Lista símbolos del binario que contienen el texto: localiza las
+			// funciones de una estructura (broadphase, pair cache, solver).
+			if len(campos) > 1 {
+				var claves []string
+				for n := range m.Imagen.Simbolos {
+					if strings.Contains(n, campos[1]) {
+						claves = append(claves, n)
+					}
+				}
+				sort.Strings(claves)
+				for k, n := range claves {
+					if k >= 40 {
+						fmt.Printf("BUSCA ... (%d más)\n", len(claves)-40)
+						break
+					}
+					fmt.Printf("BUSCA %s = 0x%X\n", n, m.Imagen.Simbolos[n])
+				}
+				if len(claves) == 0 {
+					fmt.Printf("BUSCA sin símbolos con %q\n", campos[1])
 				}
 			}
 		case "simbolo":
@@ -2642,22 +2889,23 @@ func main() {
 				}
 			}
 		}
+		if pc == 0x12B14 {
+			paresTotales++
+		}
 		if cercaActiva && pc == 0x12B14 && paresVistos < nearCap {
 			par := m.Registros.R[0]
 			p0 := m.Memoria.Leer32(par)
 			p1 := m.Memoria.Leer32(par + 4)
 			mostrar := true
-			if cercaBola {
-				// Solo los pares que implican a la bola EN level1: el censo
-				// general del hub agotaba el tope antes de entrar.
-				_, _, bola, ok := m.CuerpoBola()
-				if nivelDir == 0 {
-					if d, hay := m.Simbolo("_currentlevel"); hay {
-						nivelDir = d
-					}
+			if cercaBola || cercaNivel {
+				// Solo pares de level1: el censo general del hub agotaba el
+				// tope antes de entrar. Con cercaBola además se exige que uno
+				// de los proxies sea el de la bola.
+				mostrar = enNivel1(m)
+				if mostrar && cercaBola {
+					_, _, bola, ok := m.CuerpoBola()
+					mostrar = ok && (m.Memoria.Leer32(p0) == bola || m.Memoria.Leer32(p1) == bola)
 				}
-				enNivel := nivelDir != 0 && m.Memoria.Leer32(nivelDir) == 0x71728
-				mostrar = ok && enNivel && (m.Memoria.Leer32(p0) == bola || m.Memoria.Leer32(p1) == bola)
 			}
 			if mostrar {
 				paresVistos++
@@ -2711,6 +2959,57 @@ func main() {
 				fmt.Printf("BOX2R R1=%v,%v,%v %v,%v,%v %v,%v,%v R2=%v,%v,%v %v,%v,%v %v,%v,%v\n",
 					f(r1), f(r1+4), f(r1+8), f(r1+0x10), f(r1+0x14), f(r1+0x18), f(r1+0x20), f(r1+0x24), f(r1+0x28),
 					f(r2), f(r2+4), f(r2+8), f(r2+0x10), f(r2+0x14), f(r2+0x18), f(r2+0x20), f(r2+0x24), f(r2+0x28))
+			}
+		}
+		if dbvtPar && pc == 0x1EE44 && dbvtParVistos < 60 && uint64(i) >= sondaDesde && enNivel1(m) {
+			// btDbvtTreeCollider::Process(this, n0, n1): solo se llama si los
+			// volúmenes del árbol se intersectan; data del proxy está en +0x24.
+			// Los proxies se cachean: no cambian dentro del nivel y recalcularlos
+			// por par (CuerpoBola escanea la lista del nivel) hacía la corrida
+			// inacabable cuando el par nunca coincidía.
+			if proxyBolaCache == 0 {
+				if _, _, bola, ok := m.CuerpoBola(); ok {
+					proxyBolaCache = m.Memoria.Leer32(bola + 0xBC)
+				}
+			}
+			if proxyPlaca == 0 {
+				proxyPlaca = proxyDePlaca(m)
+			}
+			d0, d1 := m.Memoria.Leer32(m.Registros.R[1]+0x24), m.Memoria.Leer32(m.Registros.R[2]+0x24)
+			{
+				pb, pp := proxyBolaCache, proxyPlaca
+				if pp != 0 && ((d0 == pb && d1 == pp) || (d0 == pp && d1 == pb)) {
+					dbvtParVistos++
+					f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+					n0, n1 := m.Registros.R[1], m.Registros.R[2]
+					fmt.Printf("DBVT-PAR paso=%d n0=0x%X d0=0x%X vol0=%v,%v,%v..%v,%v,%v n1=0x%X d1=0x%X vol1=%v,%v,%v..%v,%v,%v\n",
+						i, n0, d0, f(n0), f(n0+4), f(n0+8), f(n0+0x10), f(n0+0x14), f(n0+0x18),
+						n1, d1, f(n1), f(n1+4), f(n1+8), f(n1+0x10), f(n1+0x14), f(n1+0x18))
+				}
+			}
+		}
+		if dbvtBola && pc == 0x1E898 && dbvtBolaVistos < 12 && enNivel1(m) {
+			// btDbvtBroadphase::setAabb(this, proxy, min, max, dispatcher):
+			// ¿recibe la bola su AABB y con qué valores?
+			if _, _, bola, ok := m.CuerpoBola(); ok && m.Registros.R[1] == m.Memoria.Leer32(bola+0xBC) {
+				dbvtBolaVistos++
+				f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+				fmt.Printf("DBVT-SETAABB paso=%d proxy=0x%X min=%v,%v,%v max=%v,%v,%v\n",
+					i, m.Registros.R[1], f(m.Registros.R[2]), f(m.Registros.R[2]+4), f(m.Registros.R[2]+8),
+					f(m.Registros.R[3]), f(m.Registros.R[3]+4), f(m.Registros.R[3]+8))
+			}
+		}
+		if dbvtBola && pc == 0x2B510 && parBolaVistos < 200 && uint64(i) >= sondaDesde && (enNivel1(m) || sondaDesde > 0) {
+			// btHashedOverlappingPairCache::internalAddPair(this, proxy0, proxy1):
+			// ¿se llega a crear el par de la bola con alguien?
+			p0, p1 := m.Registros.R[1], m.Registros.R[2]
+			if _, _, bola, ok := m.CuerpoBola(); ok {
+				pb := m.Memoria.Leer32(bola + 0xBC)
+				if p0 == pb || p1 == pb {
+					parBolaVistos++
+					fmt.Printf("PAIRADD paso=%d p0=0x%X b0=0x%X p1=0x%X b1=0x%X\n", i,
+						p0, m.Memoria.Leer32(p0), p1, m.Memoria.Leer32(p1))
+				}
 			}
 		}
 		if signoActivo && signoVistos < 200 {

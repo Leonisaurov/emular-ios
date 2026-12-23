@@ -87,6 +87,7 @@ var (
 	agravDumpActivo    = os.Getenv("IOS_AGRAV_DUMP") != ""
 	worldDumpActivo    = os.Getenv("IOS_WORLD_DUMP") != ""
 	cuerposMundo       map[uint32]bool
+	toqueDumpActivo    = os.Getenv("IOS_TOQUE_DUMP") != ""
 	box2Activo         = os.Getenv("IOS_DUMP_BOX2") != ""
 	box2Bola           = os.Getenv("IOS_BOX2_BOLA") != ""
 	box2Desde          uint64
@@ -150,6 +151,8 @@ var (
 	hookVelDesde       = 27400000
 	hookVelHasta       = 27510000
 	hookBolaOff        uint32
+	padBegan           bool
+	padX, padY         float32
 	hookVelObjetivo    uint32
 	hookVelArmado      bool
 	hookVelHecho       bool
@@ -1504,6 +1507,29 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 			} else {
 				fmt.Println("FILTRO sin símbolo _pvars")
 			}
+		case "pad":
+			// Joystick táctil del juego (modo thumb pad): primer toque con
+			// touchesBegan y los siguientes con touchesMoved, para control en
+			// lazo cerrado desde el driver. `padfin` suelta el dedo.
+			if len(campos) >= 3 {
+				var x, y float32
+				if _, err := fmt.Sscanf(campos[1]+" "+campos[2], "%f %f", &x, &y); err == nil {
+					padX, padY = x, y
+					if padBegan {
+						_ = m.EnviarToqueMovimiento(x, y)
+					} else {
+						_ = m.EnviarToqueInicio(x, y)
+						padBegan = true
+					}
+					fmt.Printf("REPL pad=%v,%v\n", x, y)
+				}
+			}
+		case "padfin":
+			if padBegan {
+				_ = m.EnviarToque(padX, padY)
+				padBegan = false
+			}
+			fmt.Println("REPL padfin")
 		case "mem":
 			// Volcado puntual de memoria: lee estructuras del HLE (widgets,
 			// singleton del acelerómetro) sin programar una ventana entera.
@@ -3558,6 +3584,14 @@ func main() {
 					math.Float32frombits(m.Memoria.Leer32(pt+0x60)),
 					math.Float32frombits(m.Memoria.Leer32(pt+0x64)))
 			}
+		}
+		if toqueDumpActivo && pc == 0x60E0 {
+			// touchesBegan/Moved de EAGLView: acaba de cargar r3 = punto de
+			// toque ([[pvars+0x6C]]+0x1B8 → +8). Muestra qué coordenada
+			// guardó la app del toque que le entregó el HLE.
+			f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+			r3 := m.Registros.R[3]
+			fmt.Printf("TODUMP paso=%d punto=0x%X x=%v y=%v\n", i, r3, f(r3), f(r3+4))
 		}
 		if worldDumpActivo && pc == 0x20322 && len(cuerposMundo) < 200 {
 			// btDiscreteDynamicsWorld::applyGravity recorre el array de

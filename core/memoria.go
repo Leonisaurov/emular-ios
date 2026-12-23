@@ -60,6 +60,24 @@ func (m *MemoriaPlana) Reiniciar(diag Diagnostico) {
 	m.AlEscribir, m.AlLeer, m.AlRango = nil, nil, nil
 }
 
+// Datos devuelve la vista directa de todo el arreglo, sin pasar por los hooks
+// de instrumentación: es la vía de captura de snapshots (copiar el estado no
+// es una lectura de la CPU emulada). El llamador no debe retenerla más allá
+// de una copia.
+func (m *MemoriaPlana) Datos() []byte {
+	return m.datos
+}
+
+// Restaurar reemplaza el contenido con una copia de datos, que debe tener el
+// mismo tamaño que la memoria. No toca los hooks de instrumentación.
+func (m *MemoriaPlana) Restaurar(datos []byte) error {
+	if len(datos) != len(m.datos) {
+		return fmt.Errorf("memoria: restaurar %d bytes sobre %d", len(datos), len(m.datos))
+	}
+	copy(m.datos, datos)
+	return nil
+}
+
 func (m *MemoriaPlana) fueraDeRango(dir uint32, ancho uint32) bool {
 	return dir > uint32(len(m.datos)) || ancho > uint32(len(m.datos))-dir
 }

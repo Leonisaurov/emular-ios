@@ -47,3 +47,35 @@ Investigación con tres subagentes: (1) capturas y controles del juego, (2) ruta
 ## 5. Estado
 
 La corrección de la ABI double y de `registerDefaults` está aplicada con tests; los tres estados y el PNG canónico (`42038`) se mantienen por defecto. Con todos los flags de fidelidad, la nueva ABI lleva a un error más adelante (`sio2StringCmp` en 0x3A5DC, ~18 M pasos): queda documentado como siguiente frente.
+
+## 6. Regulador de velocidad: reconstrucción parcial (2026-12-23)
+
+Desensamblado Thumb-2 de `0x6C180–0x6C560` con
+`go run ./cmd/des web/ipa-ref/mm3freeipad.ipa 0x6C180 0x6C560 4 thumb`
+(los literales se anotan por símbolo). Lo establecido con evidencia:
+
+- **Calibración → ganancia**: `_calibmode` selecciona `_vel_offset` (0xAFF80):
+  8→0,75 · 9→0,77 · 10→0,78 · 11→0,67 · 12→0,61 (`0x6C180–0x6C1CC`).
+  En `start`, `_calibmode=8` y `_vel_offset=0,75`, como imprime el REPL.
+- **Entrada**: el vector filtrado del acelerómetro llega por
+  `_pvars+0x6C → … → window+0x1B8+0x14` (`0x6C224–0x6C236`). `_use_thumb_pad`
+  (0x8FF10) conmuta a la ruta del pad táctil (`0x6C496+`).
+- **Sensibilidad**: el vector se normaliza por el mayor de |x|,|y|
+  (`vabs`/`vcmpe`/`vdiv`, `0x6C19E–0x6C210`) y una curva por tramos usa las
+  constantes del pool `0x6C3A4–0x6C426` (0,14; 0,24; 0,37; 0,48; 0,58; 0,68;
+  0,77; 0,78; 0,67; 0,61).
+- **Salida**: la rama por `_calibmode` escribe `regulated_turn_accel`
+  (0x911AC) y `regulated_vel_accel` (0x911B0) con combinaciones afines de la
+  componente filtrada y `_vel_offset` (casos 8–12, `0x6C282–0x6C3A2`).
+- **Saturación**: `regulated_vel_accel` se acota a una banda estrecha
+  (`0x6C466–0x6C494`): por encima de C1 queda 0,55 (`0x3F0CCCCD`) y por debajo
+  de C2 queda −0,65 (`0xBF266666`). `regulated_turn_accel` se acota con 0,35
+  (`0x3EB33333`, `0x6C540–0x6C55A`).
+- **Consumo**: `_throttle` (0x90170) se llena con `regulated_vel_accel`
+  truncado (y doblado si es positivo) en `0x6C51E–0x6C53C`; `_speed` sigue a
+  |v| truncado. La escritura final de velocidad al cuerpo rígido pasa por
+  `0x9648..0x9698` con `bl 0x9F8EC` (§4).
+
+Huecos declarados: valores exactos de los dobles C1/C2 del pool, mapeo
+completo de cada constante de la curva y punto exacto en que la velocidad
+regulada se escribe en el `btRigidBody`.

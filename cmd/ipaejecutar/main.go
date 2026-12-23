@@ -96,6 +96,7 @@ var (
 	nearCap            = capDesdeEnv("IOS_NEAR_CAP", 600)
 	box2Pila           = os.Getenv("IOS_DUMP_BOX2PILA") != ""
 	traceStepSim       = os.Getenv("IOS_TRACE_STEP") != ""
+	pasosStepSimMax    = capDesdeEnv("IOS_TRACE_STEP_MAX", 40)
 	pasosStepSimVistos int
 	watchDinamica             = os.Getenv("IOS_WATCH_DINAMICA") != ""
 	watchDinamicaOff   uint32 = 0x1E4
@@ -123,6 +124,7 @@ var (
 	hookVel            = os.Getenv("IOS_HOOK_VEL") != ""
 	amortActivo        = os.Getenv("IOS_DUMP_AMORT") != ""
 	amortVistos        int
+	amortVistosFRM     int
 	objetoActivo              = os.Getenv("IOS_DUMP_OBJ") != ""
 	objetoDir          uint32 = 0x65DB4
 	objetoProy                = os.Getenv("IOS_DUMP_OBJPROY") != ""
@@ -1055,11 +1057,13 @@ func replEstado(m *maquina.Maquina, paso int) {
 	linea := fmt.Sprintf("REPL paso=%d pares=%d", paso, paresTotales)
 	if _, loc, cuerpo, ok := m.CuerpoBola(); ok {
 		f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
-		// La velocidad lineal real del btRigidBody está en +0x140..+0x148
-		// (update_physics la lee ahí); +0x130.. es el vector interpolado.
+		// La velocidad lineal del btRigidBody está en +0x130..+0x138 y la
+		// angular en +0x140..+0x148 (orden de btRigidBody, verificado en
+		// setupRigidBody y con los datos: +0x130 sigue la trayectoria y
+		// alcanza 100+ u/s; +0x140 es perpendicular y pequeña al rodar).
 		linea += fmt.Sprintf(" bola=%.3f,%.3f,%.3f rb=0x%X v=%.3f,%.3f,%.3f w=%.3f,%.3f,%.3f activ=%d grav=%.2f,%.2f,%.2f invm=%.4f",
-			f(loc), f(loc+4), f(loc+8), cuerpo, f(cuerpo+0x140), f(cuerpo+0x144), f(cuerpo+0x148),
-			f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138),
+			f(loc), f(loc+4), f(loc+8), cuerpo, f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138),
+			f(cuerpo+0x140), f(cuerpo+0x144), f(cuerpo+0x148),
 			m.Memoria.Leer32(cuerpo+0xD4), f(cuerpo+0x174), f(cuerpo+0x178), f(cuerpo+0x17C),
 			f(cuerpo+0x150))
 	} else {
@@ -2946,7 +2950,7 @@ func main() {
 			linea := fmt.Sprintf("SONDA paso=%d", i)
 			if _, loc, cuerpo, ok := m.CuerpoBola(); ok {
 				f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
-				linea += fmt.Sprintf(" bola=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f v140=%.3f,%.3f,%.3f act=%d",
+				linea += fmt.Sprintf(" bola=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f w=%.3f,%.3f,%.3f act=%d",
 					f(loc), f(loc+4), f(loc+8),
 					f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138),
 					f(cuerpo+0x140), f(cuerpo+0x144), f(cuerpo+0x148),
@@ -3378,8 +3382,8 @@ func main() {
 				watchVFVal = nuevo
 			}
 		}
-		if amortActivo && pc == 0x6EE94 && amortVistos < 24 {
-			amortVistos++
+		if amortActivo && pc == 0x6EE94 && amortVistosFRM < 24 {
+			amortVistosFRM++
 			f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
 			sio2 := m.Memoria.Leer32(0x8FE8C)
 			ventana := uint32(0)
@@ -3419,7 +3423,7 @@ func main() {
 		}
 		if hookVel && !hookVelArmado && !hookVelHecho && i >= hookVelDesde {
 			if _, _, cuerpo, ok := m.CuerpoBola(); ok {
-				hookVelObjetivo = cuerpo + 0x140 // velocidad lineal de btRigidBody
+				hookVelObjetivo = cuerpo + 0x130 // velocidad lineal de btRigidBody
 				hookVelArmado = true
 				fmt.Printf("VELARM paso=%d cuerpo=0x%X\n", i, cuerpo)
 			}
@@ -3551,7 +3555,7 @@ func main() {
 				}
 			}
 		}
-		if traceStepSim && pc == 0x20580 && pasosStepSimVistos < 40 && uint64(i) >= pasoDesde {
+		if traceStepSim && pc == 0x20580 && pasosStepSimVistos < pasosStepSimMax && uint64(i) >= pasoDesde {
 			// stepSimulation(dt, maxSubSteps, fixedTimeStep): argumentos reales
 			// con los que la app integra la física.
 			pasosStepSimVistos++

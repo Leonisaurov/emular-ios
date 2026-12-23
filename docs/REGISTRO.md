@@ -23439,3 +23439,12 @@
 - Salida: `ok nucleo/cpu` (86 casos) y `ok` en core/cpu/loader/maquina/platform/recompilador.
 - Commit: 35a4f332.
 - Estado: HECHO. Siguiente: traza del regulador desde 0x6C124 (corriendo) para reconstruir la fórmula de velocidad.
+
+### 2026-12-23 23:55 — VFP: bits D/N/M corregidos en NEON y registros s impares
+- Objetivo: cerrar el frente de aliasing S/D y registros altos que pedía la validación diferencial.
+- Hecho: la suite dorada contra qemu se amplió a d16-d20 y a registros s impares; confirmó (1) VADD/VSUB/VMUL.F32 NEON direccionaban d16-d31 como d0-d15, (2) VLDR/VSTR/VDIV/VCVT/VCMP/VMOV de simple ignoraban el bit D (s impar → s par). Corregidas las máscaras (que incluían los bits D/N/M) y los campos de registro en cpu/vfp.go. Añadido test de VLDR/VSTR s impar con memoria y de VCVT.S32 (entero indefinido ARMv7).
+- Diferencia conocida con qemu (documentada, no corregida): VCVT.S32 satura en qemu (0x7FFFFFFF/0/…) mientras ARMv7 devuelve el entero indefinido 0x80000000 (FPToFixed); se mantiene la semántica ARMv7.
+- Comando: `python3 gen_vfp_qemu.py cpu/vfp_qemu_golden_test.go`; `env IOS_VFP_DOUBLE=1 go test ./cpu -run TestVFP -count=1`; `go test -p 1 ./...`.
+- Salida: `generados 130 casos` → `ok nucleo/cpu` (122 casos qemu + propios); `ok` en core/cpu/loader/maquina/platform/recompilador.
+- Commit: 99702d16.
+- Estado: HECHO. Siguiente: traza del regulador con inclinación efectiva (trace_reg3, corriendo).

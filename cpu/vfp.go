@@ -610,7 +610,10 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// mitad (T=arriba), bit 16 la dirección (op=1: a media), bit 8 el tamaño
 	// de la otra punta (sz=1: doble). Capstone: 0xEEB30BC0 vcvtt.f16.f64,
 	// 0xEEB20BC0 vcvtt.f64.f16, 0xEEF37A64 vcvtb.f16.f32 s15,s9.
-	if palabra&0x0FB20A40 == 0x0EB20A40 {
+	// La máscara no fija todos los bits del campo de coprocesador: se exige
+	// que sea 1010 o 1011 (VFP simple/doble); p15 (sistema) es ARM válido en
+	// el mismo espacio y no debe capturarse.
+	if palabra&0x0FB20A40 == 0x0EB20A40 && ((palabra>>8)&0xF == 0xA || (palabra>>8)&0xF == 0xB) {
 		doble := palabra&(1<<8) != 0
 		aMedia := palabra&(1<<16) != 0
 		arriba := palabra&(1<<7) != 0

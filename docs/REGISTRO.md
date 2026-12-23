@@ -23679,3 +23679,14 @@
 - Comando: `git bisect run` en un worktree; `./scripts/wasm-fresco-check.sh`; `node scripts/cdp-web-check.mjs`; `tcr … go test -p 1 ./...`
 - Salida: artefacto nuevo `sha256 2d64a161c1326fb28286e40f35e91b530d77da8d0e2dee5d8db33807c359cd0e`; `"version": "20451 px · trama 567405AB997D13CF"`, `"estado": {"pixeles": 20451, "trama": "567405AB997D13CF", "pasos": 13080362}`, `"ok": true`; gate fresco `OK: wasm fresco reproducible (sha256 2d64a161…) con trama canónica 567405AB997D13CF`; suite `ok nucleo/cpu 0.090s`, `ok nucleo/maquina 3.709s`, `ok nucleo/recompilador 3.500s`.
 - Estado: HECHO. El artefacto canónico se sustituye por el fresco validado; `cdp-check` verde (`ok:true`, `errores:[]`, `solape:false`, `medidasValidas:true`).
+
+### 2026-12-23 21:55 — Banco de exclusión del decodificador: ARM ordinario no puede ser capturado por VFP/NEON
+- Objetivo: prevenir regresiones de la clase W1 (una máscara VFP/NEON que captura instrucciones ARM ordinarias) sin reescribir el intérprete.
+- Hecho:
+  - Propiedad general comprobada sobre 2M de palabras aleatorias: si el decodificador reclama una palabra como VFP, o está en el espacio de coprocesador VFP (bits[11:8] = 9 media, A simple, B doble) o está en el espacio incondicional (cond=1111, NEON).
+  - Corpus explícito de exclusión con ARM ordinario (ADD/SUB con SP, push/pop, BX/BL, LDR/STR/LDRH, MOV/MRS/MSR, MUL/MLA, condicionales, indefinida), incluido el caso W1 `sub sp, sp, #imm` (0xE24DDD0B), y corpus positivo de VFP/NEON real.
+  - Colisión real encontrada y corregida: la rama VCVTB/VCVTT (máscara 0x0FB20A40) no fijaba todo el campo de coprocesador y capturaba p15 del espacio de sistema (p. ej. 0x2EFFDF5F, CP15 condicional). Ahora exige coprocesador 1010/1011 (VFP simple/doble).
+  - El mismo barrido descartó una falsa alarma: 0x8D407968 (p9) es VLDR.16 legítima; p9 es el espacio de media precisión que el decodificador ya modela.
+- Comando: `tcr -c 2 -H 512M -m 2G -s 1G -r 256M go test ./cpu -count=1`
+- Salida: `ok nucleo/cpu 0.696s` (incluye el banco qemu y las nuevas exclusiones).
+- Estado: HECHO. Frente acotado: no se auditaron todas las máscaras del decodificador, solo las ampliadas en las correcciones recientes y la propiedad general.

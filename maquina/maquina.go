@@ -180,24 +180,21 @@ var flagAFF94 = os.Getenv("IOS_FLAG_AFF94") == "1"
 
 var timerBxlr = os.Getenv("IOS_TIMER_BXLR") == "1"
 
-var ultimoTimerBxlr uint64
-
-// ultimoAcelerometro marca el último paso en que se entregó el acelerómetro.
-var ultimoAcelerometro uint64
-
 // acelHLE entrega el callback del acelerómetro durante la partida. Está
 // desactivado por defecto: al inyectarlo, la app recibe el valor y lo filtra,
 // pero el estado del juego se corrompe (la transformación de la bola salta a
 // un valor basura y su cuerpo queda con 184 de velocidad). Se activa con
 // IOS_ACEL_HLE=1 para seguir depurándolo sin romper el cuadro canónico.
+//
+// Los contadores de última entrega (ultimoAcelerometro, ultimoTimerBxlr,
+// ultimoTimerFisica) son estado emulado y viven en Maquina: un snapshot debe
+// restaurarlos o la entrega ocurriría en pasos distintos tras restaurar.
 var acelHLE = os.Getenv("IOS_ACEL_HLE") == "1"
 
 // timerFisica entrega el acelerómetro anidado justo después del prólogo de
 // sio2PhysicRender (0x36D38): el marco C++ ya está completo y la continuación
 // no repite la función. Evita interrumpir el bucle de sio2ResourceGet.
 var timerFisica = os.Getenv("IOS_TIMER_FISICA") == "1"
-
-var ultimoTimerFisica uint64
 
 // timerSafe mantiene el callback anidado (necesario para integrar) pero
 // lo difiere mientras el PC esté dentro de sio2ResourceGet, donde un marco
@@ -319,29 +316,34 @@ type Maquina struct {
 		cpsr       uint32
 		thumb      bool
 	}
-	pilaEvento    uint32              // región de pila propia para el evento
-	pilaMarcos    []marcoEvento       // marcos de eventos anidados (acelerómetro)
-	llamada       *marcoLlamada       // llamada nativa síncrona en curso
-	ultimoImpulso uint64              // paso del último impulso entregado por el sensor
-	toqueActivo   bool                // hay un toque inyectado en curso
-	heap          uint32              // límite superior del asignador del heap simulado
-	heapMapa      []bloqueHeap        // bloques vivos y huecos del heap simulado
-	heapModoBump  bool                // último modo del asignador observado
-	heapModoVisto bool                // ya se observó un modo (para detectar cambios)
-	heapCambios   int                 // cambios de modo avisados
-	heapPolitica  string              // política de reutilización del mapa
-	heapListas    map[uint32][]uint32 // clases -> bloques libres (LIFO)
-	heapPorDir    map[uint32]int      // dirección -> índice vivo en heapMapa
-	ganchos       []ganchoHLE         // funciones de la app resueltas en nativo
-	arenaTexturas uint32              // siguiente hueco de la arena de píxeles decodificados
-	bolaObjeto    uint32              // objeto de la bola localizado en el nivel
-	bolaLoc       uint32              // vector loc de su transform
-	bolaCuerpo    uint32              // cuerpo rígido de Bullet de la bola
-	GanchosJpeg   int                 // decodificaciones JPEG resueltas en nativo
-	GanchosFallo  int                 // veces que el nativo declinó y se emuló
-	heapBloques   []BloqueHeap        // solo bloques vivos (E6); se retiran al liberar
-	heapIndice    map[uint32]int      // Dir -> posición en heapBloques, borrado O(1) (E6)
-	heapRotos     []BloqueHeap        // copias históricas de bloques con canario roto
+	pilaEvento    uint32        // región de pila propia para el evento
+	pilaMarcos    []marcoEvento // marcos de eventos anidados (acelerómetro)
+	llamada       *marcoLlamada // llamada nativa síncrona en curso
+	ultimoImpulso uint64        // paso del último impulso entregado por el sensor
+	// Contadores de última entrega del acelerómetro y temporizadores HLE:
+	// estado emulado que un snapshot restaura (ver acelHLE).
+	ultimoAcelerometro uint64
+	ultimoTimerBxlr    uint64
+	ultimoTimerFisica  uint64
+	toqueActivo        bool                // hay un toque inyectado en curso
+	heap               uint32              // límite superior del asignador del heap simulado
+	heapMapa           []bloqueHeap        // bloques vivos y huecos del heap simulado
+	heapModoBump       bool                // último modo del asignador observado
+	heapModoVisto      bool                // ya se observó un modo (para detectar cambios)
+	heapCambios        int                 // cambios de modo avisados
+	heapPolitica       string              // política de reutilización del mapa
+	heapListas         map[uint32][]uint32 // clases -> bloques libres (LIFO)
+	heapPorDir         map[uint32]int      // dirección -> índice vivo en heapMapa
+	ganchos            []ganchoHLE         // funciones de la app resueltas en nativo
+	arenaTexturas      uint32              // siguiente hueco de la arena de píxeles decodificados
+	bolaObjeto         uint32              // objeto de la bola localizado en el nivel
+	bolaLoc            uint32              // vector loc de su transform
+	bolaCuerpo         uint32              // cuerpo rígido de Bullet de la bola
+	GanchosJpeg        int                 // decodificaciones JPEG resueltas en nativo
+	GanchosFallo       int                 // veces que el nativo declinó y se emuló
+	heapBloques        []BloqueHeap        // solo bloques vivos (E6); se retiran al liberar
+	heapIndice         map[uint32]int      // Dir -> posición en heapBloques, borrado O(1) (E6)
+	heapRotos          []BloqueHeap        // copias históricas de bloques con canario roto
 	// Vigilante de reutilización (IOS_HEAP_VIGILA): estado solo de diagnóstico
 	// que no altera el asignador. Ver heap_vigila.go.
 	vigilaActivo       bool
@@ -755,6 +757,7 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.arenaTexturas = 0
 	m.bolaObjeto, m.bolaLoc, m.bolaCuerpo = 0, 0, 0
 	m.ultimoImpulso = 0
+	m.ultimoAcelerometro, m.ultimoTimerBxlr, m.ultimoTimerFisica = 0, 0, 0
 	m.tocoPendiente = false
 	// B131: la cola de toques de la vida anterior no sobrevive
 	// al reinicio — el HLE vuelve a cero (arriba) y entregar
@@ -1218,12 +1221,12 @@ func (m *Maquina) Paso() error {
 	// DespacharEventoUI sólo corre cuando el bucle de la app vuelve al punto
 	// de salida, y durante la partida eso ocurre muy pocas veces.
 	if acelHLE && !m.EventoActivo && m.llamada == nil && m.HLE.UIActiva &&
-		m.HLE.Temporizador != "" && m.Pasos > ultimoAcelerometro+pasoEvento &&
-		m.Pasos > ultimoAcelerometro+10000 {
+		m.HLE.Temporizador != "" && m.Pasos > m.ultimoAcelerometro+pasoEvento &&
+		m.Pasos > m.ultimoAcelerometro+10000 {
 		// Se entrega en la entrada de sio2PhysicRender, el límite de cuadro
 		// que el motor ya considera seguro: inyectarlo a mitad de un paso de
 		// física corrompía el estado (la bola saltaba a una posición basura).
-		ultimoAcelerometro = m.Pasos
+		m.ultimoAcelerometro = m.Pasos
 		m.DespacharEventoTemporizador()
 	}
 	// El temporizador HLE entrega el callback de acelerómetro en un límite
@@ -1232,14 +1235,14 @@ func (m *Maquina) Paso() error {
 		// Dentro de sio2ResourceGet no se entrega: se difiere al próximo
 		// límite de paso fuera de esa función.
 	} else if timerBxlr && acelAnidado && m.EventoActivo && m.HLE.Temporizador != "" &&
-		m.Pasos > ultimoTimerBxlr+pasoEvento {
+		m.Pasos > m.ultimoTimerBxlr+pasoEvento {
 		// bx lr: el epílogo del llamador ya desmontó su marco, así que no
 		// hay registros locales vivos que un evento anidado pueda pisar.
 		pc := pcAntes &^ 1
 		if pc+4 <= m.Memoria.Tamano() {
 			palabra := m.Memoria.Leer32(pc)
 			if palabra == 0xE12FFF1E || (thumbAntes && palabra&0xFFFF == 0x4770) {
-				ultimoTimerBxlr = m.Pasos
+				m.ultimoTimerBxlr = m.Pasos
 				m.DespacharEventoTemporizador()
 			}
 		}
@@ -1248,8 +1251,8 @@ func (m *Maquina) Paso() error {
 		// sio2PhysicRender (0x36D38, marco C++ ya montado), limitado a una
 		// vez cada 10k pasos para no repetir la función ni agotar eventos.
 		if timerFisica && m.EventoActivo {
-			if m.Registros.R[15] == 0x36D38 && m.Pasos > ultimoTimerFisica+10000 {
-				ultimoTimerFisica = m.Pasos
+			if m.Registros.R[15] == 0x36D38 && m.Pasos > m.ultimoTimerFisica+10000 {
+				m.ultimoTimerFisica = m.Pasos
 				m.DespacharEventoTemporizador()
 			}
 		} else if m.Pasos%pasoEvento == 0 {

@@ -743,11 +743,12 @@ func TestEventoTemporizadorPreservaMarco(t *testing.T) {
 // Paso; ActivarAcelerometroHLE (el equivalente a IOS_ACEL_HLE=1 del arnés
 // nativo) debe hacer que Ejecutar entregue la muestra al delegado.
 func TestAcelerometroHLEEntregaEnPaso(t *testing.T) {
-	acelAntes, ultAntes := acelHLE, ultimoAcelerometro
-	defer func() { acelHLE, ultimoAcelerometro = acelAntes, ultAntes }()
-	acelHLE, ultimoAcelerometro = false, 0
+	acelAntes := acelHLE
+	defer func() { acelHLE = acelAntes }()
+	acelHLE = false
 
 	m := Nueva(0x20000)
+	m.ultimoAcelerometro = 0
 	m.Imagen = &loader.Imagen{Entrada: 0x1000}
 	m.HLE.UIActiva = true
 	m.HLE.Delegate = "templateAppDelegate"
@@ -778,12 +779,13 @@ func TestAcelerometroHLEEntregaEnPaso(t *testing.T) {
 // esto, activar para iPad dejaba los callbacks activos para el build
 // siguiente, contra la intención de la activación selectiva).
 func TestAcelerometroSigueAlBuildCargado(t *testing.T) {
-	acelAntes, ultAntes := acelHLE, ultimoAcelerometro
-	defer func() { acelHLE, ultimoAcelerometro = acelAntes, ultAntes }()
-	acelHLE, ultimoAcelerometro = false, 0
+	acelAntes := acelHLE
+	defer func() { acelHLE = acelAntes }()
+	acelHLE = false
 
 	preparar := func() *Maquina {
 		m := Nueva(0x100000)
+		m.ultimoAcelerometro = 0
 		m.Imagen = &loader.Imagen{Entrada: 0x1000}
 		m.HLE.UIActiva = true
 		m.HLE.Delegate = "templateAppDelegate"
@@ -811,8 +813,8 @@ func TestAcelerometroSigueAlBuildCargado(t *testing.T) {
 	}
 
 	// Misma sesión: ahora se carga un build no-iPad (sin firmas).
-	ultimoAcelerometro = 0
 	mOtro := preparar()
+	mOtro.ultimoAcelerometro = 0
 	mOtro.AplicarAcelerometroPorBuild()
 	if acelHLE {
 		t.Fatal("tras cargar un build no-iPad, el acelerómetro debe quedar inactivo")
@@ -831,12 +833,13 @@ func TestAcelerometroSigueAlBuildCargado(t *testing.T) {
 // (no compilable en nativo); aquí se ejercita la misma secuencia a nivel
 // de máquina, con el estado global de sesión compartido.
 func TestAcelerometroTrasCargaNoIPad(t *testing.T) {
-	acelAntes, ultAntes := acelHLE, ultimoAcelerometro
-	defer func() { acelHLE, ultimoAcelerometro = acelAntes, ultAntes }()
-	acelHLE, ultimoAcelerometro = false, 0
+	acelAntes := acelHLE
+	defer func() { acelHLE = acelAntes }()
+	acelHLE = false
 
 	preparar := func() *Maquina {
 		m := Nueva(0x100000)
+		m.ultimoAcelerometro = 0
 		m.Imagen = &loader.Imagen{Entrada: 0x1000}
 		m.HLE.UIActiva = true
 		m.HLE.Delegate = "templateAppDelegate"
@@ -861,8 +864,8 @@ func TestAcelerometroTrasCargaNoIPad(t *testing.T) {
 
 	// Misma sesión: cargar/cargarBinario cargan una demo no-iPad y el
 	// binding aplica el estado tras el Cargar con éxito.
-	ultimoAcelerometro = 0
 	mDemo := preparar()
+	mDemo.ultimoAcelerometro = 0
 	mDemo.AplicarAcelerometroPorBuild()
 	if acelHLE {
 		t.Fatal("tras cargar un build no-iPad por la ruta cargar, debe quedar inactivo")
@@ -878,11 +881,12 @@ func TestAcelerometroTrasCargaNoIPad(t *testing.T) {
 // comprueba lo que el HLE entrega a la app en el UIAcceleration sintético
 // (tres double en Tamano()-0x300), sin depender de ningún IPA.
 func TestAcelerometroEntregaTresEjes(t *testing.T) {
-	acelAntes, ultAntes := acelHLE, ultimoAcelerometro
-	defer func() { acelHLE, ultimoAcelerometro = acelAntes, ultAntes }()
-	acelHLE, ultimoAcelerometro = false, 0
+	acelAntes := acelHLE
+	defer func() { acelHLE = acelAntes }()
+	acelHLE = false
 
 	m := Nueva(0x20000)
+	m.ultimoAcelerometro = 0
 	m.Imagen = &loader.Imagen{Entrada: 0x1000}
 	m.HLE.UIActiva = true
 	m.HLE.Delegate = "templateAppDelegate"

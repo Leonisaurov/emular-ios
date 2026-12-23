@@ -1102,6 +1102,11 @@ func replEstado(m *maquina.Maquina, paso int) {
 	for _, nombre := range []string{"_currentlevel", "_level_time", "_par", "_paused", "_calibmode", "_use_thumb_pad"} {
 		if dir, ok := m.Simbolo(nombre); ok {
 			linea += fmt.Sprintf(" %s=%d", nombre, int32(m.Memoria.Leer32(dir)))
+			if nombre == "_currentlevel" {
+				// Nombre textual del nivel: _currentlevel es un char* (las
+				// direcciones cambian entre ejecuciones, el texto no).
+				linea += fmt.Sprintf(" nivel=%q", leerTextoPRUEBA(func(d uint32) byte { return m.Memoria.Leer8(d) }, m.Memoria.Leer32(dir)))
+			}
 		}
 	}
 	for _, nombre := range []string{"_ballx", "_bally"} {
@@ -1143,10 +1148,12 @@ func replEstado(m *maquina.Maquina, paso int) {
 }
 
 // replComando atiende un comando del driver externo en el paso indicado.
-// Devuelve true para terminar la corrida.
-func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
+// Devuelve true para terminar la corrida. paso apunta al índice del bucle:
+// cargar un snapshot lo reajusta para que los guiones por paso sigan
+// alineados con el estado restaurado.
+func replComando(m *maquina.Maquina, paso *int, hasta *uint64) bool {
 	for {
-		replEstado(m, paso)
+		replEstado(m, *paso)
 		fmt.Println("repl>")
 		texto, err := replLector.ReadString('\n')
 		texto = strings.TrimSpace(texto)
@@ -1157,6 +1164,22 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 		if len(campos) == 0 {
 			continue
 		}
+		if campo, ok := ejecutarEntrada(m, campos); ok {
+			if replayGrabando {
+				replayEntradas = append(replayEntradas, entradaReplay{Paso: m.Pasos - replayBase, Comando: campo})
+			}
+			fmt.Printf("REPL entrada=%s\n", campo)
+			continue
+		}
+		if replSnapshot(m, campos, paso, hasta) {
+			continue
+		}
+		if manejado, lanzar := replReplay(m, campos, paso, hasta); manejado {
+			if lanzar {
+				return false
+			}
+			continue
+		}
 		switch campos[0] {
 		case "run":
 			n := uint64(1000000)
@@ -1165,30 +1188,8 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 					n = v
 				}
 			}
-			*hasta = uint64(paso) + n
+			*hasta = uint64(*paso) + n
 			return false
-		case "acel":
-			if len(campos) >= 3 {
-				x, _ := strconv.ParseFloat(campos[1], 64)
-				y, _ := strconv.ParseFloat(campos[2], 64)
-				z := -math.Sqrt(math.Max(0, 1-x*x-y*y))
-				if len(campos) > 3 {
-					z, _ = strconv.ParseFloat(campos[3], 64)
-				}
-				m.AcelX, m.AcelY, m.AcelZ = float32(x), float32(y), float32(z)
-				fmt.Printf("REPL acel=%v,%v,%v\n", m.AcelX, m.AcelY, m.AcelZ)
-			}
-		case "click":
-			m.PedirClicAlerta(0)
-			fmt.Println("REPL click")
-		case "toque":
-			if len(campos) > 1 {
-				var x, y float32
-				if _, err := fmt.Sscanf(campos[1], "%f,%f", &x, &y); err == nil {
-					_ = m.EnviarToque(x, y)
-					fmt.Printf("REPL toque=%v,%v\n", x, y)
-				}
-			}
 		case "reloj":
 			if len(campos) > 1 {
 				if v, err := strconv.ParseUint(campos[1], 10, 32); err == nil {
@@ -1569,29 +1570,6 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 			} else {
 				fmt.Println("FILTRO sin símbolo _pvars")
 			}
-		case "pad":
-			// Joystick táctil del juego (modo thumb pad): primer toque con
-			// touchesBegan y los siguientes con touchesMoved, para control en
-			// lazo cerrado desde el driver. `padfin` suelta el dedo.
-			if len(campos) >= 3 {
-				var x, y float32
-				if _, err := fmt.Sscanf(campos[1]+" "+campos[2], "%f %f", &x, &y); err == nil {
-					padX, padY = x, y
-					if padBegan {
-						_ = m.EnviarToqueMovimiento(x, y)
-					} else {
-						_ = m.EnviarToqueInicio(x, y)
-						padBegan = true
-					}
-					fmt.Printf("REPL pad=%v,%v\n", x, y)
-				}
-			}
-		case "padfin":
-			if padBegan {
-				_ = m.EnviarToque(padX, padY)
-				padBegan = false
-			}
-			fmt.Println("REPL padfin")
 		case "mem":
 			// Volcado puntual de memoria: lee estructuras del HLE (widgets,
 			// singleton del acelerómetro) sin programar una ventana entera.
@@ -2407,10 +2385,13 @@ func main() {
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
 		if replActivo && uint64(i) >= replHasta {
-			if replComando(m, i, &replHasta) {
+			if replComando(m, &i, &replHasta) {
 				pasos = i
 				break
 			}
+		}
+		if ejecutarReplayProg(m, i, &replHasta) {
+			continue
 		}
 		if perfilRuta != "" && uint64(i) == perfilDesde {
 			if f, err := os.Create(perfilRuta); err == nil {

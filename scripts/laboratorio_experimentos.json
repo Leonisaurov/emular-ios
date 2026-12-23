@@ -1,0 +1,17 @@
+[
+  {"nombre": "acel-x-1g", "entradas": ["acel 1 0", "run 20000000"], "objetivo": [137, 37]},
+  {"nombre": "acel-x-menos1g", "entradas": ["acel -1 0", "run 20000000"], "objetivo": [137, 37]},
+  {"nombre": "acel-y-1g", "entradas": ["acel 0 1", "run 20000000"], "objetivo": [137, 37]},
+  {"nombre": "acel-y-menos1g", "entradas": ["acel 0 -1", "run 20000000"], "objetivo": [137, 37]},
+  {"nombre": "acel-x-medio", "entradas": ["acel 0.5 0", "run 20000000"], "objetivo": [137, 37]},
+  {"nombre": "acel-diagonal", "entradas": ["acel 0.7 -0.7", "run 20000000"], "objetivo": [137, 37]},
+  {"nombre": "acel-corto", "entradas": ["acel 1 0", "run 5000000"], "objetivo": [137, 37]},
+  {"nombre": "acel-largo", "entradas": ["acel 1 0", "run 60000000"], "objetivo": [137, 37]},
+  {"nombre": "frenado", "entradas": ["acel 1 0", "run 10000000", "acel -1 0", "run 10000000"], "objetivo": [137, 37]},
+  {"nombre": "secuencia-acel", "entradas": ["acel 1 0", "run 5000000", "acel 0 -1", "run 5000000", "acel -1 0", "run 5000000"], "objetivo": [137, 37]},
+  {"nombre": "pad-derecha", "entradas": ["accion toggletouchpadclick:", "inicio 300,120", "movimiento 300,120", "run 20000000", "padfin"], "objetivo": [137, 37]},
+  {"nombre": "pad-izquierda", "entradas": ["accion toggletouchpadclick:", "inicio 50,120", "movimiento 50,120", "run 20000000", "padfin"], "objetivo": [137, 37]},
+  {"nombre": "pad-arriba", "entradas": ["accion toggletouchpadclick:", "inicio 160,60", "movimiento 160,60", "run 20000000", "padfin"], "objetivo": [137, 37]},
+  {"nombre": "pad-abajo", "entradas": ["accion toggletouchpadclick:", "inicio 160,180", "movimiento 160,180", "run 20000000", "padfin"], "objetivo": [137, 37]},
+  {"nombre": "toque-click", "entradas": ["toque 160,240", "run 20000000"], "objetivo": [137, 37]}
+]

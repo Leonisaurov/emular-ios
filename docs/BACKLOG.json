@@ -13652,8 +13652,8 @@
     "decidir con evidencia si el demo hud debe re-baselinar su trama o si hay una regresión que corregir",
     "dejar web/sonda.wasm coherente con su fuente y cdp-web-check verde con la trama canónica declarada"
    ],
-   "estado": "PENDIENTE",
-   "responsable": "",
+   "estado": "INTEGRADA",
+   "responsable": "orquestador",
    "archivos": [
     "web/sonda.wasm",
     "web/arranque.js",
@@ -13661,8 +13661,8 @@
     "docs/PLAN-TESTS.md"
    ],
    "commit_base": "c2373efc",
-   "evidencia": "2026-12-23: compilado HEAD~1 con scripts/build.sh js → sha256 c5af4a80… distinto del eb11e2e2… commiteado. Con ese wasm fresco (HEAD~1, sin la corrección de recursos) el demo hud se detiene en pasos=9.656.054, pixeles=0, trama 4F2D9F141EEDA325; con el artefacto V53: 20.451 px, trama 567405AB997D13CF, 13.080.362 pasos, ok:true. La corrección de selección de recursos no interviene (el demo hud no carga recursos).",
-   "proxima_accion": "Construir el wasm de HEAD introduciendo uno a uno los commits recientes (empezando por VLDR/VSTR doble, 7c5febe8) y medir el demo hud para localizar el cambio que altera el comportamiento."
+   "evidencia": "2026-12-23: compilado HEAD~1 con scripts/build.sh js → sha256 c5af4a80… distinto del eb11e2e2… commiteado. Con ese wasm fresco (HEAD~1, sin la corrección de recursos) el demo hud se detiene en pasos=9.656.054, pixeles=0, trama 4F2D9F141EEDA325; con el artefacto V53: 20.451 px, trama 567405AB997D13CF, 13.080.362 pasos, ok:true. La corrección de selección de recursos no interviene (el demo hud no carga recursos). RESUELTO: procedencia verificada (compilar 7a84ffd8 reproduce eb11e2e2… byte a byte); git bisect sobre 134 commits con test de compilación+10M pasos del IPA manic2free → primer commit malo 99702d16 (VFP D/N/M y registros s impares). Causa: la máscara de VADD/VSUB/VMUL.F32 sobre registros d ignora D/N/M (bits de registro) y dejó de exigir el espacio incondicional NEON (cond=1111), así que `sub sp, sp, #imm` (0xE24DDD0B) se decodificaba como VADD: dejaba de ejecutarse (SP corrupto) y escribía s58, hasta saltar a un PC basura (0xFC6→0x1004). Corregido exigiendo cond==0xF (cpu/vfp.go) con regresión cpu/vfp_neon_espacio_test.go (falla en el árbol malo, pasa con el fix). Nativo 10M sin error; wasm reconstruido 2d64a161… reproduce 20.451 px · 567405AB997D13CF · 13.080.362 pasos; gate nuevo scripts/wasm-fresco-check.sh (doble compilación con sha idéntico + CDP con el artefacto fresco, restaura el canónico).",
+   "proxima_accion": "Mantener wasm-fresco-check en la verificación de cualquier cambio que toque cpu/maquina/cmd/engine; si la trama canónica cambia por un cambio legítimo, actualizarla con justificación y hash nuevos."
   }
  ]
 }

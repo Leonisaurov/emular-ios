@@ -846,13 +846,14 @@ navegador compartido.
 | --- | --- | --- |
 | Hash previo | `sha256sum web/sonda.wasm` | `eb607d339c9be3bb6dfa82962305f411e6bec3c2ee1cf5761ad9b6ad48b27ef8  web/sonda.wasm` (desactualizado) |
 | Rebuild | `sh scripts/build.sh js` | sin salida; `TCR` por defecto del script, sin editarlo |
-| Hash posterior | `sha256sum web/sonda.wasm` | `eb11e2e22fcc4623edbf181e6b98c8ed929caff085aa4b0ed8774fca38271903  web/sonda.wasm` = valor reproducible de V52 |
+| Hash posterior | `sha256sum web/sonda.wasm` | `2d64a161c1326fb28286e40f35e91b530d77da8d0e2dee5d8db33807c359cd0e  web/sonda.wasm` (W1: reproducible; V53 era `eb11e2e2…` con dos regresiones VFP posteriores) |
 | Servidor UI | `curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8766/index.html` | `200 35879` |
 | Navegador | `curl -s http://127.0.0.1:9222/json/version` | `Chrome/154.0.8037.57`, `webSocketDebuggerUrl` vivo |
 | Gate UI (CDP) | `node scripts/cdp-check.mjs` | `"solape": false`, `"medidasValidas": true`, `"errores": []`, `"ok": true`, exit 0 |
 | Gate motor (CDP) | `node scripts/cdp-web-check.mjs http://127.0.0.1:8766/` | `"version": "20451 px · trama 567405AB997D13CF"`, `"estado": {"pixeles": 20451, "trama": "567405AB997D13CF", "pasos": 13080362}`, `"ok": true` |
+| Gate wasm fresco (W1) | `./scripts/wasm-fresco-check.sh` | dos compilaciones con el mismo sha256 y `cdp-web-check` `ok:true` con la trama canónica servida desde el artefacto fresco (restaura el commiteado al salir) |
 
-Criterios: el hash solo se acepta si coincide con `eb11e2e2…` (si no, parar y
+Criterios: el hash solo se acepta si coincide con `2d64a161…` (si no, parar y
 reportar, sin commitear un wasm inesperado); `cdp-check` exige `ok:true` /
 `errores:[]` / `solape:false` / `medidasValidas:true` / exit 0; `cdp-web-check`
 comprueba que la trama canónica no cambia tras sustituir el motor servido.

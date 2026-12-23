@@ -2,6 +2,16 @@
 
 ## Estado actual
 
+- **2026-12-23 (W1 resuelto: wasm fresco reproducible y funcional)**: el
+  `web/sonda.wasm` commiteado correspondía a V53 y el fuente había derivado.
+  Bisect sobre 134 commits → primer commit malo `99702d16` (decodificación VFP
+  D/N/M): su máscara NEON capturaba `sub sp, sp, #imm` como VADD y corrompía
+  pila y registros. Corregido (exigir `cond=0xF`), regresión
+  `cpu/vfp_neon_espacio_test.go`, wasm reconstruido `2d64a161…` que reproduce
+  la trama canónica `567405AB997D13CF` (20.451 px, 13.080.362 pasos) y gate
+  nuevo `scripts/wasm-fresco-check.sh` (doble compilación idéntica + CDP con
+  el artefacto fresco). Suite Go completa y `cdp-check` verdes.
+
 - **2026-12-23 (invariancia de ejecución)**: causa raíz localizada y corregida:
   el HLE elegía el TGA de una textura iterando `m.Recursos` (mapa de Go, orden
   aleatorio) y había tres TGA de 128×128 (touch, touch1, touch2; touch1==touch2),
@@ -23654,3 +23664,18 @@
 - Comando: `./scripts/build.sh js` en HEAD y en `git archive HEAD~1`; `node scripts/cdp-web-check.mjs`
 - Salida: wasm fresco HEAD~1 sha256 c5af4a80…; con él `{"version": "lote 10/14 · 9080368 pasos", "estado": {"pixeles": 0, "trama": "4F2D9F141EEDA325", "pasos": 9656054}, "ok": false}`; con V53 restaurado `{"version": "20451 px · trama 567405AB997D13CF", "estado": {"pixeles": 20451, "trama": "567405AB997D13CF", "pasos": 13080362}, "ok": true}`.
 - Estado: ABIERTO (W1-WASM-DERIVA, PENDIENTE). Siguiente vía: construir el wasm de HEAD introduciendo los commits recientes uno a uno (empezando por 7c5febe8) y medir el demo hud.
+
+### 2026-12-23 21:40 — W1 resuelto: el wasm fresco es reproducible y reproduce la trama canónica
+- Objetivo: recuperar una compilación WASM reproducible y funcional desde el fuente actual (W1-WASM-DERIVA), sin dar por bueno el binario antiguo.
+- Hecho:
+  - Verificación de toolchain: el artefacto canónico contiene `go1.27.4`, `GOOS=js`, `GOARCH=wasm` y `-trimpath` (mismas condiciones que hoy): no era una diferencia de toolchain.
+  - Procedencia: `git archive 7a84ffd8` (V53) + `scripts/build.sh js` reproduce exactamente `eb11e2e2…` byte a byte. La deriva eran los 134 commits posteriores.
+  - El wasm fresco no «paraba»: terminaba en `estado=error`, `pc=0x1004`, `error=instrucción no implementada`, con `sp=0x0413D99C` corrupto y un salto previo a 0xFC6 sobre memoria a ceros con el patrón FACE/FEED.
+  - Reproducción nativa exacta con `manic2free.ipa` (el IPA que sirve la página): mismo `pc=0x1004` y mismo paso. `git bisect` sobre el rango completo con un test que compila el arnés y ejecuta 10M pasos: primer commit malo `99702d16` («VFP: bits D/N/M en NEON y registros s impares…»).
+  - Causa: la máscara de VADD/VSUB/VMUL.F32 sobre registros d excluye D/N/M (bits de registro) pero no exigía el espacio incondicional NEON (`cond=1111`). `sub sp, sp, #imm` (0xE24DDD0B) casaba y se decodificaba como VADD: la resta de pila dejaba de ejecutarse y se escribía `s58` (comparador en caliente: `VFDIS vecMASCARA palabra=E24DDD0B`, `vecD viejo=26 nuevo=58`).
+  - Corrección general: exigir `cond == 0xF` en esa rama (cpu/vfp.go). Regresión `cpu/vfp_neon_espacio_test.go` (verificada: falla en el árbol malo y pasa con el fix; incluye los casos NEON reales con D=0/1).
+  - Gate nuevo `scripts/wasm-fresco-check.sh`: compila dos veces el motor js/wasm, exige el mismo sha256 (reproducibilidad binaria), sirve el artefacto FRESCO (no el commiteado) y exige `cdp-web-check` ok con trama canónica (reproducibilidad funcional); restaura el artefacto canónico al salir.
+  - Fase 2 (fidelidad de recursos): `recursoPara` ahora prefiere la ruta completa pedida sobre un homónimo de otro directorio (determinista y fiel a la petición); test ampliado. Los TGA touch/touch1/touch2 se documentan: touch1==touch2 y touch.tga distinta; el fallback por dimensiones no tiene evidencia para elegir otra que la lexicográfica.
+- Comando: `git bisect run` en un worktree; `./scripts/wasm-fresco-check.sh`; `node scripts/cdp-web-check.mjs`; `tcr … go test -p 1 ./...`
+- Salida: artefacto nuevo `sha256 2d64a161c1326fb28286e40f35e91b530d77da8d0e2dee5d8db33807c359cd0e`; `"version": "20451 px · trama 567405AB997D13CF"`, `"estado": {"pixeles": 20451, "trama": "567405AB997D13CF", "pasos": 13080362}`, `"ok": true`; gate fresco `OK: wasm fresco reproducible (sha256 2d64a161…) con trama canónica 567405AB997D13CF`; suite `ok nucleo/cpu 0.090s`, `ok nucleo/maquina 3.709s`, `ok nucleo/recompilador 3.500s`.
+- Estado: HECHO. El artefacto canónico se sustituye por el fresco validado; `cdp-check` verde (`ok:true`, `errores:[]`, `solape:false`, `medidasValidas:true`).

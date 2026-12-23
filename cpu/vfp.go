@@ -542,12 +542,16 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	if palabra&0x0FBF0FD0 == 0x0EB80B40 {
 		return nueva(vfpCvt64DeU32, dBaseVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 	}
-	// VADD/VSUB/VMUL.F32 sobre registros dobles (espacio incondicional).
+	// VADD/VSUB/VMUL.F32 sobre registros dobles (espacio incondicional NEON).
 	// Los bits D (22), N (7) y M (5) son el quinto bit de cada registro:
 	// sin ellos d16-d31 se direccionaba como d0-d15.
-	// La máscara excluye D (22), N (7) y M (5), que son bits de registro.
-	if palabra&0x0FB00F50 == 0x02000D00 || palabra&0x0FB00F50 == 0x02200D00 ||
-		palabra&0x0FB00F50 == 0x03000D10 {
+	// La máscara excluye D (22), N (7) y M (5), que son bits de registro, así
+	// que hay que exigir el espacio incondicional (cond=0xF): sin ello la
+	// misma máscara casaba con instrucciones ARM normales como
+	// `sub sp, sp, #imm` (0xE24DDD0B), que dejaban de ejecutarse y
+	// corrompían la pila y los registros VFP (W1-WASM-DERIVA).
+	if cond == 0xF && (palabra&0x0FB00F50 == 0x02000D00 || palabra&0x0FB00F50 == 0x02200D00 ||
+		palabra&0x0FB00F50 == 0x03000D10) {
 		dd := uint8((((palabra >> 22) & 1) << 5) | (((palabra >> 12) & 0xF) << 1))
 		dn := uint8((((palabra >> 7) & 1) << 5) | (((palabra >> 16) & 0xF) << 1))
 		dm := uint8((((palabra >> 5) & 1) << 5) | ((palabra & 0xF) << 1))

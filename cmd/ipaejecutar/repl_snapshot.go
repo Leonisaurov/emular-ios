@@ -254,13 +254,13 @@ func replSnapshot(m *maquina.Maquina, campos []string, paso *int, hasta *uint64)
 			}
 		}
 		cumple := false
-		if campos[2] == "nivel" {
+		if campos[3] == "nivel" {
 			if dir, ok := m.Simbolo("_currentlevel"); ok {
 				texto := leerTextoPRUEBA(func(d uint32) byte { return m.Memoria.Leer8(d) }, m.Memoria.Leer32(dir))
-				cumple = texto == campos[3]
+				cumple = texto == campos[4]
 			}
-		} else if dir, err := strconv.ParseUint(strings.TrimPrefix(campos[2], "0x"), 16, 32); err == nil {
-			if v, err := strconv.ParseUint(strings.TrimPrefix(campos[3], "0x"), 0, 32); err == nil {
+		} else if dir, err := strconv.ParseUint(strings.TrimPrefix(campos[3], "0x"), 16, 32); err == nil {
+			if v, err := strconv.ParseUint(strings.TrimPrefix(campos[4], "0x"), 0, 32); err == nil {
 				cumple = m.Memoria.Leer32(uint32(dir)) == uint32(v)
 			}
 		}
@@ -272,7 +272,7 @@ func replSnapshot(m *maquina.Maquina, campos []string, paso *int, hasta *uint64)
 			fmt.Printf("REPL snapshot savecond error=%v\n", err)
 			return true
 		}
-		guardarBlob(nombre, blob, len(campos) > 4 && campos[4] == "mem")
+		guardarBlob(nombre, blob, len(campos) > 5 && campos[5] == "mem")
 	case "load":
 		blob, ok := snapshotsMemoria[nombre]
 		if !ok {

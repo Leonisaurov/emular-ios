@@ -23513,3 +23513,12 @@
 - Comando: `printf 'run 1900000000\nquit\n' | env IOS_RELOJ=1 IOS_RELOJ_MS=100 ... IOS_AUTOGUIA_OBJETIVO2=1049,-1304 IOS_AUTOGUIA_OBJETIVO2_DESDE=1030000000 ... ipaejecutar-v44 web/ipa-ref/mm3freeipad.ipa 1900000000`
 - Salida: `mas cerca de finish: d=1546 en paso 1518600000 pos=(32.5,-178.0,-145.3)`; `primer z>= 30 tras entrar: NUNCA`.
 - Estado: ABIERTO. Siguiente vía: medir la respuesta a inclinación mantenida 100M pasos por dirección con volcado del filtro del acelerómetro, para separar filtro lento de tope real del regulador (corrida lanzada).
+
+### 2026-12-23 13:10 — Ruta completa del nivel start→finish por el grafo de subida (~75 u/s máximo)
+- Objetivo: con la convención correcta (z arriba, gravedad −z) y el radio de bola, buscar un camino start→finish sobre las 57 piezas.
+- Hecho: grafo de saltos con elevación (−20° a 75°), acimut, intersección exacta plano/polígono a distancia R=2,97 y Dijkstra minimax. Ruta encontrada con velocidad máxima exigida 74,6 u/s:
+  start(36,8;1,2;2,5) → adfas001 v≥51,9 → dsfdasf v≥56,6 → dsfadfs v≥54,9 → dsfdasff v≥63,4 → floor2008 v≥58,3 → floor2009 v≥13,4 → obst555 v≥59,2 → obst555001 v≥60,9 → obst2 v≥57,9 → fffffadsas v≥14,7 → fffffadsas001 v≥74,6 → sdfasdfa v≥64,3 → dsfdsff v≥68,2 → finish v≥36,9.
+- Contexto: las velocidades transitorias medidas en caídas llegan a 100-158 u/s, así que los saltos están dentro de lo físicamente observado; en llano la bola solo sostiene ~8 u/s, de modo que el recorrido exige aprovechar caídas y rampas.
+- Comando: `python3 /data/home/Develop/.tmp/mapa/climb.py level1 220`.
+- Salida: `camino start->finish: velocidad máxima exigida 74.6 u/s` (14 tramos).
+- Estado: ABIERTO. Siguiente vía: piloto por waypoints siguiendo esa ruta (IOS_AUTOGUIA_RUTA), lanzado en esta sesión.

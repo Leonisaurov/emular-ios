@@ -313,6 +313,7 @@ var (
 	autoguiaPadDwellN int     = 100
 	// Con IOS_AUTOGUIA_THETA (grados) el desfase se fija y no se estima:
 	// sirve para probar el mapeo medido sin que los rebotes lo contaminen.
+	autoguiaObj2Desde uint64 // a partir de este paso el objetivo es OBJETIVO2
 	autoguiaThetaFijo bool
 	autoguiaThetaGrad float64
 	autoguiaVMax      float64 = 3
@@ -923,6 +924,11 @@ func init() {
 	}
 	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO"); s != "" {
 		fmt.Sscanf(s, "%f,%f", &autoguiaObjX, &autoguiaObjY)
+	}
+	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO2_DESDE"); s != "" {
+		if v, err := strconv.ParseUint(s, 10, 64); err == nil {
+			autoguiaObj2Desde = v
+		}
 	}
 	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO2"); s != "" {
 		// Segundo objetivo (meta del nivel) al que se conmuta cuando la app
@@ -2781,14 +2787,23 @@ func main() {
 						// meta que la app publica en _ballx/_bally.
 						objX, objY := autoguiaObjX, autoguiaObjY
 						if autoguiaObj2 {
+							enNivel := false
+							// _par != 0 identifica el nivel de juego (el hub
+							// mantiene _par=0); _ballx/_bally sólo se publican
+							// a ratos, así que no basta con ellos.
+							if d, ok := m.Simbolo("_par"); ok && m.Memoria.Leer32(d) != 0 {
+								enNivel = true
+							}
 							if mx, okX := m.LeerSimbolo("_ballx"); okX {
 								if my, okY := m.LeerSimbolo("_bally"); okY {
 									if mx != 0 || my != 0 {
-										// La app ya publica la bola del nivel: la
-										// meta es el segundo objetivo.
-										objX, objY = autoguiaObj2X, autoguiaObj2Y
+										enNivel = true
 									}
 								}
+							}
+							if enNivel || (autoguiaObj2Desde != 0 && uint64(i) >= autoguiaObj2Desde) {
+								// En el nivel la meta es el segundo objetivo.
+								objX, objY = autoguiaObj2X, autoguiaObj2Y
 							}
 						}
 						wx, wy := 0.0, 0.0

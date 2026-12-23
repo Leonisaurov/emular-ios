@@ -189,11 +189,15 @@ func vfpDatos(palabra uint32) (string, bool) {
 		}
 	}
 	// Movimiento entre el banco central y el VFP (MCR/MRC de p10/p11).
+	// Encoding (ARM ARM A7.7.213): Rt = bits[15:12] (Vd) y Sn = Vn:N
+	// (bits[19:16] y bit 7). Antes se usaban Vm como Rt y Sd como Sn, y el
+	// texto ("vmov r0, s2" para un real "vmov r1, s16") inducía a error.
 	if opc1>>1 == 0 && nib == 0x1 {
+		sn := vfpReg(vn, nbit, false)
 		if (palabra>>20)&1 == 1 {
-			return fmt.Sprintf("vmov r%d, %s", vm, sd), true
+			return fmt.Sprintf("vmov r%d, %s", vd, sn), true
 		}
-		return fmt.Sprintf("vmov %s, r%d", sd, vm), true
+		return fmt.Sprintf("vmov %s, r%d", sn, vd), true
 	}
 	return "", false
 }

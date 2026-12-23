@@ -85,6 +85,8 @@ var (
 	xformVistos        int
 	xformDumpActivo    = os.Getenv("IOS_XFORM_DUMP") != ""
 	agravDumpActivo    = os.Getenv("IOS_AGRAV_DUMP") != ""
+	worldDumpActivo    = os.Getenv("IOS_WORLD_DUMP") != ""
+	cuerposMundo       map[uint32]bool
 	box2Activo         = os.Getenv("IOS_DUMP_BOX2") != ""
 	box2Bola           = os.Getenv("IOS_BOX2_BOLA") != ""
 	box2Desde          uint64
@@ -994,6 +996,9 @@ func recompilableA32(instr cpu.Instruccion) bool {
 // guardarPNG escribe el framebuffer emulado (recortado al viewport activo)
 // como PNG: lo usan el volcado final y las capturas periódicas de IOS_PNG_CADA.
 func guardarPNG(m *maquina.Maquina, ruta string) error {
+	if m.HLE.Ancho <= 0 || m.HLE.Alto <= 0 {
+		return fmt.Errorf("sin framebuffer (ancho=%d alto=%d)", m.HLE.Ancho, m.HLE.Alto)
+	}
 	datos := m.HLE.Framebuffer
 	if m.HLE.Pixeles == 0 && len(m.HLE.UltimoFramebuffer) == len(datos) {
 		datos = m.HLE.UltimoFramebuffer
@@ -1037,6 +1042,13 @@ func replEstado(m *maquina.Maquina, paso int) {
 	for _, nombre := range []string{"_ballx", "_bally"} {
 		if dir, ok := m.Simbolo(nombre); ok {
 			linea += fmt.Sprintf(" %s=%.2f", nombre, math.Float32frombits(m.Memoria.Leer32(dir)))
+		}
+	}
+	// Coordenadas que el juego guarda del pad táctil: confirma qué toque
+	// recibió la app en modo thumb pad (sin depender del render).
+	for _, nombre := range []string{"_thumb_pad_x", "_thumb_pad_y"} {
+		if dir, ok := m.Simbolo(nombre); ok {
+			linea += fmt.Sprintf(" %s=%d", strings.TrimPrefix(nombre, "_"), int32(m.Memoria.Leer32(dir)))
 		}
 	}
 	// Salidas del regulador de update_physics: qué aceleración pide la app
@@ -1492,6 +1504,21 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 			} else {
 				fmt.Println("FILTRO sin símbolo _pvars")
 			}
+		case "mem":
+			// Volcado puntual de memoria: lee estructuras del HLE (widgets,
+			// singleton del acelerómetro) sin programar una ventana entera.
+			if len(campos) >= 3 {
+				if v, err := strconv.ParseUint(strings.TrimPrefix(campos[1], "0x"), 16, 32); err == nil {
+					dir := uint32(v)
+					if n, err := strconv.ParseUint(campos[2], 0, 32); err == nil && n > 0 && n <= 0x1000 {
+						fmt.Printf("MEM 0x%X n=%d", dir, n)
+						for k := uint32(0); k < uint32(n); k += 4 {
+							fmt.Printf(" %08X", m.Memoria.Leer32(dir+k))
+						}
+						fmt.Println()
+					}
+				}
+			}
 		case "gravdump":
 			// Enciende/apaga el volcado GRAVSET en caliente: se activa solo
 			// durante la ventana de medida y se reinicia el contador, para no
@@ -1513,7 +1540,9 @@ func replComando(m *maquina.Maquina, paso int, hasta *uint64) bool {
 		case "png":
 			if len(campos) > 1 {
 				if err := guardarPNG(m, campos[1]); err == nil {
-					fmt.Printf("REPL png=%s\n", campos[1])
+					fmt.Printf("REPL png=%s ancho=%d alto=%d\n", campos[1], m.HLE.Ancho, m.HLE.Alto)
+				} else {
+					fmt.Printf("REPL png-error=%v ancho=%d alto=%d\n", err, m.HLE.Ancho, m.HLE.Alto)
 				}
 			}
 		case "sonda":
@@ -3528,6 +3557,22 @@ func main() {
 					math.Float32frombits(m.Memoria.Leer32(pt+0x5C)),
 					math.Float32frombits(m.Memoria.Leer32(pt+0x60)),
 					math.Float32frombits(m.Memoria.Leer32(pt+0x64)))
+			}
+		}
+		if worldDumpActivo && pc == 0x20322 && len(cuerposMundo) < 200 {
+			// btDiscreteDynamicsWorld::applyGravity recorre el array de
+			// cuerpos del mundo y en 0x20322 llama a btRigidBody::applyGravity
+			// con el cuerpo en R0. Un listado distinto por puntero muestra si
+			// conviven cuerpos de otro nivel tras la carga.
+			b := m.Registros.R[0]
+			if b != 0 && !cuerposMundo[b] {
+				if cuerposMundo == nil {
+					cuerposMundo = map[uint32]bool{}
+				}
+				cuerposMundo[b] = true
+				f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+				fmt.Printf("MUNDO paso=%d b=0x%X pos=%v,%v,%v invm=%v forma=0x%X\n", i, b,
+					f(b+0x34), f(b+0x38), f(b+0x3C), f(b+0x150), m.Memoria.Leer32(b+0xC0))
 			}
 		}
 		if agravDumpActivo && pc == 0x2EAB6 {

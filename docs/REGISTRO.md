@@ -23384,3 +23384,14 @@
 - Comando: `ARNES=.../ipaejecutar-v29 python3 driver_piloto4.py piloto4.log 100`; `printf 'run 1100000000\nreloj 20\nteleporta 0 0 300\nrun 1000000\nrun 100000000\nquit\n' | env ... ipaejecutar-v28 ...`
 - Salida: `paso=1201000000 ... t=19`; `GRAVSET ... v=...,-58.84`; `AGRAV ... off=0x174`; `VENTANA 2 ... rumbo=-73 ... acel=-0.60,0.00` → `VENTANA 6 ... rumbo=-104`; `invm=100.0000`.
 - Estado: la geografía del nivel son islas separadas (juego de saltos, como dice la documentación oficial del juego) y la placa start es plana. Siguiente vía: volante con el signo correcto y jacobiano desde reposo (driver_map.py) para llevar la bola a velocidad de salto.
+
+### 2026-12-23 10:10 — Touchpad del juego activable por su propio menú y cadena del widget de toque
+- Objetivo: habilitar una vía de control absoluta (el touchpad es una opción real del juego) y localizar su estructura.
+- Hecho:
+  (1) `-[test_ipadAppDelegate toggletouchpadclick:]` (0x4EC8) → `toggle_touchpad()` (0xB6B7B0) pone `_use_thumb_pad=1` (0x8FF10); invocada con IOS_ACCIONES el estado lo confirma. Es la acción del menú del juego («Switch to Touchpad Control»).
+  (2) Direcciones reales del pad: `_thumb_pad_x=0x90184`, `_thumb_pad_y=0x90188`, `_thumb_pad_vel_accel=0x9018C`, `_thumb_pad_turn_accel=0x90190`; el código que las consume está en 0x6E180 (lee `_touch_WIDGET` 0x901A4 → +0x40 → +8 → {x,y} del toque; valores relativos al centro, con ventana de aceptación ±90).
+  (3) En el hub temprano el punto de toque está en el centinela (-128,-128): el pad no procesa toques fuera de la partida; los toques programados no lo actualizan.
+  (4) Nuevo comando REPL `mem <dir> <len>` para consultar estructuras del HLE punteros incluidos.
+- Comando: `ARNES=.../ipaejecutar-v33 PAD_TOGGLE=20000000 PAD_RUN=30000000 PAD_TOQUES=... python3 driver_pad2.py pad5.log`
+- Salida: `MEM 0x901A4 n=4 00D58760`; `MEM 0xD587A0 n=4 00D587D0`; `MEM 0xD587D8 n=4 00D58810`; `MEM 0xD58810 n=8 C3000000 C3000000` (=-128,-128).
+- Estado: EN_CURSO. Siguiente vía: repetir la cadena en level1 con el pad activo (corrida larga en marcha) para confirmar qué coordenada actualiza el punto de toque y calibrar el joystick.

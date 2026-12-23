@@ -13641,6 +13641,28 @@
    "commit_base": "7da74219",
    "evidencia": "2026-12-23: el troceado del REPL NO era la causa (10M en un bloque vs 10x1M son idénticos entre procesos; restaurar un snapshot es idempotente: R0==R1 y A==C2). Lo que había era un atractor alternativo intermitente (~1/2) desde el mismo estado: huellas c75e18d1… y 0ddb433a…, reproducibles por proceso. Diff de secciones (herramienta propia en ~/Develop/.tmp/invar): solo difieren memoria desde 0x1931004 y HLE.Texturas[26] (128x128); registros, cpu, reloj y máquina son iguales. Guarda mprotect sobre la región: el primer escritor es glTexImage2D (dyld.go:3945) al rellenar un búfer de textura vacío desde un TGA del bundle; m.Recursos es un mapa y el IPA tiene 3 TGA de 128x128 (touch, touch1, touch2; touch1==touch2) → dos imágenes distintas = dos atractores. Corregido de forma general: rutasRecursos() ordena lexicográficamente y todas las selecciones «el primero que cumpla» recorren esa lista (dyld 3906/3933, stdio recursoPara, fuente_tga, jpeg_sio2, indicesDeObjeto); tgaDelBundle() extraído y probado. Regresión: maquina/seleccion_recursos_test.go (50 repeticiones, sin IPA).",
    "proxima_accion": "Mantener la regla en las revisiones: cualquier búsqueda nueva sobre m.Recursos (u otro mapa) que decida estado emulado debe ordenar antes; el gate cdp-web-check queda pendiente de una ventana en que la VM alcance los 14M pasos en 30 s (ritmo, no corrección)."
+  },
+  {
+   "id": "W1-WASM-DERIVA",
+   "objetivo": "Reconciliar web/sonda.wasm con su fuente: el artefacto V53 (eb11e2e2…) no corresponde a la compilación del código (c5af4a80…) y la compilación fresca detiene el demo hud en 9.656.054 pasos con 0 px, sin llegar a la trama canónica 567405AB997D13CF (20.451 px a 13.080.362)",
+   "prioridad": 1,
+   "dependencias": [],
+   "criterios_aceptacion": [
+    "identificar el cambio de fuente que altera el demo hud (candidato principal: VLDR/VSTR doble por defecto, 7c5febe8)",
+    "decidir con evidencia si el demo hud debe re-baselinar su trama o si hay una regresión que corregir",
+    "dejar web/sonda.wasm coherente con su fuente y cdp-web-check verde con la trama canónica declarada"
+   ],
+   "estado": "PENDIENTE",
+   "responsable": "",
+   "archivos": [
+    "web/sonda.wasm",
+    "web/arranque.js",
+    "scripts/cdp-web-check.mjs",
+    "docs/PLAN-TESTS.md"
+   ],
+   "commit_base": "c2373efc",
+   "evidencia": "2026-12-23: compilado HEAD~1 con scripts/build.sh js → sha256 c5af4a80… distinto del eb11e2e2… commiteado. Con ese wasm fresco (HEAD~1, sin la corrección de recursos) el demo hud se detiene en pasos=9.656.054, pixeles=0, trama 4F2D9F141EEDA325; con el artefacto V53: 20.451 px, trama 567405AB997D13CF, 13.080.362 pasos, ok:true. La corrección de selección de recursos no interviene (el demo hud no carga recursos).",
+   "proxima_accion": "Construir el wasm de HEAD introduciendo uno a uno los commits recientes (empezando por VLDR/VSTR doble, 7c5febe8) y medir el demo hud para localizar el cambio que altera el comportamiento."
   }
  ]
 }

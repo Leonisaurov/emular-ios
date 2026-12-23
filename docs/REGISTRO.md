@@ -23522,3 +23522,14 @@
 - Comando: `python3 /data/home/Develop/.tmp/mapa/climb.py level1 220`.
 - Salida: `camino start->finish: velocidad máxima exigida 74.6 u/s` (14 tramos).
 - Estado: ABIERTO. Siguiente vía: piloto por waypoints siguiendo esa ruta (IOS_AUTOGUIA_RUTA), lanzado en esta sesión.
+
+### 2026-12-23 15:30 — Respuesta direccional en nivel, escritores de velocidad y toques: sin impulso oculto
+- Objetivo: medir la respuesta completa de la bola a la inclinación en level1 y comprobar si existe una mecánica de impulso (toque/click) que permita el primer salto.
+- Hecho:
+  - Barrido determinista de 8 direcciones (30M pasos cada una, comandos acel explícitos con la entrada probada al nivel): desplazamientos netos de 0-25 unidades por ventana (~1-5 u/s), sin correspondencia limpia dirección→movimiento; dos ventanas incluyeron caída al vacío y respawn.
+  - Hook de escritura sobre +0x130..+0x14F con ventana en nivel: los escritores son rutinas internas de Bullet (0x31702, 0x2EBB6, 0x2EBD6, 0x2ECB8, 0x2ECC0, 0x2ECC8); ninguna escritura desde código de la app en la ventana observada.
+  - Dos toques reales en pantalla durante la partida (comando REPL toque): sin efecto observable en velocidad ni posición.
+  - Con inclinación plena sostenida la bola rueda por start y cae al vacío desde z=5,5 hasta z=−153 (131 u/s en la caída), reapareciendo en (9,−7,7): el curso flota y no hay pieza bajo start.
+- Comando: `printf 'run 1100000000\nrun 220000000\nacel 1 0\nrun 100000000\ntoque 400,300\n...' | env ... IOS_HOOK_VEL=1320000000:1560000000 ... ipaejecutar-v47 ...`
+- Salida: `VELESC ... pc=0x31702 ...`; `SONDA paso=1448000000 ... v=(-3.65,-0.31,-131.66) ...`; respawn en `1448400000 (9.12,-7.76,7.31)`.
+- Estado: BLOQUEADO en el primer salto. Evidencia: el hueco start→siguiente pieza exige ~50 u/s a 45-55° (barrido exacto), y el control sostenido en la placa plana produce ≤ ~10 u/s. Siguiente vía concreta: probar el touchpad del juego como entrada (opción real del menú) y su click, o dotar al arnés de snapshot/restauración para abaratar el ensayo y error de navegación; ambas son fases nuevas.

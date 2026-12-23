@@ -23492,3 +23492,15 @@
 - Comando: barrido python3 sobre pistas2.py (radio 2,97; g=58,84; 57 piezas).
 - Salida: `piezas alcanzables a 30 u/s con cualquier elevación: 0`.
 - Estado: ABIERTO. La salida de start debe usar paredes/rampas (p. ej. Sphere003 a 8,5 u, normal casi vertical), no vuelo balístico simple: el siguiente experimento mide en level1 si la bola rueda y por dónde sale con inclinación real.
+
+### 2026-12-23 09:05 — Mapa de campos corregido (+0x130 lineal, +0x140 angular) y respuesta real de la bola en level1
+- Objetivo: reconciliar posición, velocidad y tiempo con muestreo continuo en level1 con inclinación real.
+- Hecho: corrida de 1,45G pasos con entrada al nivel, calibración (~1,30G, calibmode 8→1) y cuatro segmentos de inclinación (acel 0 -1; 1 0; -1 0) muestreando cada 200k pasos.
+- Confirmado:
+  - +0x130..+0x138 es la VELOCIDAD LINEAL y +0x140..+0x148 la ANGULAR (orden de btRigidBody::setupRigidBody y coherencia con la trayectoria: +0x130 alcanza 116-130 u/s alineada con el desplazamiento y +0x140 es perpendicular y pequeña al rodar). Las etiquetas previas del arnés estaban cruzadas; corregidas en cmd/ipaejecutar.
+  - La bola desciende por el nivel a 100+ u/s (z de 5 a −151 en la bajada medida) y después reaparece en (9,25;−7,75;7,31): el recorrido descendente existe y las velocidades son del orden que exige el salto (118 u/s).
+  - En la placa plana de start, con inclinación plena, la bola rueda a ~1-3 u/s de tiempo de app y no abandona la placa en las ventanas medidas.
+  - El número de pasos por cuadro depende de la carga: 2,22M en el hub (20M pasos = 900 ms a reloj 100) y ~0,4M en level1 (espaciado de las llamadas a stepSimulation).
+- Comando: `printf 'run 1100000000\nrun 220000000\nacel 0 -1\nrun 30000000\n...' | env IOS_RELOJ=1 IOS_RELOJ_MS=100 ... IOS_SONDA_CADA=200000 ipaejecutar-v38 web/ipa-ref/mm3freeipad.ipa 1450000000`
+- Salida: `SONDA paso=1362600000 ... v=-48.66,-7.16,-120.55 ...` (antes del respawn en 1364000000 a (9.25,-7.75,7.31)); `desplazamiento total acumulado: 4361.50 unidades`.
+- Estado: ABIERTO. Siguiente vía: corrida larga con piloto automático de inclinación hacia la meta (OBJETIVO2=1049,−1304) lanzada para ver hasta dónde llega el recorrido y dónde se atasca.

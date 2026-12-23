@@ -23504,3 +23504,12 @@
 - Comando: `printf 'run 1100000000\nrun 220000000\nacel 0 -1\nrun 30000000\n...' | env IOS_RELOJ=1 IOS_RELOJ_MS=100 ... IOS_SONDA_CADA=200000 ipaejecutar-v38 web/ipa-ref/mm3freeipad.ipa 1450000000`
 - Salida: `SONDA paso=1362600000 ... v=-48.66,-7.16,-120.55 ...` (antes del respawn en 1364000000 a (9.25,-7.75,7.31)); `desplazamiento total acumulado: 4361.50 unidades`.
 - Estado: ABIERTO. Siguiente vía: corrida larga con piloto automático de inclinación hacia la meta (OBJETIVO2=1049,−1304) lanzada para ver hasta dónde llega el recorrido y dónde se atasca.
+
+### 2026-12-23 11:20 — Pilotos automáticos en level1: la bola no sale del área de start
+- Objetivo: intentar navegación real con el piloto de inclinación existente, primero hacia (137,37) y luego hacia la meta (1049,−1304).
+- Hecho: tres corridas de 1,9G pasos con el piloto (impulso) y muestreo cada 200k. En la tercera se forzó el objetivo de la meta desde la entrada al nivel (IOS_AUTOGUIA_OBJETIVO2_DESDE=1030000000; el conmutador por _ballx/_bally no se activaba). También se corrigió el desensamblador VFP (vmov ARM↔s imprimía Rt/Sn cruzados; ahora Rt=Vd, Sn=Vn:N, con test).
+- Resultado: dentro del nivel la bola nunca supera z≈16 (start está en 2,5; finish en 152,7 en un nivel de SUBIDA). Distancia mínima a finish: 1546 u. Máx |v| lineal observada: 158,9 u/s (en caídas al pozo inferior, z≈−150, con 7-15 respawns por corrida al punto (9,−7,7)). El ascenso a z=94,9 que aparece en los logs es anterior a la entrada al nivel (hub/carga).
+- Geometría: con convención z-arriba y radio 2,97, desde start solo son alcanzables Sphere003 (v_min=50 u/s, elev 55°) y adfas001 (v_min=51, elev 45°); a ≤30 u/s no se alcanza nada. La bola en llano rueda a ~5-10 u/s (tope del regulador de giro), así que el primer salto exige una fuente de velocidad aún no identificada.
+- Comando: `printf 'run 1900000000\nquit\n' | env IOS_RELOJ=1 IOS_RELOJ_MS=100 ... IOS_AUTOGUIA_OBJETIVO2=1049,-1304 IOS_AUTOGUIA_OBJETIVO2_DESDE=1030000000 ... ipaejecutar-v44 web/ipa-ref/mm3freeipad.ipa 1900000000`
+- Salida: `mas cerca de finish: d=1546 en paso 1518600000 pos=(32.5,-178.0,-145.3)`; `primer z>= 30 tras entrar: NUNCA`.
+- Estado: ABIERTO. Siguiente vía: medir la respuesta a inclinación mantenida 100M pasos por dirección con volcado del filtro del acelerómetro, para separar filtro lento de tope real del regulador (corrida lanzada).

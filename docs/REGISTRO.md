@@ -23448,3 +23448,16 @@
 - Salida: `generados 130 casos` → `ok nucleo/cpu` (122 casos qemu + propios); `ok` en core/cpu/loader/maquina/platform/recompilador.
 - Commit: 99702d16.
 - Estado: HECHO. Siguiente: traza del regulador con inclinación efectiva (trace_reg3, corriendo).
+
+### 2026-12-24 01:30 — Regulador de velocidad: semántica medida y contradicción abierta con el primer salto
+- Objetivo: reconstruir el regulador de update_physics y decidir si el techo de velocidad es fiel o una divergencia.
+- Hecho y confirmado (con trazas del arnés desde 0x6C124, banco VFP real):
+  - _vel_offset sale de una tabla indexada por _calibmode (1→0; 2→0,14; 3→0,24; 4→0,37; 5→0,48; 6→0,58; 7→0,68; 8→0,75; 9→0,77; 10→0,78; 11→0,67; 12→0,61). _calibmode se recalcula por umbrales desde la inclinación (0x6B618) y no es un estado fijo: tras calibrar con el dispositivo plano queda 1 (offset 0) y con inclinación queda 8-10 (0,75-0,78).
+  - _frame_rate_multiplier = periodo_de_cuadro / 0,02 s (medido: 1,0 con reloj 20 ms; 5,0 con 100 ms). _target_fps (0x8FE98) contiene 0,02, no una frecuencia.
+  - La app amortigua por cuadro la velocidad de la bola con un factor ≈ pow(0,96, multiplicador) (calculado con una llamada al sistema matemático) y fija su velocidad angular. Con inclinación máxima (aceleración planar ~53 u/s²) el equilibrio amortiguación-fuerza da ~25 u/s, coherente con el máximo observado (13-25 u/s en vuelo/rebote, ~1-5 u/s sostenido).
+  - Anclas de campos verificadas desde el propio binario: btRigidBody::setGravety (0x2EA50) hace vldr s14,[r0,#+0x150] y divide 1/masa: +0x150 = m_inverseMass; m_gravity en +0x174 y su argumento crudo en +0x184; velocidad angular +0x130 y lineal +0x140 según el arnés.
+  - Geometría del primer salto: hueco exacto start->adfas001 = 42,25 unidades con desnivel -3,73; el primer aterrizaje posible lanzando horizontal desde el borde de start exige 194 u/s (barrido exacto de intersección con polígonos 3D de las 57 piezas); a 25 u/s la bola cae al vacío.
+- Dato sin resolver: la bola no acelera como corresponde a la gravedad inclinada (m_gravity planar ~53 u/s² daría 25 u/s sostenidos, pero se miden ~0,5-1 u/s en placa plana), y el máximo observado (25 u/s) queda muy por debajo de los 120-194 u/s que exige el salto. O el regulador es fiel y falta entender cómo se cruza el salto en el juego original, o hay una divergencia de física (fuerza/fricción/estado de activación) aún localizada.
+- Comando: `printf 'run 1100000000\nacel 1 0\nrun 360000000\n...' | env IOS_RELOJ_MS=100 ... ipaejecutar-v35 ... IOS_TRACE_PC=0x6C124 IOS_TRACE_N=400 IOS_STEP_RANGE=1360000000:1370000000 ...`; `python3 analiza_traza.py trace_reg3.log`; `python3 replay_traza.py trace_reg2.log` (sin divergencias VFP reales).
+- Salida: `_frame_rate_multiplier`: 0x3F7FD556 (~1,0) con reloj 20 y 0x40A00001 (5,0) con 100 ms; `_target_fps`: 0x3CA3D70A (0,02); `primer aterrizaje exacto desde start: (194, 'adfas001', 0.25, (122.2, 31.6, 0.7))`.
+- Estado: ABIERTO. Siguiente vía concreta: medir en level1 (reloj 20, calibración inclinada para calibmode 8-10) la velocidad máxima sostenida en la placa de start con inclinación total y, si sigue ≪120 u/s, auditar la integración de fuerzas de Bullet (m_totalForce -> velocidad) y el estado de activación de la bola, comparando con el hub.

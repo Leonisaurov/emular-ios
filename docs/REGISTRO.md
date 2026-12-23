@@ -23395,3 +23395,11 @@
 - Comando: `ARNES=.../ipaejecutar-v33 PAD_TOGGLE=20000000 PAD_RUN=30000000 PAD_TOQUES=... python3 driver_pad2.py pad5.log`
 - Salida: `MEM 0x901A4 n=4 00D58760`; `MEM 0xD587A0 n=4 00D587D0`; `MEM 0xD587D8 n=4 00D58810`; `MEM 0xD58810 n=8 C3000000 C3000000` (=-128,-128).
 - Estado: EN_CURSO. Siguiente vía: repetir la cadena en level1 con el pad activo (corrida larga en marcha) para confirmar qué coordenada actualiza el punto de toque y calibrar el joystick.
+
+### 2026-12-23 12:30 — Grafo de recorrido de level1: start aislada, el salto inicial es obligatorio
+- Objetivo: reconstruir la ruta real start→finish (rodando y cayendo) para planificar la navegación.
+- Hecho: `ruta.py` lanza rayos verticales desde el borde de cada placa contra las demás y combina rodadura (bordes a <TOL) + caídas; Dijkstra start→finish. Resultado: desde `start` no se alcanza NINGUNA otra pieza, ni cayendo: debajo de la placa no hay nada. El primer salto a `adfas001` (a 43,7 unidades y 3,7 más abajo) es obligatorio.
+- Lectura física: con 6g (58,8 u/s²) cruzar 43,7 unidades cayendo 3,7 exige ≈120 u/s de salida. La bola medida alcanza 20–25 u/s tras rebotes, insuficiente; por eso no avanza del área inicial.
+- Comando: `python3 ruta.py level1 6`.
+- Salida: `level1: finish NO alcanzable desde start (57 piezas)` / `alcanzable start centro=(36.76, 1.19, 2.46)`.
+- Estado: ABIERTO. Siguiente vía: joystick táctil (corrida en marcha) para un control absoluto, y si la velocidad sigue corta, estudiar el regulador de velocidad con el pad (regulated_vel_accel) para entender el objetivo real de velocidad.

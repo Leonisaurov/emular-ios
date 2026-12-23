@@ -61,4 +61,9 @@ func TestRecursoParaDeterminista(t *testing.T) {
 				i, ruta, datos, ok)
 		}
 	}
+	// Fidelidad: una ruta pedida con directorio manda sobre el homónimo de
+	// otro directorio, aunque el otro sea lexicográficamente anterior.
+	if ruta, datos, ok := m.recursoPara("uno/texturas/foo.png"); !ok || ruta != "uno/texturas/foo.png" || string(datos) != "uno" {
+		t.Fatalf("recursoPara(uno/texturas/foo.png) = %q %q, esperado uno/texturas/foo.png", ruta, datos)
+	}
 }

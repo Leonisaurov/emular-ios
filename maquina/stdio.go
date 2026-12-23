@@ -116,7 +116,20 @@ func (m *Maquina) recursoPara(nombre string) (string, []byte, bool) {
 	if i := strings.LastIndexAny(base, "/\\"); i >= 0 {
 		base = base[i+1:]
 	}
-	for _, ruta := range m.rutasRecursos() {
+	rutas := m.rutasRecursos()
+	// Fidelidad: si la app pide una ruta con directorio, la coincidencia de esa
+	// ruta completa manda sobre cualquier homónimo de otro directorio.
+	if nombre != base {
+		normal := strings.ReplaceAll(nombre, "\\", "/")
+		for _, ruta := range rutas {
+			if ruta == normal || strings.HasSuffix(ruta, "/"+normal) {
+				return ruta, m.Recursos[ruta], true
+			}
+		}
+	}
+	// Sin ruta (o sin coincidencia exacta): por nombre base en orden
+	// lexicográfico, nunca por el orden aleatorio del mapa.
+	for _, ruta := range rutas {
 		if strings.HasSuffix(ruta, "/"+base) || ruta == base {
 			return ruta, m.Recursos[ruta], true
 		}

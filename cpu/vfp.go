@@ -434,7 +434,7 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return nueva(vfpAbsoluto, sDesdeVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 	}
 	if palabra&0x0FFF0FF0 == 0x0EB00BC0 {
-		return nueva(vfpAbsoluto64, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+		return nueva(vfpAbsoluto64, dBaseVD(palabra), 0, dBaseVM(palabra), 0, 0)
 	}
 	// VCMP.F32 sD,sM (bits[7:4]=A) y VCMPE.F32 (bits[7:4]=C). Sin el
 	// primero, btDbvt::Intersect decidía con banderas obsoletas y el
@@ -447,8 +447,8 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// VCMP.F32/VCMP.E.F32 sD,#0: el bit 6 distingue VCMP de VCMP.E y
 	// btDbvtBroadphase::setAabb lo usa antes de negar condicionalmente los
 	// extremos del AABB que se pasan a btDbvt::update.
-	if palabra&0x0FFF0FF0 == 0x0EB50A40 || palabra&0x0FFF0FF0 == 0x0EB50AC0 {
-		return nueva(vfpComparaCero, uint8(((palabra>>12)&0xF)*2), 0, 0, 0, 0)
+	if palabra&0x0FBF0FD0 == 0x0EB50A40 || palabra&0x0FBF0FD0 == 0x0EB50AC0 {
+		return nueva(vfpComparaCero, sDesdeVD(palabra), 0, 0, 0, 0)
 	}
 	// VMOV.F32 sD, sM, también con condición (vmovgt/vmovmi): la app
 	// acota con él el factor de cámara antes de promediarlo.
@@ -461,10 +461,10 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	}
 	// VMOV rN, sD y VMOV.F32 sD, rN.
 	if palabra&0x0FF00FF0 == 0x0E100A10 {
-		return nueva(vfpMovARM, uint8(((palabra>>16)&0xF)*2), uint8((palabra>>12)&0xF), 0, 0, 0)
+		return nueva(vfpMovARM, sDesdeVN(palabra), uint8((palabra>>12)&0xF), 0, 0, 0)
 	}
 	if palabra&0x0FF00FF0 == 0x0E000A10 {
-		return nueva(vfpMovRegistro, uint8(((palabra>>16)&0xF)*2), uint8((palabra>>12)&0xF), 0, 0, 0)
+		return nueva(vfpMovRegistro, sDesdeVN(palabra), uint8((palabra>>12)&0xF), 0, 0, 0)
 	}
 	// VMRS APSR_nzcv, FPSCR.
 	if palabra&0x0FFFFFFF == 0x0EF1FA10 {
@@ -538,25 +538,29 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	if palabra&0x0FBF0FD0 == 0x0EB80B40 {
 		return nueva(vfpCvt64DeU32, dBaseVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 	}
-	// VADD/VSUB/VMUL/VDIV.F32 sobre registros dobles (espacio incondicional).
-	if palabra&0x0FF00FF0 == 0x02000D00 {
-		return nueva(vfpSumaVector, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
-			uint8((palabra&0xF)*2), 0, 0)
+	// VADD/VSUB/VMUL.F32 sobre registros dobles (espacio incondicional).
+	// Los bits D (22), N (7) y M (5) son el quinto bit de cada registro:
+	// sin ellos d16-d31 se direccionaba como d0-d15.
+	// La máscara excluye D (22), N (7) y M (5), que son bits de registro.
+	if palabra&0x0FB00F50 == 0x02000D00 || palabra&0x0FB00F50 == 0x02200D00 ||
+		palabra&0x0FB00F50 == 0x03000D10 {
+		dd := uint8((((palabra >> 22) & 1) << 5) | (((palabra >> 12) & 0xF) << 1))
+		dn := uint8((((palabra >> 7) & 1) << 5) | (((palabra >> 16) & 0xF) << 1))
+		dm := uint8((((palabra >> 5) & 1) << 5) | ((palabra & 0xF) << 1))
+		op := vfpSumaVector
+		if palabra&0x0FB00F50 == 0x02200D00 {
+			op = vfpRestaVector
+		} else if palabra&0x0FB00F50 == 0x03000D10 {
+			op = vfpProductoVector
+		}
+		return nueva(op, dd, dn, dm, 0, 0)
 	}
-	if palabra&0x0FF00FF0 == 0x02200D00 {
-		return nueva(vfpRestaVector, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
-			uint8((palabra&0xF)*2), 0, 0)
-	}
-	if palabra&0x0FF00FF0 == 0x03000D10 {
-		return nueva(vfpProductoVector, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
-			uint8((palabra&0xF)*2), 0, 0)
-	}
-	if (palabra&0x0FF00F00 == 0x0E800A00 || palabra&0x0FF00F00 == 0x0E800900) &&
-		(palabra>>20)&0xF == 0x8 {
+	if (palabra&0x0FB00F00 == 0x0E800A00 || palabra&0x0FB00F00 == 0x0E800900) &&
+		(palabra>>20)&0xB == 0x8 {
 		// VDIV.F32/F16 trabaja con registros s: Rd sale de bits[15:12] y Rn
 		// de bits[19:16] (al revés que VADD/VMUL sobre registros d).
-		instr, ok := nueva(vfpDivision, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
-			uint8((palabra&0xF)*2), 0, 0)
+		instr, ok := nueva(vfpDivision, sDesdeVD(palabra), sDesdeVN(palabra),
+			sDesdeVM(palabra), 0, 0)
 		if palabra&0x0F000F00 == 0x0E000900 {
 			instr.Ancho = 2
 		}
@@ -774,14 +778,14 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return instr, ok
 	}
 	// VCVT entre float32 y enteros firmados/naturales.
-	if palabra&0x0FF00F00 == 0x0EB00A00 && (palabra>>20)&0xF == 0xB {
+	if palabra&0x0FB00F00 == 0x0EB00A00 && (palabra>>20)&0xB == 0xB {
 		switch (palabra >> 16) & 0xF {
 		case 8:
-			return nueva(vfpDeEntero, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+			return nueva(vfpDeEntero, sDesdeVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 		case 0xC:
-			return nueva(vfpDeNatural, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+			return nueva(vfpDeNatural, sDesdeVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 		case 0xD:
-			return nueva(vfpAEntero, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+			return nueva(vfpAEntero, sDesdeVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 		}
 	}
 	// VMLA/VMLS/VNMLA/VNMLS/VMUL/VNMUL/VADD/VSUB.F32 sobre registros s.
@@ -941,9 +945,8 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		if palabra&(1<<20) != 0 {
 			op = vfpCargar
 		}
-		// En VLDR/VSTR el registro es Vd*2 (el bit 22 no es D, como confirma
-		// capstone: 0xED860901 es s0).
-		instr, ok := nueva(op, uint8(((palabra>>12)&0xF)*2), uint8((palabra>>16)&0xF), 0, 0, uint32(desplazamiento))
+		// Sd = Vd:D (el bit 22 sí es el quinto bit del registro s).
+		instr, ok := nueva(op, sDesdeVD(palabra), uint8((palabra>>16)&0xF), 0, 0, uint32(desplazamiento))
 		instr.Ancho = 2
 		return instr, ok
 	}
@@ -957,7 +960,7 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		if palabra&(1<<20) != 0 {
 			op = vfpCargar
 		}
-		return nueva(op, uint8(((palabra>>12)&0xF)*2), uint8((palabra>>16)&0xF), 0, 0, uint32(desplazamiento))
+		return nueva(op, sDesdeVD(palabra), uint8((palabra>>16)&0xF), 0, 0, uint32(desplazamiento))
 	}
 	return Instruccion{}, false
 }

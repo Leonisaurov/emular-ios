@@ -373,8 +373,12 @@ var (
 	// IOS_SONDA_CADA imprime telemetría de la bola y del reloj de nivel cada
 	// N pasos; IOS_PNG_CADA guarda una captura del framebuffer en IOS_PNG_DIR.
 	sondaCada int
-	pngCada   int
-	pngDir    string
+	// perfilFisicaCada (IOS_PERFIL_FISICA) imprime una fila TSV por muestra
+	// con el balance de la bola: entrada, regulador, gravedad y vectores del
+	// cuerpo rígido. Pensado para el laboratorio determinista de navegación.
+	perfilFisicaCada int
+	pngCada          int
+	pngDir           string
 	// IOS_REPL convierte el arnés en una plataforma interactiva: al llegar a
 	// replHasta imprime el estado y espera un comando por stdin ("run N",
 	// "acel x y [z]", "click", "png ruta", "toque x,y", "sonda", "quit").
@@ -702,6 +706,11 @@ func init() {
 	if s := os.Getenv("IOS_SONDA_CADA"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			sondaCada = n
+		}
+	}
+	if s := os.Getenv("IOS_PERFIL_FISICA"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			perfilFisicaCada = n
 		}
 	}
 	if s := os.Getenv("IOS_PNG_CADA"); s != "" {
@@ -2049,6 +2058,60 @@ func volcarAABB(m *maquina.Maquina) {
 	}
 }
 
+// perfilarFisica imprime una fila TSV con el balance de la bola: entrada del
+// sensor, estado del regulador, gravedad del cuerpo y vectores crudos del
+// btRigidBody (+0x174, +0x180, +0x18C, +0x198) para identificar con datos los
+// campos de fuerza/torque sin presuponer su offset.
+func perfilarFisica(m *maquina.Maquina, i int) {
+	f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+	vec := func(d uint32) string {
+		return fmt.Sprintf("%.6g,%.6g,%.6g", f(d), f(d+4), f(d+8))
+	}
+	sim := func(nombre string) float32 {
+		if dir, ok := m.Simbolo(nombre); ok {
+			return f(dir)
+		}
+		return float32(math.NaN())
+	}
+	nivel := ""
+	if dir, ok := m.Simbolo("_currentlevel"); ok {
+		nivel = leerTextoPRUEBA(func(d uint32) byte { return m.Memoria.Leer8(d) }, m.Memoria.Leer32(dir))
+	}
+	alerta := 0
+	if a := m.HLE.Alerta; a != nil && a.Visible {
+		alerta = 1
+	}
+	contactos := -1
+	if manifoldActivo {
+		contactos = len(contactosBola)
+	}
+	linea := fmt.Sprintf("PERFIL\t%d\t%d", i, m.TiempoEmuladoMs())
+	if _, loc, cuerpo, ok := m.CuerpoBola(); ok {
+		linea += fmt.Sprintf("\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s",
+			vec(loc), vec(cuerpo+0x130), vec(cuerpo+0x140),
+			fmt.Sprintf("%.6g,%.6g,%.6g", m.AcelX, m.AcelY, m.AcelZ),
+			vec(cuerpo+0x174), vec(cuerpo+0x180), vec(cuerpo+0x18C), vec(cuerpo+0x198))
+		speed := int32(m.Memoria.Leer32(0x9016C))
+		throttleBits := m.Memoria.Leer32(0x90170)
+		// Las salidas del regulador no siempre tienen símbolo; su dirección en
+		// este build es fija (0x911B0 velocidad, 0x911AC giro) y la tabla de
+		// vel_offset por calibmode está en 0x6C124-0x6C1CC.
+		regVel := math.Float32frombits(m.Memoria.Leer32(0x911B0))
+		regTurn := math.Float32frombits(m.Memoria.Leer32(0x911AC))
+		calib := int32(m.Memoria.Leer32(0x8FEB4))
+		linea += fmt.Sprintf("\t%d\t%.6g\t%d\t%d\t%.6g\t%.6g\t%.6g\t%.6g\t%.6g",
+			calib, sim("_vel_offset"),
+			speed, int32(throttleBits), math.Float32frombits(throttleBits),
+			regVel, regTurn,
+			sim("__ZZ14update_physicsvE9old_x_dir"),
+			sim("__ZZ14update_physicsvE9old_y_dir"))
+	} else {
+		linea += "\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-"
+	}
+	linea += fmt.Sprintf("\t%d\t%d\t%s\t%d", m.Memoria.Leer32(0x8FF10), alerta, nivel, contactos)
+	fmt.Println(linea)
+}
+
 func main() {
 	// El perfil de CPU puede arrancar tarde (IOS_CPU_PROFILE_DESDE): así se
 	// compara la ventana inicial con una tardía de la misma corrida.
@@ -2293,7 +2356,7 @@ func main() {
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
 		os.Getenv("IOS_WATCH_97E") != "" || os.Getenv("IOS_ZERO_PAD") != "" || os.Getenv("IOS_WATCH_PAD") != "" || os.Getenv("IOS_GRAV_DUMP") != "" ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || len(toquesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0 || alertaAuto || sondaCada > 0 || pngCada > 0 || traceCuerpos || traceStepSim || watchVFReg >= 0
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || len(toquesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0 || alertaAuto || sondaCada > 0 || perfilFisicaCada > 0 || pngCada > 0 || traceCuerpos || traceStepSim || watchVFReg >= 0
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -2990,6 +3053,9 @@ func main() {
 						autoguiaM[0], autoguiaM[1], autoguiaM[2], autoguiaM[3])
 				}
 			}
+		}
+		if perfilFisicaCada > 0 && i%perfilFisicaCada == 0 {
+			perfilarFisica(m, i)
 		}
 		if sondaCada > 0 && i%sondaCada == 0 {
 			linea := fmt.Sprintf("SONDA paso=%d", i)

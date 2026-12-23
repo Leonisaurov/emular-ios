@@ -23403,3 +23403,10 @@
 - Comando: `python3 ruta.py level1 6`.
 - Salida: `level1: finish NO alcanzable desde start (57 piezas)` / `alcanzable start centro=(36.76, 1.19, 2.46)`.
 - Estado: ABIERTO. Siguiente vía: joystick táctil (corrida en marcha) para un control absoluto, y si la velocidad sigue corta, estudiar el regulador de velocidad con el pad (regulated_vel_accel) para entender el objetivo real de velocidad.
+
+### 2026-12-23 14:00 — Joystick táctil: el pad mueve la bola en level1
+- Objetivo: comprobar que el pad táctil (opción real del juego) da control absoluto de la bola.
+- Hecho: con el touchpad activado por el menú, se mantuvo cada extremo del joystick 60M pasos y se midió el desplazamiento: vela+ → (0,45,-1,88); vela- → (-4,98,+0,29) con z subiendo a 9,2; giro+ → (-0,93,-8,25); giro- → (-8,88,-24,99). El pad escribe _thumb_pad_vel_accel/_turn_accel y mueve la bola de verdad; al soltar el dedo el pad vuelve a (0,0).
+- Comando: `printf 'run 1100000000\nreloj 20\nrun 20000000\n...' | env ... IOS_ACCIONES="1110000000:toggletouchpadclick:" IOS_TOQUES="..." ipaejecutar-v34 ...`
+- Salida: `paso=1184000000 pos=3.945,-3.899,5.489` → `paso=1248000000 pos=-0.546,-3.598,9.201`; `PAD uso=1 x=... vela=0.24444444 turn=-0.39`.
+- Estado: HECHO (el pad es una vía de entrada real y funcional). Siguiente: control en lazo cerrado por modo vela×giro dentro del nivel (driver_padctrl.py).

@@ -2,6 +2,19 @@
 
 ## Estado actual
 
+- **2026-12-23 (save states operativos)**: sistema general de snapshots `SNAP v1`
+  implementado y probado (`maquina/snapshot*.go`, `cpu/snapshot.go`,
+  `aarch64/snapshot.go`, `docs/SNAPSHOTS.md`): ida y vuelta idempotente en el
+  IPA, A/B idéntico desde el mismo snapshot y determinismo entre procesos
+  (dos procesos independientes dan la misma huella). REPL con
+  `snapshot save|load|list|delete|info|diff` y `replay`, y laboratorio
+  `scripts/laboratorio_navegacion.py`. Checkpoints en
+  `~/Develop/.tmp/snaprepl/ipa` (hub, level1, calibrada, touchpad;
+  28,3 MB cada uno tras corregir la fuga de la pila de sombra LR). El
+  bloqueo de navegación sigue: `J1-LEVEL1-NAVEGACION` abierta, con la bola
+  a ~2 u/s sostenidos en level1 frente a los 44-120 u/s del primer salto.
+  El touchpad no tiene widget receptor en level1 (solo en el hub).
+
 - **2026-12-21 (level1 alcanzado)**: hub → level1 por la puerta Start con entrada
   legítima y calibración real de la app completada (`_calibmode=1`). Meta de
   level1 en (1082,−1332), `_par=163`; pendiente recorrerla dentro de la par y
@@ -23533,3 +23546,58 @@
 - Comando: `printf 'run 1100000000\nrun 220000000\nacel 1 0\nrun 100000000\ntoque 400,300\n...' | env ... IOS_HOOK_VEL=1320000000:1560000000 ... ipaejecutar-v47 ...`
 - Salida: `VELESC ... pc=0x31702 ...`; `SONDA paso=1448000000 ... v=(-3.65,-0.31,-131.66) ...`; respawn en `1448400000 (9.12,-7.76,7.31)`.
 - Estado: BLOQUEADO en el primer salto. Evidencia: el hueco start→siguiente pieza exige ~50 u/s a 45-55° (barrido exacto), y el control sostenido en la placa plana produce ≤ ~10 u/s. Siguiente vía concreta: probar el touchpad del juego como entrada (opción real del menú) y su click, o dotar al arnés de snapshot/restauración para abaratar el ensayo y error de navegación; ambas son fases nuevas.
+
+### 2026-12-23 16:40 — Save states: formato SNAP versionado y snapshot/restauración del estado completo
+- Objetivo: sistema general de captura y restauración del estado del emulador (no atado a Manic Marble).
+- Hecho: auditoría del estado completo de la máquina y diseño por subsistemas: memoria emulada, registros ARM/CPSR, intérprete (VFP/NEON, FPSCR modelado, Thumb, ITSTATE, pila de sombra LR, marco HLE), CPU AArch64, HLE/UIKit/OpenGL software, heap simulado y metadatos, reloj emulado, entrada/gestos, eventos y marcos anidados, enlace dyld y archivos virtuales (dentro del HLE). Formato binario `SNAP` v1 con cabecera, secciones con id/longitud y zlib opcional por sección, y sección de metadatos JSON con huella sha256 del estado. Codec por esquema (el tipo destino se conoce) que rechaza funciones/canales/interfaces (recursos del host) y restaura campos no exportados del propio modelo con unsafe. En memoria y en disco con el mismo blob. Documento: docs/SNAPSHOTS.md.
+- Comando: `go test ./maquina -run 'TestCodec|TestSnapshot' -count=1`
+- Salida: `ok nucleo/maquina 0.083s` (codec, HLE recodificado idéntico, determinismo en calcula/frameworks/hud/uikit3 con tres restauraciones, no conserva estado posterior, dos instancias idénticas producen el mismo blob, persistencia y rechazo de versión/cabecera).
+- Estado: HECHO. Los snapshots no sobreviven a cambios de esquema entre builds (se regeneran; documentado).
+
+### 2026-12-23 16:50 — VLDR/VSTR doble por defecto: el comportamiento estándar deja de depender de IOS_VFP_DOUBLE
+- Objetivo: que una capacidad necesaria para ejecutar correctamente la app no dependa de una variable de diagnóstico.
+- Hecho: la única dependencia era `vfpDoble` (cpu/vfp.go), que habilita VLDR/VSTR de doble precisión. Validada contra qemu-arm en el banco dorado, pasa a activa por defecto; `IOS_VFP_DOUBLE=0` queda solo para reproducir el pasado. La build web ya la activaba. Regresión nueva: cpu/vldr_doble_regresion_test.go (activa por defecto y desactivable). Se corrigió de paso probe_vfp_test.go, que restauraba la variable a false en vez de a su valor previo y contaminaba los demás tests.
+- Comando: `go test ./cpu -count=1`
+- Salida: `ok nucleo/cpu 0.019s`
+- Estado: HECHO.
+
+### 2026-12-23 17:00 — Pila de sombra LR acotada: fuga de 110 MB en el IPA
+- Objetivo: explicar por qué un snapshot del IPA pesaba 148 MB.
+- Hecho: la sección `cpu` ocupaba 110 MB: `PilaLR` acumulaba ~27,5M entradas (una por BL/BLX, consumida solo por SVC de la ruta HLE). Su consumo es siempre por el tope, así que se acota a 1<<20 entradas con descarte amortizado de la mitad más antigua (cpu/interprete.go: maxPilaLR/apilarLR) y se normaliza al restaurar. Snapshot del checkpoint: 148 MB → 28,3 MB.
+- Comando: `go test ./cpu -count=1`
+- Salida: `ok nucleo/cpu 0.023s` (incluye TestPilaLRAcotada).
+- Estado: HECHO. Medido: hub 50M pasos ~980k entradas; level1 1180M pasos ~27,5M entradas.
+
+### 2026-12-23 17:10 — REPL: snapshot save/load/list/delete/info/diff y replay de entradas; laboratorio de navegación
+- Objetivo: integrar los save states en el arnés y abaratar el ensayo-error de navegación.
+- Hecho: comandos `snapshot save|load|list|delete|info|diff` (save con `mem` para no tocar disco) y `replay grabar|parar|guardar|lista|borrar|reproducir`; el replay programa las entradas por pasos de máquina y termina en el marcador final grabado. `snapshot diff` compara dos blobs sección a sección con el primer offset distinto. Script scripts/laboratorio_navegacion.py: compara entradas desde el mismo snapshot y tabula posición, velocidad lineal/angular, gravedad, rumbo, regulador, tiempos, contactos, distancia al waypoint y desenlace; experimentos en scripts/laboratorio_experimentos.json.
+- Comando: `printf 'snapshot save base\nreplay grabar\nacel 0.2 -0.1\nrun 50\nreplay parar\nreplay guardar sec1\nsnapshot save finalA\nsnapshot load base\nreplay reproducir sec1\nsnapshot save finalB\n...' | IOS_REPL=1 ipaejecutar testdata/bin/contador_uikit.ipa 20000`
+- Salida: `REPL snapshot save=finalA ... huella=9c8eb795...` y `REPL snapshot save=finalB ... huella=9c8eb795...` (idénticas); el `snapshot diff A B` de una repetición con IOS_ACEL_HLE daba todas las secciones `igual=true` tras mover ultimoAcelerometro a Maquina.
+- Estado: HECHO.
+
+### 2026-12-23 17:20 — Touchpad original: widget del pad ausente en level1
+- Objetivo: distinguir click aislado de secuencia began/moved/ended y comparar pad con acelerómetro desde el mismo snapshot.
+- Hecho: con los checkpoints, `_touch_WIDGET` (0x901A4) es 0xD58760 en level0 (hub) pero contiene un valor no direccionable en level1; con `_use_thumb_pad=1` y toques inicio/movimiento, `_thumb_pad_x/y` permanecen 0 en level1 en todos los puntos ensayados (512,384), (602,384), (512,474), (422,384), (512,294). El modo thumb cambia lo que update_physics lee, pero no hay widget que reciba el toque en level1, así que el joystick no puede dar velocidad allí. En el mismo snapshot el acelerómetro sí entrega (con IOS_ACEL_HLE=1) y mueve la bola ~10,5 unidades en 20M pasos.
+- Comando: `printf 'snapshot load touchpad\nmem 0x901A4 4\n...' | IOS_REPL=1 ipaejecutar web/ipa-ref/mm3freeipad.ipa 1000`
+- Salida: `MEM 0x901A4 n=4 00D58760` (hub) frente a `MEM 0x901A4 n=4 01950020` (level1); `thumb_pad_x=0 thumb_pad_y=0` tras cada toque.
+- Estado: HECHO (hallazgo). La comparación de aceleración pad vs acelerómetro en level1 queda limitada a que el pad no tiene receptor.
+
+### 2026-12-23 17:40 — Laboratorio de navegación: primera batería desde el checkpoint calibrada
+- Objetivo: comparar entradas desde el mismo snapshot (acelerómetro vs pad, magnitudes, duraciones, secuencias) y tabular la respuesta.
+- Hecho: 15 experimentos de 20M pasos (salvo corto=5M y largo=60M) desde `calibrada` (level1, _calibmode=1, alerta «Calibration Successful!» visible), con IOS_ACEL_HLE=1 (configuración con la que se creó el snapshot). Desplazamiento (unidades), velocidad final (u/s), dt_z:
+  acel 1g x 10,48 / 1,03 / +0,20; acel -1g x 8,24 / 3,18; acel 1g y 7,30 / 4,13; acel -1g y 10,18 / 3,80; 0,5g x 10,57 / 1,03; diagonal 10,97 / 4,39; 5M pasos 33,62 / 64,25 / -32,17 (caída por el borde); 60M pasos 10,48 / 0,00 (idéntico a 20M: se detuvo antes); frenado 2,34; secuencia 7,71; pad derecha/izquierda/arriba/abajo 10,57 los cuatro (idénticos: sin receptor en level1); toque-click 5,25.
+- Lectura: en 5 s de juego la bola se desplaza ~10 unidades (~2 u/s medios) con cualquier inclinación; 0,5g y 1g dan lo mismo (saturación del regulador). Las únicas velocidades altas (64 u/s) aparecen en caídas. Coherente con el techo documentado (25 u/s máximo, 1-5 sostenidos).
+- Comando: `python3 scripts/laboratorio_navegacion.py --arnes ... --base calibrada --experimentos scripts/laboratorio_experimentos.json --entorno IOS_ACEL_HLE=1`
+- Salida: `tabla: .../lab15.tsv (15 experimentos)` con los valores anteriores.
+- Estado: HECHO (instrumento y primera medida). Siguiente vía: checkpoint con la bola sobre start para atacar el primer salto.
+
+### 2026-12-23 18:10 — Checkpoint start (primer level1) y determinismo entre procesos
+- Objetivo: obtener un checkpoint legítimo en la entrada de level1 y verificar el determinismo del emulador entre procesos.
+- Hecho:
+  - Nuevo `snapshot savecond N nivel level1`: guarda el PRIMER estado que cumple la condición (sin teletransportes ni inyecciones). `start` quedó en el paso 1.019.999.999, primer momento con nivel="level1" (_calibmode=8, _par=0), 21 MB.
+  - Determinismo entre procesos: dos procesos independientes restauran `calibrada`, ejecutan 5M pasos y capturan: misma huella (5c62fdfe…) y mismo tamaño (27.368.951). Con el mínimo de flags y con IOS_ACEL_HLE el A/B dentro de un proceso también es idéntico byte a byte.
+  - Inspección desde `start` (IOS_RELOJ_MS=100, IOS_ACEL_HLE=1, clic de alertas): a 1.075M la bola está en reposo en (-3,28;0,43;5,49) (no en el centro de la pieza start del grafo, 36,76;1,19;2,46: queda por identificar a qué pieza corresponde la posición inicial). Con acel (1,0) mantenido 50M la bola recorre ~200 unidades y cae al pozo con 130 u/s (v=-63,3;46,7;-117,8, z=-120,4); el respawn la devuelve a (-4,25;-1,03;5,49). Con acel (0,1) se desplaza a -6,6 u/s en x.
+  - Observación abierta: dos guiones distintos del mismo arranque (consultas REPL cada 10M frente a cada 100M) divergieron en si cruzaban la puerta Start antes de 1,18G. Dentro del mismo guion el resultado es reproducible; la causa de la divergencia entre guiones no está localizada.
+- Comando: `python3 -c "print('\n'.join(['run 10000000\nsnapshot savecond start nivel level1']*150))" | IOS_REPL=1 ... ipaejecutar web/ipa-ref/mm3freeipad.ipa 1550000000`
+- Salida: `REPL snapshot save=start bytes=21320834 pasos=1019999999 huella=a8476f60…`; `REPL snapshot save=P1 ... huella=5c62fdfe…` y `REPL snapshot save=P2 ... huella=5c62fdfe…`.
+- Estado: HECHO el checkpoint y el determinismo entre procesos; ABIERTA la divergencia entre guiones y la navegación del primer salto.

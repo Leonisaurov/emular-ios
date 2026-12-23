@@ -175,6 +175,34 @@ var (
 	verColores         = os.Getenv("IOS_FBCOLORS") != ""
 	rutaPNG            = os.Getenv("IOS_DUMP_PNG")
 	intervaloBola      = 1000000
+	// IOS_WATCH_VF=<n>: vigila un registro VFP y reporta cada escritura con el
+	// PC de la instrucción que la hizo (solo observa, no modifica nada).
+	watchVFReg = func() int {
+		if s := os.Getenv("IOS_WATCH_VF"); s != "" {
+			if v, err := strconv.Atoi(s); err == nil && v >= 0 && v < 32 {
+				return v
+			}
+		}
+		return -1
+	}()
+	watchVFMax   = capDesdeEnv("IOS_WATCH_VF_MAX", 24)
+	watchVFVal   uint32
+	watchVFInit  bool
+	watchVFVisto int
+	// IOS_WATCH_VF_PC=0xDESDE:0xHASTA acota la vigilancia a los PC de ese rango
+	// (s8 y otros registros se reutilizan como borrador en todo el binario).
+	watchVFPCDesde, watchVFPCHasta = func() (uint32, uint32) {
+		if s := os.Getenv("IOS_WATCH_VF_PC"); s != "" {
+			if trozos := strings.SplitN(s, ":", 2); len(trozos) == 2 {
+				d, err1 := strconv.ParseUint(strings.TrimSpace(trozos[0]), 0, 32)
+				h, err2 := strconv.ParseUint(strings.TrimSpace(trozos[1]), 0, 32)
+				if err1 == nil && err2 == nil {
+					return uint32(d), uint32(h)
+				}
+			}
+		}
+		return 0, 0
+	}()
 	// Sondas consultadas por paso dentro del bucle: se cachean una vez como
 	// las demás (os.Getenv por paso dominaba el perfil de CPU).
 	dumpToqueActivo   = os.Getenv("IOS_DUMP_TOUCH") != ""
@@ -2253,7 +2281,7 @@ func main() {
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
 		os.Getenv("IOS_WATCH_97E") != "" || os.Getenv("IOS_ZERO_PAD") != "" || os.Getenv("IOS_WATCH_PAD") != "" || os.Getenv("IOS_GRAV_DUMP") != "" ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || len(toquesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0 || alertaAuto || sondaCada > 0 || pngCada > 0 || traceCuerpos || traceStepSim
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || len(toquesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn || acelVecCada > 0 || alertaAuto || sondaCada > 0 || pngCada > 0 || traceCuerpos || traceStepSim || watchVFReg >= 0
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -2918,9 +2946,11 @@ func main() {
 			linea := fmt.Sprintf("SONDA paso=%d", i)
 			if _, loc, cuerpo, ok := m.CuerpoBola(); ok {
 				f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
-				linea += fmt.Sprintf(" bola=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f",
+				linea += fmt.Sprintf(" bola=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f v140=%.3f,%.3f,%.3f act=%d",
 					f(loc), f(loc+4), f(loc+8),
-					f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138))
+					f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138),
+					f(cuerpo+0x140), f(cuerpo+0x144), f(cuerpo+0x148),
+					m.Memoria.Leer32(cuerpo+0xD4))
 			} else {
 				linea += " sin-bola"
 			}
@@ -3329,6 +3359,24 @@ func main() {
 				}
 			}
 			objetosVistos[clave]++
+		}
+		if watchVFReg >= 0 && watchVFVisto < watchVFMax {
+			// Las sondas corren antes de ejecutar pc: si el registro cambió
+			// desde la iteración anterior, lo escribió la instrucción
+			// `anterior`.
+			if !watchVFInit {
+				watchVFVal = m.CPU.VF[watchVFReg]
+				watchVFInit = true
+			} else if m.CPU.VF[watchVFReg] != watchVFVal {
+				nuevo := m.CPU.VF[watchVFReg]
+				enRango := watchVFPCHasta == 0 || (anterior >= watchVFPCDesde && anterior <= watchVFPCHasta)
+				if enRango {
+					fmt.Printf("VFESC reg=%d paso=%d pcEscritor=0x%X viejo=%08X nuevo=%08X\n",
+						watchVFReg, i, anterior, watchVFVal, nuevo)
+					watchVFVisto++
+				}
+				watchVFVal = nuevo
+			}
 		}
 		if amortActivo && pc == 0x6EE94 && amortVistos < 24 {
 			amortVistos++

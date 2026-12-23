@@ -23418,3 +23418,15 @@
 - Salida: `FASE 0 acel=1,0 base=[-8.276,-8.658,13.344] fin=[3.8,-0.022,7.36]`; `FASE 2 ... fin=[-7.107,-7.502,38.582]`; `invm=100.0000`.
 - Lectura: el motor y la cadena de entrada funcionan; la dificultad de level1 es la combinación placa plana aislada + primer salto obligatorio de 43,7 unidades que exige ≈120 u/s, velocidad que la bola no alcanza de forma sostenida (máx. medido ~25 u/s). Si el techo de velocidad (~25 u/s) fuese un defecto del emulador, el juego sería injugable también en el hub; queda abierto si el regulador de velocidad de update_physics se emula fielmente.
 - Estado: ABIERTO. Siguiente vía concreta: auditar la secuencia VFP del regulador de velocidad de update_physics (regulated_vel_accel/_turn_accel, tabla _vel_offset por _calibmode) buscando una divergencia de emulación; si es fiel, intentar la navegación con el pad táctico en lazo cerrado por segmentos largos.
+
+### 2026-12-23 20:10 — Regulador: _calibmode selecciona _vel_offset; el primer salto medido exige 120-175 u/s
+- Objetivo: auditar el regulador de velocidad de update_physics y medir el primer salto con geometría real.
+- Hecho:
+  - En update_physics (0x6C0B8) la tabla de 0x6C124-0x6C1CC escribe _vel_offset (0x8FEB0) según _calibmode (0x8FEB4): modo 1 -> 0.0; 2 -> 0.14; 3 -> 0.24; 4 -> 0.37; 5 -> 0.48; 6 -> 0.58; 7 -> 0.68; 8 -> 0.75; 9 -> 0.77; 10 -> 0.78; 11 -> 0.67; 12 -> 0.61.
+  - _calibmode NO es un estado fijo de "calibrado": la función 0x6B618 lo recalcula por umbrales a partir de la inclinación medida y limpia _in_calibrate. Tras «Calibration Successful!» con el dispositivo plano quedó en 1 (vel_offset=0); con acel (0,-1) quedó en 8 (vel_offset=0.75).
+  - El código del juego sobrescribe la velocidad lineal del cuerpo de la bola (rb+0x140/0x144/0x148) dentro de update_physics tras pasar por _speed (0x9016C) y _throttle (0x90170): el regulador fija la velocidad, no solo aplica fuerza.
+  - Camino acelerómetro (se usa si _use_thumb_pad=0) y camino pad táctico (si =1) convergen en regulated_vel_accel (0x911B0) y regulated_turn_accel (0x911AC).
+  - Geometría del primer salto: hueco xy mínimo start->adfas001 = 42,25 con desnivel -3,73 (sin piezas intermedias debajo). Lanzamiento horizontal: primera velocidad que aterriza en adfas001 ≈ 175 u/s; con ángulo 45º ≈ 120 u/s. A 25 u/s la bola cae ~83 unidades en el hueco y no hay nada a esa altura (z del nivel: -13,3..152,7).
+- Comando: `python3` (scripts de bordes/balística con pistas2.py sobre web/ipa-ref/mm3freeipad.ipa).
+- Salida: `v=175 -> ('adfas001', 0.26, 0.5)`; `hueco= 42.25`; `distancia minima xy entre bordes start-adfas001: 42.25`.
+- Estado: ABIERTO. Siguiente vía: traza dinámica del regulador (corriendo) y validación diferencial de VFP antes de concluir si el techo de velocidad es fiel.

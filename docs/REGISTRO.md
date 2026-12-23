@@ -2,6 +2,17 @@
 
 ## Estado actual
 
+- **2026-12-23 (invariancia de ejecución)**: causa raíz localizada y corregida:
+  el HLE elegía el TGA de una textura iterando `m.Recursos` (mapa de Go, orden
+  aleatorio) y había tres TGA de 128×128 (touch, touch1, touch2; touch1==touch2),
+  de modo que dos corridas idénticas acababan en estados distintos. Ahora
+  `rutasRecursos()` fija el orden lexicográfico en todas las selecciones de
+  recursos, con regresión propia en `maquina/seleccion_recursos_test.go`.
+  Verificado: 10M, 5M+5M y 10×1M dan la misma huella desde `start`; suite Go
+  completa verde. El gate `cdp-web-check` sigue pendiente de una ventana con
+  ritmo suficiente (no alcanza 14M pasos en 30 s en esta VM).
+  `main` sincronizado con `origin/main` (`768f89e7..7da74219`).
+
 - **2026-12-23 (save states operativos)**: sistema general de snapshots `SNAP v1`
   implementado y probado (`maquina/snapshot*.go`, `cpu/snapshot.go`,
   `aarch64/snapshot.go`, `docs/SNAPSHOTS.md`): ida y vuelta idempotente en el
@@ -23624,3 +23635,15 @@
 - Comando: `printf 'snapshot load start\nrun 5000000\nrun 10000000\nsnapshot save A mem\n...10×run 1000000...\nsnapshot save C mem\nsnapshot diff A C\nquit\n' | IOS_REPL=1 ipaejecutar ...`
 - Salida: `snapshot save=A huella=6d10df59…`; `snapshot save=C huella=108c9d92…`; `diff seccion=memoria igual=false primerOffset=26415108`.
 - Estado: ABIERTO. Siguiente vía: congelar el estado en el punto de consulta (comparar CPU/registros) para localizar el primer campo mutado por una consulta.
+
+### 2026-12-23 19:48 — Invariancia de ejecución: la elección de recurso por orden de mapa producía dos atractores
+- Objetivo: determinar si el troceo de ejecución (bloques, REPL, consultas, render) altera el estado final de la máquina y corregir cualquier mutación indebida.
+- Hecho:
+  - Reproducción desde `start` (huella a8476f60…): 1×10M frente a 10×1M en el mismo proceso diferían en memoria (0x1931004) y HLE; entre procesos son IDÉNTICAS; restaurar es idempotente (R0==R1 y A==C2 con el mismo troceo). El troceado no era la causa.
+  - La divergencia real es intermitente (~1/2) incluso con un solo bloque: dos atractores estables por proceso, c75e18d1… y 0ddb433a….
+  - Diff por secciones con herramienta propia (incluye el prefijo de longitud de 4 bytes de la sección de memoria): registros, cpu, cpu64, reloj y máquina iguales; solo difieren memoria desde 0x1931004 y HLE.Texturas[26] (textura 128×128).
+  - Guarda `mprotect` sobre la página de la región: el primer escritor es glTexImage2D (dyld.go:3945) al completar un búfer de textura vacío desde un TGA del bundle. `m.Recursos` es un mapa de Go y el IPA trae 3 TGA de 128×128 (touch, touch1, touch2; touch1==touch2): la elección «el primero que cumpla» cambiaba por proceso → dos imágenes distintas → dos atractores.
+  - Corrección general: `rutasRecursos()` (orden lexicográfico) en todas las selecciones «el primero que cumpla» sobre recursos (dyld 3906/3933, stdio `recursoPara`, fuente_tga, jpeg_sio2, `indicesDeObjeto`); `tgaDelBundle()` extraído. Regresión nueva en maquina/seleccion_recursos_test.go (independiente del IPA, 50 repeticiones).
+- Comando: `env TMPDIR=~/Develop/.tmp/gotmp tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -p 1 ./...`; `printf 'snapshot load start\nrun 1000000\n…×10\nsnapshot save Y2 mem\nsnapshot diff Y1 Y2\n…' | IOS_REPL=1 IOS_ACEL_HLE=1 ./build/ipaejecutar web/ipa-ref/mm3freeipad.ipa 2000000000`
+- Salida: antes del fix, 2 de 4 corridas de 10M daban 0ddb433a… y 2 c75e18d1…; tras el fix, 10M, 5M+5M y 10×1M dan todos 0ddb433a…; suite `ok nucleo/maquina 6.579s` y el resto de paquetes ok.
+- Estado: HECHO (equivalencia bajo condiciones equivalentes). `cdp-web-check` no alcanza los 14M pasos en 30 s en esta VM (ritmo, no corrección): trama canónica pendiente de confirmar en esa ventana.

@@ -878,6 +878,21 @@ func (m *Maquina) CargarRecursos(recursos map[string][]byte) {
 	}
 }
 
+// rutasRecursos devuelve las rutas de recursos en orden lexicográfico. El
+// orden de iteración de un mapa de Go es aleatorio: toda búsqueda que elija
+// «el primero que cumpla» debe recorrer esta lista y no el mapa, o dos
+// corridas idénticas del mismo IPA toman decisiones distintas (era la causa
+// de que la textura 128×128 del pad saliera de touch.tga o de touch1.tga
+// según el proceso).
+func (m *Maquina) rutasRecursos() []string {
+	rutas := make([]string, 0, len(m.Recursos))
+	for ruta := range m.Recursos {
+		rutas = append(rutas, ruta)
+	}
+	sort.Strings(rutas)
+	return rutas
+}
+
 // baseHeap sitúa el asignador bump por encima de todos los segmentos de la
 // imagen. Un heap fijo en 0x2000 crecía hasta __TEXT y las asignaciones
 // sobrescribían el código de la app (observado en 0x43D30 y 0x7D9B8).
@@ -1441,7 +1456,8 @@ func (m *Maquina) indicesDeObjeto(nombre string) []uint16 {
 		return v
 	}
 	var resultado []uint16
-	for ruta, datos := range m.Recursos {
+	for _, ruta := range m.rutasRecursos() {
+		datos := m.Recursos[ruta]
 		if !strings.HasSuffix(ruta, ".sio2") {
 			continue
 		}

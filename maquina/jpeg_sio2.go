@@ -228,7 +228,8 @@ func (m *Maquina) jpegDelNivel(archivo, tamano uint32, parcial []byte) ([]byte, 
 	if nombre == "" {
 		return nil, false
 	}
-	for ruta, datos := range m.Recursos {
+	for _, ruta := range m.rutasRecursos() {
+		datos := m.Recursos[ruta]
 		if !strings.HasSuffix(ruta, ".sio2") {
 			continue
 		}

@@ -6,6 +6,28 @@ import (
 	"strings"
 )
 
+// tgaDelBundle busca un TGA del bundle con las dimensiones dadas en orden
+// lexicográfico de ruta y devuelve la ruta y los píxeles tras la cabecera
+// (18 bytes más el ID). La elección determinista es parte del contrato: había
+// tres TGA de 128×128 (touch, touch1 y touch2) y el orden aleatorio del mapa
+// hacía que la misma textura saliera distinta entre corridas idénticas.
+func (m *Maquina) tgaDelBundle(ancho, alto, necesarios uint32) (string, []byte, bool) {
+	for _, ruta := range m.rutasRecursos() {
+		datos := m.Recursos[ruta]
+		if !strings.HasSuffix(strings.ToLower(ruta), ".tga") || len(datos) < 18 {
+			continue
+		}
+		cabecera := 18 + int(datos[0])
+		tw := uint32(binary.LittleEndian.Uint16(datos[12:14]))
+		th := uint32(binary.LittleEndian.Uint16(datos[14:16]))
+		if tw != ancho || th != alto || uint64(cabecera)+uint64(necesarios) > uint64(len(datos)) {
+			continue
+		}
+		return ruta, datos[cabecera:], true
+	}
+	return "", nil, false
+}
+
 // prepararImagenFuente rellena la imagen de la fuente antes de que
 // sio2FontBuild lea sus dimensiones. La app reservó el objeto con el nombre
 // "default16x16" pero no ejecutó su decodificador (el byte de formato quedó
@@ -33,7 +55,8 @@ func (m *Maquina) prepararImagenFuente(pc uint32) bool {
 	if !strings.EqualFold(nombre, "default16x16") {
 		return false
 	}
-	for ruta, datos := range m.Recursos {
+	for _, ruta := range m.rutasRecursos() {
+		datos := m.Recursos[ruta]
 		if !strings.HasSuffix(strings.ToLower(ruta), "default16x16.tga") || len(datos) < 18 {
 			continue
 		}

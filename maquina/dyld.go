@@ -3903,7 +3903,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 								}
 							}
 							if vacio {
-								for ruta, datos := range m.Recursos {
+								for _, ruta := range m.rutasRecursos() {
+									datos := m.Recursos[ruta]
 									if !strings.HasSuffix(strings.ToLower(ruta), "default16x16.tga") || len(datos) < 18 {
 										continue
 									}
@@ -3930,21 +3931,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 								}
 							}
 							if vacio {
-								for ruta, datos := range m.Recursos {
-									if !strings.HasSuffix(strings.ToLower(ruta), ".tga") || len(datos) < 18 {
-										continue
-									}
-									// TGA sin compresión: 18 bytes de cabecera más
-									// el ID (byte 0). El ancho/alto van en 12..15.
-									cabecera := 18 + int(datos[0])
-									tw := int(binary.LittleEndian.Uint16(datos[12:14]))
-									th := int(binary.LittleEndian.Uint16(datos[14:16]))
-									if tw != int(anchoTex) || th != int(alto) || cabecera+int(n) > len(datos) {
-										continue
-									}
-									copy(src, datos[cabecera:cabecera+int(n)])
+								if ruta, pix, ok := m.tgaDelBundle(anchoTex, alto, n); ok {
+									copy(src, pix[:n])
 									m.Diag.Evento("hle", "TGA decodificado desde bundle: "+ruta)
-									break
 								}
 							}
 						}

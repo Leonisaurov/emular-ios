@@ -116,9 +116,9 @@ func (m *Maquina) recursoPara(nombre string) (string, []byte, bool) {
 	if i := strings.LastIndexAny(base, "/\\"); i >= 0 {
 		base = base[i+1:]
 	}
-	for ruta, datos := range m.Recursos {
+	for _, ruta := range m.rutasRecursos() {
 		if strings.HasSuffix(ruta, "/"+base) || ruta == base {
-			return ruta, datos, true
+			return ruta, m.Recursos[ruta], true
 		}
 	}
 	return "", nil, false

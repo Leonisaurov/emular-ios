@@ -23410,3 +23410,11 @@
 - Comando: `printf 'run 1100000000\nreloj 20\nrun 20000000\n...' | env ... IOS_ACCIONES="1110000000:toggletouchpadclick:" IOS_TOQUES="..." ipaejecutar-v34 ...`
 - Salida: `paso=1184000000 pos=3.945,-3.899,5.489` → `paso=1248000000 pos=-0.546,-3.598,9.201`; `PAD uso=1 x=... vela=0.24444444 turn=-0.39`.
 - Estado: HECHO (el pad es una vía de entrada real y funcional). Siguiente: control en lazo cerrado por modo vela×giro dentro del nivel (driver_padctrl.py).
+
+### 2026-12-23 18:20 — Hub vs level1 con el mismo protocolo: la respuesta depende del sitio, la masa no
+- Objetivo: separar «marbol lento global» de «lento por geometría de level1».
+- Hecho: `driver_hub.py` (mismo protocolo que cal6: teleport/espera/60M pasos por eje y FILTRO) en el hub. Resultados por eje (Δposición): acel(1,0) → (+12,1,+8,6,-6,0); acel(-1,0) → (-2,5,-1,1); acel(0,1) → (-8,8,-3,3,+31,2) [vuela a z=38,6]; acel(0,-1) → (-2,0,-18,4); neutro → (0,-1,2). En el hub la respuesta es 2–20× mayor que en la placa de level1, y la masa es la MISMA (invm=100 en ambos). El filtro del acelerómetro llega exacto a -acel en ambos.
+- Comando: `ARNES=.../ipaejecutar-v35 python3 driver_hub.py hubcal1.log`
+- Salida: `FASE 0 acel=1,0 base=[-8.276,-8.658,13.344] fin=[3.8,-0.022,7.36]`; `FASE 2 ... fin=[-7.107,-7.502,38.582]`; `invm=100.0000`.
+- Lectura: el motor y la cadena de entrada funcionan; la dificultad de level1 es la combinación placa plana aislada + primer salto obligatorio de 43,7 unidades que exige ≈120 u/s, velocidad que la bola no alcanza de forma sostenida (máx. medido ~25 u/s). Si el techo de velocidad (~25 u/s) fuese un defecto del emulador, el juego sería injugable también en el hub; queda abierto si el regulador de velocidad de update_physics se emula fielmente.
+- Estado: ABIERTO. Siguiente vía concreta: auditar la secuencia VFP del regulador de velocidad de update_physics (regulated_vel_accel/_turn_accel, tabla _vel_offset por _calibmode) buscando una divergencia de emulación; si es fiel, intentar la navegación con el pad táctico en lazo cerrado por segmentos largos.

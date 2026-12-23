@@ -1899,12 +1899,19 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 	case vfpCopiar64:
 		guardar64(sd, valor64(instr.Rm))
 	case vfpCompara64:
-		v := valor64(sd) - valor64(instr.Rm)
-		i.VFPS &^= FlagN | FlagZ
+		// Misma tabla NZCV que VCMP.F32 (ARM ARM A8.6.298): mayor -> C,
+		// igual -> C|Z, menor -> N, NaN (unordered) -> C|V. La resta previa
+		// no servía: no fijaba C/V y con NaN daba banderas falsas.
+		a, b := valor64(sd), valor64(instr.Rm)
+		i.VFPS &^= FlagN | FlagZ | FlagC | FlagV
 		switch {
-		case v == 0:
-			i.VFPS |= FlagZ
-		case v < 0:
+		case math.IsNaN(a) || math.IsNaN(b):
+			i.VFPS |= FlagC | FlagV
+		case a > b:
+			i.VFPS |= FlagC
+		case a == b:
+			i.VFPS |= FlagC | FlagZ
+		default:
 			i.VFPS |= FlagN
 		}
 	case vfpCvtU32De64:

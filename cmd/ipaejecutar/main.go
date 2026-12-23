@@ -2687,6 +2687,11 @@ func main() {
 				py := float64(math.Float32frombits(m.Memoria.Leer32(loc + 4)))
 				pz := float64(math.Float32frombits(m.Memoria.Leer32(loc + 8)))
 				enNivel := false
+				// _par != 0 identifica el nivel de juego (el hub mantiene
+				// _par=0); _ballx/_bally sólo se publican a ratos.
+				if d, ok := m.Simbolo("_par"); ok && m.Memoria.Leer32(d) != 0 {
+					enNivel = true
+				}
 				if d, ok := m.Simbolo("_ballx"); ok && m.Memoria.Leer32(d) != 0 {
 					enNivel = true
 				}

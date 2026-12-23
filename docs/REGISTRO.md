@@ -23430,3 +23430,12 @@
 - Comando: `python3` (scripts de bordes/balística con pistas2.py sobre web/ipa-ref/mm3freeipad.ipa).
 - Salida: `v=175 -> ('adfas001', 0.26, 0.5)`; `hueco= 42.25`; `distancia minima xy entre bordes start-adfas001: 42.25`.
 - Estado: ABIERTO. Siguiente vía: traza dinámica del regulador (corriendo) y validación diferencial de VFP antes de concluir si el techo de velocidad es fiel.
+
+### 2026-12-23 22:40 — VFP validado contra qemu-arm: VCMP.F64 corregido
+- Objetivo: validación diferencial de ARM/VFP del regulador con una referencia independiente (encargo §2).
+- Hecho: sin enlazador ARM disponible, se montó una referencia propia: clang ensambla (armv7+neon), se extrae .text del objeto ELF y se envuelve en un ELF32 mínimo (Python) que ejecuta qemu-arm. Con ella se generó `cpu/vfp_qemu_golden_test.go`: 86 casos de las operaciones del regulador (f64/f32 escalares, NEON de 2 carriles, conversiones, comparaciones e inmediatos) con entradas normales/subnormales/especiales.
+- Hallazgos: (1) VCMP.F64 no fijaba C/V: con iguales dejaba C obsoleto y con NaN no daba C=1,V=1 (ARM ARM A8.6.298). Corregido en cpu/vfp.go. (2) NaN generado y banderas de excepción de FPSCR (IXC/IOC/DZC) no se modelan: el signo/payload de NaN difiere (Go en x86 vs ARM) y FPSCR queda a 0. Documentado; la suite compara solo NZCV y exige «ambos NaN».
+- Comando: `python3 gen_vfp_qemu.py ...`; `env IOS_VFP_DOUBLE=1 go test ./cpu -run TestVFPQEMU -count=1`; `go test -p 1 ./...`.
+- Salida: `ok nucleo/cpu` (86 casos) y `ok` en core/cpu/loader/maquina/platform/recompilador.
+- Commit: 35a4f332.
+- Estado: HECHO. Siguiente: traza del regulador desde 0x6C124 (corriendo) para reconstruir la fórmula de velocidad.

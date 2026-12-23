@@ -124,6 +124,22 @@ func NuevoInterpretador(registros *core.Registros, memoria core.Memoria32, diagn
 	return i
 }
 
+// maxPilaLR acota la pila de sombra de LR. Su consumo es siempre por el tope
+// (un SVC resuelve la entrada más reciente), así que las entradas antiguas no
+// se usan; sin cota, una app que llama cientos de millones de veces la hacía
+// crecer sin límite (medido en el IPA: ~27,5M entradas, 110 MB vivos, y otro
+// tanto en cada snapshot). Al llenarse se descarta la mitad más antigua.
+const maxPilaLR = 1 << 20
+
+// apilarLR añade una entrada a la pila de sombra con la cota aplicada.
+func (i *Interpretador) apilarLR(v uint32) {
+	if len(i.PilaLR) >= maxPilaLR {
+		n := copy(i.PilaLR, i.PilaLR[len(i.PilaLR)-maxPilaLR/2:])
+		i.PilaLR = i.PilaLR[:n]
+	}
+	i.PilaLR = append(i.PilaLR, v)
+}
+
 // Paso ejecuta una instrucción. Devuelve nil si se ejecutó (incluido el caso de
 // una condición no cumplida, que se comporta como NOP), o uno de los errores
 // anteriores cuando la instrucción no está soportada o el acceso a memoria es
@@ -302,7 +318,7 @@ func (i *Interpretador) Paso() error {
 			break // B<cond> no tomado: cae al avance normal del PC
 		}
 		if instr.Operacion == OperacionBL {
-			i.PilaLR = append(i.PilaLR, i.Registros.R[14])
+			i.apilarLR(i.Registros.R[14])
 			// Un BL propio sobrescribe LR: ya no hay una entrada BLX pendiente.
 			i.PorBLX = false
 		}
@@ -340,11 +356,11 @@ func (i *Interpretador) Paso() error {
 				if !i.PorTail {
 					i.LRBase = antes
 				}
-				i.PilaLR = append(i.PilaLR, antes)
+				i.apilarLR(antes)
 				i.PorBLX = true
 				i.PorTail = false
 			}
-			i.PilaLR = append(i.PilaLR, i.Registros.R[14])
+			i.apilarLR(i.Registros.R[14])
 			retorno := base + instr.Tamano
 			if instr.DestinoARM {
 				retorno |= 1 // el llamador está en Thumb: BX LR debe volver a Thumb
@@ -359,7 +375,7 @@ func (i *Interpretador) Paso() error {
 			i.LRBase = i.Registros.R[14]
 		}
 		i.LRPrevio = i.Registros.R[14]
-		i.PilaLR = append(i.PilaLR, i.Registros.R[14])
+		i.apilarLR(i.Registros.R[14])
 		i.PorBLX = true
 		i.PorTail = false
 		retorno := base + instr.Tamano

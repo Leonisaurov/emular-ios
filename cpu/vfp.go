@@ -61,10 +61,13 @@ var depurarCvt = os.Getenv("IOS_DEBUG_CVT") != ""
 
 var cvtsVistos = map[uint32]bool{}
 
-// vfpDoble habilita la carga/almacenamiento de registros VFP dobles. Cambia
-// el estado de cámara del IPA (y por tanto el PNG), así que se activa con
-// IOS_VFP_DOUBLE=1 mientras se valida cuál es la referencia correcta.
-var vfpDoble = os.Getenv("IOS_VFP_DOUBLE") == "1"
+// vfpDoble controla la carga/almacenamiento de registros VFP dobles
+// (VLDR/VSTR dD). Es comportamiento estándar de ARMv7 y está activo por
+// defecto: validado contra qemu-arm en las pruebas diferenciales del banco.
+// IOS_VFP_DOUBLE=0 lo desactiva solo para diagnóstico (reproducir el
+// comportamiento antiguo, que dejaba `vldr d8,[pc,#...]` del filtro del
+// acelerómetro como coprocesador sin efecto).
+var vfpDoble = os.Getenv("IOS_VFP_DOUBLE") != "0"
 
 // vfpMultiple habilita VLDM/VSTM (carga/almacenamiento múltiple de VFP).
 // btBoxBoxDetector los usa para copiar el punto de contacto; sin ellos el
@@ -75,9 +78,10 @@ var vfpMultiple = os.Getenv("IOS_VFP_MULT") != "0"
 // las reales de las palabras de datos decodificadas como VLDM/VSTM.
 var depurarVLDM = os.Getenv("IOS_DUMP_VLDM") != ""
 
-// ActivarVFPDoble habilita la ruta doble de VFP para la build web, donde no
-// hay variables de entorno. Sin ella la bola del IPA queda fija en (0,0,16.5)
-// aunque el intérprete avance; con ella el framebuffer canónico se conserva.
+// ActivarVFPDoble asegura la ruta doble de VFP. Se conserva para la build web
+// y las herramientas, donde no hay variables de entorno; la ruta ya está
+// activa por defecto en todas las builds (IOS_VFP_DOUBLE=0 la desactiva solo
+// como diagnóstico).
 func ActivarVFPDoble() { vfpDoble = true }
 
 // Suboperaciones VFP escalar modeladas. El juego completo de VFP es mucho

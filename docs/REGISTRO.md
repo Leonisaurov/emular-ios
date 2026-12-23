@@ -23485,3 +23485,10 @@
 - Comando: `printf 'run 20000000\nquit\n' | env IOS_RELOJ=1 IOS_RELOJ_MS=20 IOS_VFP_DOUBLE=1 IOS_TRACE_STEP=1 IOS_STEP_RANGE=19000000:20000000 IOS_REPL=1 ipaejecutar-v38 web/ipa-ref/mm3freeipad.ipa 20000000`
 - Salida: `STEPSIM paso=19009220 dt=0.0034908853 maxSub=0 fijo=0.016666668` (×4 por cuadro).
 - Estado: ABIERTO. Siguiente vía: entrar a level1 con el flag y medir allí el desplazamiento real por cuadro frente a +0x140 y la velocidad sostenida; la contradicción del primer salto (194 u/s exigidos) sigue en pie y pasa a ser el foco.
+
+### 2026-12-23 07:40 — Geometría del primer salto: desde start ninguna pieza es alcanzable por debajo de ~44 u/s
+- Objetivo: caracterizar el hueco start→siguiente pieza con radio de bola y gravedad reales, sin presuponer lanzamiento horizontal.
+- Hecho: la bola aparece en (1,18;−4,16;5,49), sobre la pieza start (distancia a su plano 2,97 ≈ radio de apoyo). Barrido 3D desde 8 puntos de cada arista de start, 12 acimuts × 9 elevaciones (−20° a 75°), intersección exacta con los planos y polígonos de las 57 piezas: a 30 u/s no se alcanza NINGUNA pieza. El alcance balístico máximo a 45° es v²/g, así que tocar la pieza más próxima exige ~44 u/s (33 u de vuelo) o ~50 u/s (42 u). El techo observado es ~25 u/s (terminal del regulador con amortiguación ≈20 u/s).
+- Comando: barrido python3 sobre pistas2.py (radio 2,97; g=58,84; 57 piezas).
+- Salida: `piezas alcanzables a 30 u/s con cualquier elevación: 0`.
+- Estado: ABIERTO. La salida de start debe usar paredes/rampas (p. ej. Sphere003 a 8,5 u, normal casi vertical), no vuelo balístico simple: el siguiente experimento mide en level1 si la bola rueda y por dónde sale con inclinación real.

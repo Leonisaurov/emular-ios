@@ -76,6 +76,19 @@ Desensamblado Thumb-2 de `0x6C180–0x6C560` con
   |v| truncado. La escritura final de velocidad al cuerpo rígido pasa por
   `0x9648..0x9698` con `bl 0x9F8EC` (§4).
 
-Huecos declarados: valores exactos de los dobles C1/C2 del pool, mapeo
-completo de cada constante de la curva y punto exacto en que la velocidad
-regulada se escribe en el `btRigidBody`.
+Huecos declarados: mapeo completo de cada constante de la curva y punto
+exacto en que la velocidad regulada se escribe en el `btRigidBody`.
+
+Medidas posteriores (2026-12-23, mismo binario iPad):
+
+- Saturación de `regulated_vel_accel`: **C1 = +0,55** (`0x3FE199999999999A`)
+  y **C2 = −0,65** (`0xBFE4CCCCCCCCCCCD`); los valores fijados al saturar son
+  las float 0,55 (`0x3F0CCCCD`) y −0,65 (`0xBF266666`).
+- Pool de constantes del bloque: floats 0,8 · 0,2 · 100 · 1,9 · 0,73 · −0,55 ·
+  0,35 · −0,35; dobles 1,8 · 0,38 · −0,55 · 0,35 · −0,35 · 0,7 · 0,55 · −0,65.
+- Direcciones de símbolos en `mm3freeipad` (simbusca): `_vel_offset` 0x8FEB0 ·
+  `_calibmode` 0x8FEB4 · `_in_calibrate` 0x8FEE8 · `_speed` 0x9016C ·
+  `_throttle` 0x90170 · `_thumb_pad_vel_accel` 0x9018C ·
+  `_thumb_pad_turn_accel` 0x90190 · `regulated_turn_accel` 0x911AC ·
+  `regulated_vel_accel` 0x911B0. (Las cifras 0xAFF80/0xBDEB* de §4 son de otra
+  build: en la iPad mandan estas.)

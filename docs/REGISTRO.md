@@ -23601,3 +23601,26 @@
 - Comando: `python3 -c "print('\n'.join(['run 10000000\nsnapshot savecond start nivel level1']*150))" | IOS_REPL=1 ... ipaejecutar web/ipa-ref/mm3freeipad.ipa 1550000000`
 - Salida: `REPL snapshot save=start bytes=21320834 pasos=1019999999 huella=a8476f60…`; `REPL snapshot save=P1 ... huella=5c62fdfe…` y `REPL snapshot save=P2 ... huella=5c62fdfe…`.
 - Estado: HECHO el checkpoint y el determinismo entre procesos; ABIERTA la divergencia entre guiones y la navegación del primer salto.
+
+### 2026-12-23 19:30 — Perfilador de física: el frenado sostenido es la escritura directa de velocidad del regulador
+- Objetivo: reconciliar las velocidades sostenidas (25/10/2 u/s) frente a las caídas (64-158) con un balance cuantitativo.
+- Hecho:
+  - Nuevo `IOS_PERFIL_FISICA=<cada>` en el arnés: fila TSV por muestra con paso, tiempo emulado, posición, velocidad lineal y angular, vector de acelerómetro, vectores crudos del btRigidBody (+0x174, +0x180, +0x18C, +0x198), _calibmode, _vel_offset, _speed, _throttle, salidas del regulador (0x911B0/0x911AC), old_x_dir/old_y_dir, thumb pad, alerta, nivel y contactos.
+  - Identificación de vectores con datos: +0x174 = m_gravity (0,588 = g×masa; gz constante -0,588 y gx/gy planares con la inclinación); +0x180 = fuerza acumulada del cuadro; +0x18C y +0x198 constantes (inercia local y su inversa).
+  - Desde `start`, inclinación plena mantenida: m_gravity planar llega a ±58,8 u/s², pero la fuerza acumulada es solo la gravedad y la velocidad se queda en 3-5 u/s (Δv≈0,01 u/s por cuadro frente a los 0,82 que aportaría la gravedad: ~98% cancelado). Como no hay fuerza de frenado en el acumulador, la cancelación la hace la ESCRITURA DIRECTA de la velocidad lineal por update_physics (el regulador), no la fricción ni el solver.
+  - _speed sigue a |v| truncado (1..5); regulador de giro ≈ 0 en placa; velocidad angular casi nula tras aterrizar (la bola desliza, no rueda).
+  - Reconciliación parcial: las cifras 25/10/2 no son comparables entre sí; con reloj de 20 ms en la placa de start el régimen medido es 3-5 u/s y el máximo 25 aparece en vuelo/rebote. El reloj por cuadro escala el multiplicador del regulador y la amortiguación por cuadro.
+- Comando: `printf '...' | IOS_REPL=1 IOS_PERFIL_FISICA=2000000 ipaejecutar web/ipa-ref/mm3freeipad.ipa 1550000000`
+- Salida: `PERFIL ... grav=0,0,-0.588399 fuerza=0,0,0 ...`; `PERFIL ... grav=0,-1,-0 fuerza=-58.8399,0,32.5104`; |v| medio por tramo: acel(0,-1)=16,25 (con caída), acel(0,0)=3,68, acel(1,0)=3,92.
+- Estado: HECHO el instrumento y el balance; ABIERTA la causa exacta de que el objetivo del regulador sea ~3-4 u/s.
+
+### 2026-12-23 19:50 — El REPL no es un observador puro: el troceo de `run` cambia el estado final
+- Objetivo: explicar la divergencia de trayectoria entre dos guiones del mismo arranque.
+- Hecho: mismo snapshot `start`, mismos 15M pasos totales:
+  - mismo guion repetido dos veces en el proceso: A==B byte a byte (huella 6d10df59…);
+  - guion troceado (10×run 1M) frente a 1×run 10M: C difiere de A en memoria (primer offset 0x1930E44) y HLE, con las mismas posiciones y velocidades impresas.
+  - En otra corrida la misma comparación G1/G2 dio todas las secciones iguales: la mutación es pequeña y no siempre visible, pero reproducible con el guion troceado.
+- Lectura: consultar el REPL puede alterar el estado final. `CuerpoBola` solo escribe tres cachés que ninguna otra ruta lee, y `Simbolo` es puro; el mutador exacto NO está localizado. Las comparaciones del laboratorio siguen siendo válidas porque todos los experimentos usan el mismo guion y solo varía la entrada.
+- Comando: `printf 'snapshot load start\nrun 5000000\nrun 10000000\nsnapshot save A mem\n...10×run 1000000...\nsnapshot save C mem\nsnapshot diff A C\nquit\n' | IOS_REPL=1 ipaejecutar ...`
+- Salida: `snapshot save=A huella=6d10df59…`; `snapshot save=C huella=108c9d92…`; `diff seccion=memoria igual=false primerOffset=26415108`.
+- Estado: ABIERTO. Siguiente vía: congelar el estado en el punto de consulta (comparar CPU/registros) para localizar el primer campo mutado por una consulta.

@@ -314,6 +314,9 @@ var (
 	// Con IOS_AUTOGUIA_THETA (grados) el desfase se fija y no se estima:
 	// sirve para probar el mapeo medido sin que los rebotes lo contaminen.
 	autoguiaObj2Desde uint64 // a partir de este paso el objetivo es OBJETIVO2
+	// Ruta por waypoints: "x,y;x,y;…" se sigue en orden en el nivel.
+	autoguiaRuta      [][2]float64
+	autoguiaRutaIdx   int
 	autoguiaThetaFijo bool
 	autoguiaThetaGrad float64
 	autoguiaVMax      float64 = 3
@@ -924,6 +927,14 @@ func init() {
 	}
 	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO"); s != "" {
 		fmt.Sscanf(s, "%f,%f", &autoguiaObjX, &autoguiaObjY)
+	}
+	if s := os.Getenv("IOS_AUTOGUIA_RUTA"); s != "" {
+		for _, trozo := range strings.Split(s, ";") {
+			var x, y float64
+			if _, err := fmt.Sscanf(strings.TrimSpace(trozo), "%f,%f", &x, &y); err == nil {
+				autoguiaRuta = append(autoguiaRuta, [2]float64{x, y})
+			}
+		}
 	}
 	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO2_DESDE"); s != "" {
 		if v, err := strconv.ParseUint(s, 10, 64); err == nil {
@@ -2804,6 +2815,20 @@ func main() {
 							if enNivel || (autoguiaObj2Desde != 0 && uint64(i) >= autoguiaObj2Desde) {
 								// En el nivel la meta es el segundo objetivo.
 								objX, objY = autoguiaObj2X, autoguiaObj2Y
+							}
+							// Ruta por waypoints: sustituye al objetivo puntual y avanza
+							// al siguiente cuando la bola llega cerca del actual.
+							if len(autoguiaRuta) > 0 && (enNivel || uint64(i) >= autoguiaObj2Desde) {
+								if autoguiaRutaIdx < len(autoguiaRuta) {
+									w := autoguiaRuta[autoguiaRutaIdx]
+									if math.Hypot(w[0]-px, w[1]-py) < 30 {
+										fmt.Printf("RUTA paso=%d waypoint %d alcanzado (%v,%v)\n", i, autoguiaRutaIdx, w[0], w[1])
+										autoguiaRutaIdx++
+									}
+									if autoguiaRutaIdx < len(autoguiaRuta) {
+										objX, objY = autoguiaRuta[autoguiaRutaIdx][0], autoguiaRuta[autoguiaRutaIdx][1]
+									}
+								}
 							}
 						}
 						wx, wy := 0.0, 0.0

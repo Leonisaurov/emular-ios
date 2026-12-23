@@ -23475,3 +23475,13 @@
 - Comando: `printf 'run 20000000\nacel 1 0\nrun 5000000\nquit\n' | env IOS_RELOJ=1 IOS_RELOJ_MS=20 IOS_TRACE_STEP=1 IOS_DUMP_AMORT=1 IOS_STEP_RANGE=20000000:25000000 IOS_REPL=1 ipaejecutar-v35 web/ipa-ref/mm3freeipad.ipa 25000000`
 - Salida: `STEPSIM paso=20040894 dt=9.980475e-05 maxSub=0 fijo=0.016666668` (×4 por cuadro); con reloj 100: `dt=0.0024756393`; `MEM 0x8FE98 n=4 3CA3D70A`; `MEM 0x8FFB8 n=4 3F7EAAAB`.
 - Estado: ABIERTO. Siguiente vía concreta: medir en level1 la misma ventana (dt por llamada, desplazamiento real por cuadro frente a +0x140) y decidir si la escala de velocidad del regulador (máx ~25 u/s) o la relación mundo/app explica el techo observado, con la entrada al nivel instrumentada ya lanzada.
+
+### 2026-12-23 06:55 — CORRECCIÓN de la entrada anterior: el dt del mundo es ongoing×0,7, no ongoing/60
+- Objetivo: rehacer la auditoría temporal al descubrir que las corridas anteriores no llevaban IOS_VFP_DOUBLE=1.
+- Hecho: vfpDoble (cpu/vfp.go) está tras IOS_VFP_DOUBLE=1; sin él, VLDR/VSTR de registros d caen en el manejador genérico de coprocesador y no escriben el banco VFP. Con el flag apagado, vldr d6,[pc,#0x124] (0x6EEC8) no cargaba nada y d6 conservaba (frame, 1,1333) como doble ≈1/60; de ahí el falso «mundo = d_time/60».
+- Con IOS_VFP_DOUBLE=1: STEPSIM dt=0.0034954427 con reloj 20 = (0,02 × 0,7)/4; el literal doble en 0x6EFF0 es 0,7 y el mundo avanza 4×dt = 0,7 × d_time por cuadro. La relación mundo/app es 0,7 (no 1/60), invariante al reloj.
+- Consecuencias: la velocidad terminal en llano con amortiguación 0,96/cuadro y g=53 es ~15,5 u/s (reloj de dispositivo ~60 fps) o ~18,6 u/s (reloj 20), coherente con _speed≈24 y el máximo observado ~25. La par 163 s es coherente con un recorrido de ~1700-2000 u a ~12-18 u/s efectivos.
+- Test añadido: cpu/vldr_literal_test.go (VLDR d literal en Thumb con vfpDoble), en verde.
+- Comando: `printf 'run 20000000\nquit\n' | env IOS_RELOJ=1 IOS_RELOJ_MS=20 IOS_VFP_DOUBLE=1 IOS_TRACE_STEP=1 IOS_STEP_RANGE=19000000:20000000 IOS_REPL=1 ipaejecutar-v38 web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `STEPSIM paso=19009220 dt=0.0034908853 maxSub=0 fijo=0.016666668` (×4 por cuadro).
+- Estado: ABIERTO. Siguiente vía: entrar a level1 con el flag y medir allí el desplazamiento real por cuadro frente a +0x140 y la velocidad sostenida; la contradicción del primer salto (194 u/s exigidos) sigue en pie y pasa a ser el foco.

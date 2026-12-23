@@ -13663,6 +13663,32 @@
    "commit_base": "c2373efc",
    "evidencia": "2026-12-23: compilado HEAD~1 con scripts/build.sh js → sha256 c5af4a80… distinto del eb11e2e2… commiteado. Con ese wasm fresco (HEAD~1, sin la corrección de recursos) el demo hud se detiene en pasos=9.656.054, pixeles=0, trama 4F2D9F141EEDA325; con el artefacto V53: 20.451 px, trama 567405AB997D13CF, 13.080.362 pasos, ok:true. La corrección de selección de recursos no interviene (el demo hud no carga recursos). RESUELTO: procedencia verificada (compilar 7a84ffd8 reproduce eb11e2e2… byte a byte); git bisect sobre 134 commits con test de compilación+10M pasos del IPA manic2free → primer commit malo 99702d16 (VFP D/N/M y registros s impares). Causa: la máscara de VADD/VSUB/VMUL.F32 sobre registros d ignora D/N/M (bits de registro) y dejó de exigir el espacio incondicional NEON (cond=1111), así que `sub sp, sp, #imm` (0xE24DDD0B) se decodificaba como VADD: dejaba de ejecutarse (SP corrupto) y escribía s58, hasta saltar a un PC basura (0xFC6→0x1004). Corregido exigiendo cond==0xF (cpu/vfp.go) con regresión cpu/vfp_neon_espacio_test.go (falla en el árbol malo, pasa con el fix). Nativo 10M sin error; wasm reconstruido 2d64a161… reproduce 20.451 px · 567405AB997D13CF · 13.080.362 pasos; gate nuevo scripts/wasm-fresco-check.sh (doble compilación con sha idéntico + CDP con el artefacto fresco, restaura el canónico).",
    "proxima_accion": "Mantener wasm-fresco-check en la verificación de cualquier cambio que toque cpu/maquina/cmd/engine; si la trama canónica cambia por un cambio legítimo, actualizarla con justificación y hash nuevos."
+  },
+  {
+   "id": "S3-REVALIDACION-VFP",
+   "objetivo": "Revalidar la investigacion de Manic Marble tras corregir el decodificador VFP (99702d16 -> e689fd5a): regenerar checkpoints legitimos desde cero, compararlos con los historicos y repetir los experimentos fundamentales",
+   "prioridad": 1,
+   "dependencias": [
+    "S1-SAVE-STATES",
+    "S2-INVARIANCIA-EJECUCION"
+   ],
+   "criterios_aceptacion": [
+    "checkpoints nuevos (hub, level1, calibrada, start, touchpad) desde arranque limpio con el interprete corregido",
+    "comparacion por secciones con los historicos explicando cada diferencia (fix VFP, esquema, textura, fase)",
+    "experimentos con IOS_PERFIL_FISICA: velocidad, gravedad, regulador, contacto, caidas, respawn",
+    "banco de exclusion de decodificador ampliado (ARM DP, Thumb-2/16, D/N/M) y gates verdes"
+   ],
+   "estado": "INTEGRADA",
+   "responsable": "orquestador",
+   "archivos": [
+    "cpu/vfp_exclusion_test.go",
+    "cpu/vfp_exclusion2_test.go",
+    "docs/FUENTES-Y-FIDELIDAD.md",
+    "docs/REGISTRO.md"
+   ],
+   "commit_base": "e689fd5a",
+   "evidencia": "2026-12-23: checkpoints nuevos en ~/Develop/.tmp/snaprepl/nuevo (hub 50M 2987ad38, start 1.02G 98bda44e, level1 1.18G 147694d7, calibrada 1.309G 9cbfea61, touchpad 1.31G 75a91e46) con trayectoria identica a la historica (50M/690M/1.18G/1.24G). start nuevo vs viejo: solo difieren memoria/hle 10932 B (textura 128x128; eleccion determinista de recurso) y nada en registros/cpu/maquina/reloj; hub/level1 difieren en cpu por la cota de PilaLR (7c5febe8). Experimentos con el perfilador: caidas hasta |v|~100, w~0 en placa, saturacion del regulador 0.55/±0.35, sin superar el primer salto; desde start (_calibmode=8) respuesta no lineal (pares de entradas coincidentes) documentada como abierta. Banco de exclusion ampliado (commit 23cb803a) y wasm fresco 9217e0b1 con trama canonica.",
+   "proxima_accion": "J1: con los checkpoints nuevos, estudiar la calibracion por angulo (la referencia neutral se captura en el clic de Calibrate) y seguir la busqueda de trayectoria/rampas previa al salto; el mapeo en _calibmode=8 queda como frente abierto."
   }
  ]
 }

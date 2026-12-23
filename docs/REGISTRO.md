@@ -2,6 +2,19 @@
 
 ## Estado actual
 
+- **2026-12-23 (revalidación tras el fix VFP: checkpoints nuevos y experimentos)**:
+  regenerados con el intérprete corregido los cinco checkpoints legítimos en
+  `~/Develop/.tmp/snaprepl/nuevo` (hub 50M, start 1,02G, level1 1,18G,
+  calibrada 1,309G, touchpad 1,311G) con los flags históricos (piloto de
+  impulso, `IOS_WELCOME=1`, reloj 100 ms, clics de alerta programados). La
+  trayectoria coincide exactamente con la histórica (50M, 690M, 1,18G, 1,24G)
+  y los snapshots difieren de los viejos solo en la textura 128×128 (10 932
+  bytes, elección determinista de recurso) y en la sección `cpu` de los
+  capturados antes de la cota de PilaLR (7c5febe8). Banco de exclusión
+  ampliado (ARM DP/load-store, Thumb-2/16, D/N/M, barrido) y C1/C2 del
+  regulador documentados. wasm fresco `9217e0b1…` con trama canónica.
+  J1 sigue BLOQUEADO: el primer salto no se alcanza desde `start`.
+
 - **2026-12-23 (W1 resuelto: wasm fresco reproducible y funcional)**: el
   `web/sonda.wasm` commiteado correspondía a V53 y el fuente había derivado.
   Bisect sobre 134 commits → primer commit malo `99702d16` (decodificación VFP
@@ -23690,3 +23703,23 @@
 - Comando: `tcr -c 2 -H 512M -m 2G -s 1G -r 256M go test ./cpu -count=1`
 - Salida: `ok nucleo/cpu 0.696s` (incluye el banco qemu y las nuevas exclusiones).
 - Estado: HECHO. Frente acotado: no se auditaron todas las máscaras del decodificador, solo las ampliadas en las correcciones recientes y la propiedad general.
+
+### 2026-12-23 23:50 — Revalidación con el intérprete corregido: checkpoints nuevos, comparación y experimentos
+- Objetivo: determinar si la regresión VFP (99702d16, corregida en e689fd5a) contaminó la investigación previa de Manic Marble; regenerar desde cero los checkpoints legítimos y repetir los experimentos fundamentales.
+- Hecho (checkpoints nuevos, directorio `~/Develop/.tmp/snaprepl/nuevo`):
+  - Corrida desde cero con `IOS_RELOJ=1 IOS_RELOJ_MS=100 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_GYRO=0 IOS_AUTOGUIA=1 IOS_AUTOGUIA_CADA=2000000 IOS_AUTOGUIA_OBJETIVO=137,37 IOS_AUTOGUIA_OBJETIVO2=1082,-1332 IOS_AUTOGUIA_IMPULSO=1 IOS_ALERTA_CLICK=0:1221000000:1000000 IOS_DUMP_ALERTA=1` (sin iOS_CICLO_LANZAMIENTO: `IOS_WELCOME=1` fija `showed_welcome=1` y la app no pausa).
+  - Guardados: `hub` 49 999 999 (2987ad38…), `start` 1 019 999 999 (98bda44e…), `level1` 1 179 999 999 (147694d7…), `calibrada` 1 309 999 999 (9cbfea61…, primaria de `_calibmode=1`), `touchpad` 1 310 999 999 (75a91e46…, desde calibrada con `accion toggletouchpadclick:` + 1M).
+  - La trayectoria con el intérprete corregido es idéntica a la histórica en 50M, 690M, 1,18G y 1,24G (p. ej. AUTOGUIA pos=-19.9004,50.1779,7.3599 en 690M en ambas).
+- Hecho (comparación nueva vs histórica, `snapcmp`):
+  - `start`: registros, cpu, cpu64, maquina y reloj IGUALES; memoria y hle difieren exactamente 10 932 bytes (la textura de 128×128 del pad). El histórico la había capturado con otra TGA (touch1/2) y el nuevo toma la primera lexicográfica (`touch.tga`) por la corrección de selección de recursos.
+  - `level1`: igual 10 932 bytes de textura; la sección cpu vieja es 3 069 878 B frente a 1 885 775 B nueva porque el viejo se hizo a las 08:11 y 7c5febe8 (cota de PilaLR, 08:19) aún no existía.
+  - `hub`: misma razón en cpu (3 042 775 vs 2 378 103 B); memoria/hle/maquina/reloj iguales.
+  - `calibrada`/`touchpad`: distinta fase (nuevo 1,31G frente a viejo 1,32G; las alertas se crean a 1,3065G y se pulsan 1,307–1,309G en la corrida nueva) además de la textura.
+- Hecho (experimentos Fase 2, desde `start` y `calibrada` nuevos, `IOS_PERFIL_FISICA`):
+  - Con `acel 0 0` desde `start` la bola aparece en ~1,030G en z=16,47 y cae a la placa (5,49) en 1,034G (w_z 14,89 → 0,04); en 60M cae al vacío (z=-53,7, |v|~116) y reaparece en el spawn.
+  - Desde `start` (_calibmode=8) las entradas `acel` muestran un comportamiento reproducible pero anómalo: `(0,0)` y `(-1,0)` dan el mismo estado final, y `(0,1)` y `(0.7,0.7)` también, en el mismo proceso y en procesos separados; `(1,0)` y `(0,-1)` difieren. El estado `start` está en fase de calibración pendiente (`_calibmode=8`, `_vel_offset=0,75`) y las alertas de bienvenida/calibración se crean en 1,3065G: el mapeo del acelerómetro en esa fase es no lineal (documentado como hallazgo abierto, no defecto demostrado).
+  - Desde `calibrada` (_calibmode=1, `_vel_offset=0`): seis experimentos de 20M (neutro, ±x, ±y, diagonal): desplazamientos 8,1 / 16,2 / 13,7 / 13,4 / 23,7 (cae al vacío) / 11,3 u; |v| final 11,7 / 6,5 / 7,0 / 5,9 / 54 (caída, vz=-51) / 6,4 u/s; w≈0 (1e-6..1e-3) salvo transitorios; `regulated_vel_accel` satura a 0,55 y `regulated_turn_accel` a ±0,35 en varias ramas; `_throttle` (entero) toma -65/110/0/-1. En 100M neutros la bola alterna caídas (|v| hasta ~100) y respawns.
+  - Confirmado: w≈0 en placa (la bola desliza), caídas rápidas (vz -51..-84), y ningún experimento desde `start` deja la bola en el aire desde la placa (sigue sin superarse el primer salto). Las cifras de |v| sostenido difieren de las históricas porque `calibrada` nueva está 10M antes y con la bola en movimiento (v≈9,5 u/s) al cargar; no es contradicción.
+- Comando: `env IOS_SNAPSHOT_DIR=…/nuevo IOS_REPL=1 IOS_ACEL_HLE=1 IOS_RELOJ=1 IOS_PERFIL_FISICA=2000000 ./build/ipaejecutar web/ipa-ref/mm3freeipad.ipa 1400000000 < guion-exp2.txt`; `go test -p 1 ./...`; `./scripts/wasm-fresco-check.sh`; `node scripts/cdp-web-check.mjs`; `node scripts/cdp-check.mjs`.
+- Salida: `ok nucleo/aarch64/core/cpu/loader/maquina/platform/recompilador`; wasm fresco `9217e0b1…` con `20451 px · trama 567405AB997D13CF` (13.080.362 pasos) `ok:true`; `cdp-check ok:true errores:[] solape:false medidasValidas:true`.
+- Estado: HECHO (revalidación y banco ampliado). ABIERTO: J1-LEVEL1-NAVEGACION (primer salto; sin cambio tras el fix); el mapeo del acelerómetro en `_calibmode=8` y la calibración por ángulo capturado.

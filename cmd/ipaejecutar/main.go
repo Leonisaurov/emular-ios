@@ -166,6 +166,8 @@ var (
 	hookVistos         int
 	hookCap            = 80
 	hookFijo           bool
+	hookPCMin          uint32
+	hookPCMax          uint32
 	hookDesde          uint64
 	hookHasta          uint64
 	leerDir            uint32
@@ -607,6 +609,17 @@ func init() {
 	if s := os.Getenv("IOS_HOOK_LEN"); s != "" {
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil && v > 0 {
 			hookLongitud = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_HOOK_PC"); s != "" {
+		// "min:max" en hex: acota el hook a los PC de un rango (p. ej. el
+		// código de la app frente a Bullet o al solver).
+		if trozos := strings.SplitN(s, ":", 2); len(trozos) == 2 {
+			d, err1 := strconv.ParseUint(strings.TrimSpace(trozos[0]), 0, 32)
+			h, err2 := strconv.ParseUint(strings.TrimSpace(trozos[1]), 0, 32)
+			if err1 == nil && err2 == nil {
+				hookPCMin, hookPCMax = uint32(d), uint32(h)
+			}
 		}
 	}
 	if s := os.Getenv("IOS_HOOK_DESDE"); s != "" {
@@ -2365,6 +2378,12 @@ func main() {
 			}
 			if hookDesde != 0 && (m.Pasos < hookDesde || m.Pasos > hookHasta) {
 				return
+			}
+			if hookPCMax != 0 {
+				pc := m.Registros.R[15]
+				if pc < hookPCMin || pc > hookPCMax {
+					return
+				}
 			}
 			hookVistos++
 			if hookVistos <= hookCap {

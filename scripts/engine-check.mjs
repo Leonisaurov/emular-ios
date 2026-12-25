@@ -239,17 +239,138 @@ const a64b = await evaluar(`(() => {
   };
 })()`);
 
+// Comprobar la carrera de entrega: el flag puede estar listo antes del mensaje.
+const ordenMensajesWorkers = await evaluar(`(async () => {
+  const WorkerReal = window.Worker;
+  let listos = 0;
+  let respuestas = 0;
+  let enviadosAntesDeListo = 0;
+  window.Worker = class {
+    constructor() {
+      this.terminado = false;
+      this.listo = false;
+      const trabajador = this;
+      this.timerListo = globalThis.setTimeout(() => {
+        if (trabajador.terminado) return;
+        trabajador.listo = true;
+        listos++;
+        trabajador.onmessage({ data: { listo: true } });
+      }, 25);
+    }
+    postMessage(datos) {
+      const trabajador = this;
+      if (!trabajador.listo) enviadosAntesDeListo++;
+      Atomics.store(new Int32Array(datos.sab), datos.slot, 1);
+      trabajador.timerObsoleto = globalThis.setTimeout(() => {
+        if (trabajador.terminado) return;
+        trabajador.onmessage({ data: { id: datos.id + 100, estado: { pasos: -1 } } });
+        trabajador.onmessage({ data: { id: 1 - datos.id, estado: { pasos: -1 } } });
+      }, 0);
+      trabajador.timerRespuesta = globalThis.setTimeout(() => {
+        if (trabajador.terminado) return;
+        respuestas++;
+        const respuesta = { data: {
+          id: datos.id,
+          estado: { pasos: 46, simbolos: { resultado: '00000104' } }
+        } };
+        const entregar = trabajador.onmessage;
+        entregar(respuesta);
+        entregar(respuesta);
+      }, 100);
+    }
+    terminate() {
+      this.terminado = true;
+      globalThis.clearTimeout(this.timerListo);
+      globalThis.clearTimeout(this.timerObsoleto);
+      globalThis.clearTimeout(this.timerRespuesta);
+    }
+  };
+  try {
+    const estados = await window.NucleoMotor.hilosReales(2);
+    return {
+      numero: Array.isArray(estados) ? estados.length : 0,
+      resultados: Array.isArray(estados) ? estados.map((s) => s && s.simbolos ? s.simbolos.resultado : null) : [],
+      pasos: Array.isArray(estados) ? estados.map((s) => s ? s.pasos : null) : [],
+      listos, respuestas, enviadosAntesDeListo
+    };
+  } finally {
+    window.Worker = WorkerReal;
+  }
+})()`);
+
 // Décima fase: Web Workers reales sincronizados con SharedArrayBuffer.
 const workers = await evaluar(`(async () => {
   const estados = await window.NucleoMotor.hilosReales(2);
+  const repetidos = await window.NucleoMotor.hilosReales(2);
   return {
     aislado: crossOriginIsolated,
     sab: typeof SharedArrayBuffer !== 'undefined',
     worker: typeof Worker !== 'undefined',
     numero: Array.isArray(estados) ? estados.length : 0,
     resultados: Array.isArray(estados) ? estados.map((s) => s && s.simbolos ? s.simbolos.resultado : null) : [],
-    pasos: Array.isArray(estados) ? estados.map((s) => s ? s.pasos : null) : []
+    pasos: Array.isArray(estados) ? estados.map((s) => s ? s.pasos : null) : [],
+    repetidos: Array.isArray(repetidos) ? repetidos.map((s) => s && s.simbolos ? s.simbolos.resultado : null) : []
   };
+})()`);
+
+// Timeout real conservado (8 s), acelerado aquí para comprobar limpieza sin esperar la ventana completa.
+const timeoutWorkers = await evaluar(`(async () => {
+  const WorkerReal = window.Worker;
+  const timeoutReal = globalThis.setTimeout;
+  let terminados = 0;
+  window.Worker = class {
+    postMessage() {}
+    terminate() { terminados++; }
+  };
+  globalThis.setTimeout = function (fn, ms) {
+    return timeoutReal(fn, ms === 8000 ? 0 : ms);
+  };
+  try {
+    const resultado = await window.NucleoMotor.hilosReales(1);
+    return { resultado, terminados };
+  } finally {
+    globalThis.setTimeout = timeoutReal;
+    window.Worker = WorkerReal;
+  }
+})()`);
+
+const errorCrearWorker = await evaluar(`(async () => {
+  const WorkerReal = window.Worker;
+  let creados = 0;
+  let terminados = 0;
+  window.Worker = class {
+    constructor() {
+      creados++;
+      if (creados === 2) throw new Error('creación simulada');
+    }
+    postMessage() {}
+    terminate() { terminados++; }
+  };
+  try {
+    const resultado = await window.NucleoMotor.hilosReales(2);
+    return { resultado, creados, terminados };
+  } finally {
+    window.Worker = WorkerReal;
+  }
+})()`);
+
+const errorEnviarWorker = await evaluar(`(async () => {
+  const WorkerReal = window.Worker;
+  let terminados = 0;
+  window.Worker = class {
+    constructor() {
+      const trabajador = this;
+      globalThis.setTimeout(() => trabajador.onmessage({ data: { listo: true } }), 0);
+    }
+    postMessage() { throw new Error('envío simulado'); }
+    terminate() { terminados++; }
+  };
+  try {
+    const resultado = await window.NucleoMotor.hilosReales(1);
+    return { resultado, terminados };
+  } finally {
+    window.Worker = WorkerReal;
+  }
 })()`);
 
 // Undécima fase: pares, ADR y saltos de bit en AArch64.
@@ -549,7 +670,19 @@ const a64bOk = a64b.app === 'A64-Ops' && a64b.modo === 'aarch64' &&
   a64b.x3 === '0000000000000001' && a64b.x4 === '000000000000000A' && a64b.terminada;
 const workersOk = workers.aislado === true && workers.sab === true && workers.worker === true &&
   workers.numero === 2 && workers.resultados.join(',') === '00000104,00000104' &&
-  workers.pasos.join(',') === '46,46';
+  workers.pasos.join(',') === '46,46' && workers.repetidos.join(',') === '00000104,00000104';
+const ordenMensajesOk = ordenMensajesWorkers.numero === 2 &&
+  ordenMensajesWorkers.resultados.join(',') === '00000104,00000104' &&
+  ordenMensajesWorkers.pasos.join(',') === '46,46' && ordenMensajesWorkers.listos === 2 &&
+  ordenMensajesWorkers.respuestas === 2 && ordenMensajesWorkers.enviadosAntesDeListo === 0;
+const timeoutWorkersOk = typeof timeoutWorkers.resultado === 'string' &&
+  timeoutWorkers.resultado.indexOf('tiempo de espera agotado') !== -1 &&
+  timeoutWorkers.resultado.indexOf('listo=false') !== -1 && timeoutWorkers.terminados === 1;
+const errorCrearWorkerOk = typeof errorCrearWorker.resultado === 'string' &&
+  errorCrearWorker.resultado.indexOf('creación simulada') !== -1 &&
+  errorCrearWorker.creados === 2 && errorCrearWorker.terminados === 1;
+const errorEnviarWorkerOk = typeof errorEnviarWorker.resultado === 'string' &&
+  errorEnviarWorker.resultado.indexOf('envío simulado') !== -1 && errorEnviarWorker.terminados === 1;
 const a64cOk = a64c.app === 'A64-Pares' && a64c.modo === 'aarch64' &&
   a64c.x3 === '0000000000000011' && a64c.x4 === '0000000000000023' &&
   a64c.x5 === '0000000000008024' && a64c.terminada;
@@ -569,9 +702,39 @@ const a64dOk = a64d.app === 'A64-Bytes' && a64d.modo === 'aarch64' &&
 const ipaRealOk = !ipaReal || (ipaReal.recursos > 0 && ipaReal.bytes > 0 &&
   ipaReal.paso.pasos > 0 && ipaReal.paso.modo === 'a32' && !ipaReal.paso.error &&
   ipaReal.paso.icono && ipaReal.paso.etiqueta && ipaReal.paso.etiqueta !== 'sin trama');
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && workersOk && a64cOk && jitOk && pilaOk && a64dOk && ipaRealOk && errores.length === 0;
+const acelerometro = await evaluar(`(() => {
+  const m = window.NucleoMotor;
+  if (!m || typeof m.acelerometro !== 'function' ||
+      typeof m.inclinacionFisica !== 'function' || typeof m.entrada !== 'function') {
+    return { disponible: false };
+  }
+  const rawRespuesta = m.acelerometro(2, -3, 4);
+  const raw = JSON.parse(m.entrada());
+  const poseRespuesta = m.inclinacionFisica(0, 30, 90);
+  const pose = JSON.parse(m.entrada());
+  const magnitud = Math.hypot(pose.acelX, pose.acelY, pose.acelZ);
+  m.inclinacionFisica(0, 0, 0);
+  return { disponible: true, rawRespuesta, raw,
+    poseRespuesta, pose, magnitud };
+})()`);
+const acelerometroOk = acelerometro.disponible &&
+  !String(acelerometro.rawRespuesta).startsWith('error:') &&
+  !String(acelerometro.poseRespuesta).startsWith('error:') &&
+  acelerometro.raw.acelX === 2 && acelerometro.raw.acelY === -3 && acelerometro.raw.acelZ === 4 &&
+  Math.abs(acelerometro.pose.acelX) < 1e-6 &&
+  Math.abs(acelerometro.pose.acelY + 0.5) < 1e-6 &&
+  Math.abs(acelerometro.pose.acelZ + Math.sqrt(3) / 2) < 1e-6 &&
+  Math.abs(acelerometro.magnitud - 1) < 1e-6;
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && ordenMensajesOk && workersOk && timeoutWorkersOk && errorCrearWorkerOk && errorEnviarWorkerOk && a64cOk && jitOk && pilaOk && a64dOk && ipaRealOk && acelerometroOk && errores.length === 0;
 
 console.log(JSON.stringify({
+  comprobacionesWorkers: {
+    orden: { ok: !!ordenMensajesOk, datos: ordenMensajesWorkers },
+    reales: { ok: !!workersOk, datos: workers },
+    timeout: { ok: !!timeoutWorkersOk, datos: timeoutWorkers },
+    errorCrear: { ok: !!errorCrearWorkerOk, datos: errorCrearWorker },
+    errorEnviar: { ok: !!errorEnviarWorkerOk, datos: errorEnviarWorker }
+  },
   listo, motor: observado.motor, version: observado.version,
   engineState: observado.engineState, controlEstado: observado.controlEstado,
   registros: { r0: observado.regR0, r1: observado.regR1, pc: observado.regPC, cpsr: observado.regCPSR },
@@ -585,13 +748,18 @@ console.log(JSON.stringify({
   aarch64: a64,
   hilos: hilos,
   aarch64Ops: a64b,
+  ordenMensajesWorkers: ordenMensajesWorkers,
   workers: workers,
+  timeoutWorkers: timeoutWorkers,
+  errorCrearWorker: errorCrearWorker,
+  errorEnviarWorker: errorEnviarWorker,
   aarch64Pares: a64c,
   jit: jit,
   pila: pila,
   aarch64Bytes: a64d,
   ipaReal,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, workers: !!workersOk, aarch64Pares: !!a64cOk, jit: !!jitOk, pila: !!pilaOk, aarch64Bytes: !!a64dOk, ipaReal: !!ipaRealOk, sinErrores: errores.length === 0 },
+  acelerometro,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, ordenMensajesWorkers: !!ordenMensajesOk, workers: !!workersOk, timeoutWorkers: !!timeoutWorkersOk, errorCrearWorker: !!errorCrearWorkerOk, errorEnviarWorker: !!errorEnviarWorkerOk, aarch64Pares: !!a64cOk, jit: !!jitOk, pila: !!pilaOk, aarch64Bytes: !!a64dOk, ipaReal: !!ipaRealOk, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

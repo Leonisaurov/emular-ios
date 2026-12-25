@@ -12,6 +12,7 @@ var resultados = {};
 var pendientes = [];
 
 function procesar(datos) {
+  var respuesta;
   try {
     self.NucleoMotor.cargar(datos.json);
     var estado = self.NucleoMotor.ejecutar(datos.pasos || 100);
@@ -19,12 +20,17 @@ function procesar(datos) {
       estado = JSON.parse(estado);
     }
     resultados[datos.id] = estado;
+    respuesta = { id: datos.id, estado: estado };
+  } catch (error) {
+    respuesta = { id: datos.id, error: String(error) };
+  }
+  try {
     var banderas = new Int32Array(datos.sab);
     Atomics.store(banderas, datos.slot, 1);
-    self.postMessage({ id: datos.id, estado: estado });
   } catch (error) {
-    self.postMessage({ id: datos.id, error: String(error) });
+    respuesta = { id: datos.id, error: "SharedArrayBuffer: " + String(error) };
   }
+  self.postMessage(respuesta);
 }
 
 self.onmessage = function (evento) {
@@ -45,8 +51,8 @@ fetch("sonda.wasm")
     var espera = setInterval(function () {
       if (self.NucleoMotor) {
         clearInterval(espera);
-        while (pendientes.length) procesar(pendientes.shift());
         self.postMessage({ listo: true });
+        while (pendientes.length) procesar(pendientes.shift());
       }
     }, 20);
   })

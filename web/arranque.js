@@ -1043,12 +1043,22 @@
         };
       }
       function inclinar(evento, p) {
-        if (!motor || typeof motor.inclinar !== "function") return;
-        // El centro es 0 g; los bordes son ±9,8 m/s². La app consume este
-        // vector por su callback real de acelerómetro.
-        var gx = (p.fraccionX * 2 - 1) * 9.8;
-        var gy = (p.fraccionY * 2 - 1) * 9.8;
-        var respuesta = motor.inclinar(gx, gy);
+        if (!motor) return;
+        // El puntero representa una pose estática: los bordes inclinan hasta
+        // 60° por eje y la gravedad resultante conserva exactamente 1 g.
+        var roll = (0.5 - p.fraccionY) * 120;
+        var pitch = (p.fraccionX - 0.5) * 120;
+        var respuesta;
+        if (typeof motor.inclinacionFisica === "function") {
+          respuesta = motor.inclinacionFisica(roll, pitch, 0);
+        } else if (typeof motor.inclinar === "function") {
+          // Compatibilidad con motores WASM antiguos que aún no exponen el
+          // generador físico.
+          respuesta = motor.inclinar((p.fraccionX * 2 - 1) * 9.8,
+            (p.fraccionY * 2 - 1) * 9.8);
+        } else {
+          return;
+        }
         if (typeof respuesta === "string" && respuesta.indexOf("error:") === 0) fallar(respuesta);
       }
       function senalar(evento) {
@@ -1067,7 +1077,16 @@
           marcadorTemporizador = null;
         }, 3000);
       }
-      function stateCheck(fis) { return !fis || fis.apoyada || estado.pixeles > 0; }
+      function stateCheck(fis) {
+        if (!fis || !fis.apoyada || !estado || estado.pixeles <= 0 ||
+            !motor || typeof motor.bola !== "function") return false;
+        try {
+          var bola = JSON.parse(motor.bola());
+          return !!bola && bola.obj !== 0;
+        } catch (e) {
+          return false;
+        }
+      }
       function entrarEnPartida() {
         if (jugando || !motor || typeof motor.jugar !== "function") return;
         jugando = true;
@@ -1133,7 +1152,7 @@
           return;
         }
         var antesPx = estado && estado.pixeles;
-        var respuesta = motor.ejecutar(200000);
+        var respuesta = avanzarIPA(200000);
         aplicarEstado(respuesta);
         try {
           var despuesEstado = JSON.parse(respuesta);
@@ -1170,7 +1189,7 @@
         // La inclinación llega al acelerómetro, pero sin avanzar la máquina
         // la bola no responde: cada gesto ejecuta un lote corto para que el
         // toque tenga consecuencia visible en la malla y en el framebuffer.
-        aplicarEstado(motor.ejecutar(50000));
+        aplicarEstado(avanzarIPA(50000));
       });
       function soltar() {
         if (marcadorTemporizador) {
@@ -1180,7 +1199,8 @@
         if (marcador) marcador.hidden = true;
         if (!tocando) return;
         tocando = false;
-        if (motor && typeof motor.inclinar === "function") motor.inclinar(0, 0);
+        if (motor && typeof motor.inclinacionFisica === "function") motor.inclinacionFisica(0, 0, 0);
+        else if (motor && typeof motor.inclinar === "function") motor.inclinar(0, 0);
       }
       window.addEventListener("pointerup", soltar);
       window.addEventListener("pointercancel", soltar);
@@ -1225,6 +1245,7 @@
   function instalarHilosReales() {
     motor.hilosReales = function (numero) {
       return new Promise(function (resolve) {
+        var cancelar = null;
         if (typeof SharedArrayBuffer === "undefined" || typeof Worker === "undefined") {
           resolve("error: se requieren SharedArrayBuffer y Worker (COOP/COEP)");
           return;
@@ -1235,38 +1256,96 @@
           var comun = new SharedArrayBuffer(numero * 4);
           var banderas = new Int32Array(comun);
           var estados = new Array(numero);
+          var listos = new Array(numero).fill(false);
+          var recibidos = new Array(numero).fill(false);
           var trabajadores = [];
+          var espera = null;
+          var limite = null;
+          var finalizada = false;
+          function finalizar(resultado) {
+            if (finalizada) return;
+            finalizada = true;
+            cancelar = null;
+            if (espera !== null) clearInterval(espera);
+            if (limite !== null) globalThis.clearTimeout(limite);
+            trabajadores.forEach(function (w) {
+              w.terminate();
+              w.onmessage = null;
+              w.onerror = null;
+              w.onmessageerror = null;
+            });
+            trabajadores.length = 0;
+            resolve(resultado);
+          }
+          cancelar = finalizar;
+          function comprobar() {
+            for (var j = 0; j < numero; j++) {
+              if (!listos[j] || !recibidos[j] || Atomics.load(banderas, j) !== 1) return;
+            }
+            finalizar(estados);
+          }
+          espera = setInterval(comprobar, 20);
+          limite = globalThis.setTimeout(function () {
+            var pendientes = [];
+            for (var j = 0; j < numero; j++) {
+              pendientes.push(j + "(listo=" + listos[j] + ",mensaje=" + recibidos[j] +
+                ",flag=" + Atomics.load(banderas, j) + ")");
+            }
+            finalizar("error: tiempo de espera agotado en los workers: " + pendientes.join(","));
+          }, 8000);
           for (var i = 0; i < numero; i++) {
             var trabajador = new Worker("worker.js");
             trabajadores.push(trabajador);
-            trabajador.onerror = function () {
-              /* El tiempo de espera inferior informa si un worker no responde. */
-            };
-            trabajador.onmessage = function (evento) {
-              if (evento.data && typeof evento.data.id === "number") {
-                estados[evento.data.id] = evento.data.estado || evento.data.error;
-              }
-            };
-            trabajador.postMessage({ id: i, json: json, pasos: 100, sab: comun, slot: i });
+            (function (id, worker) {
+              worker.onerror = function (evento) {
+                finalizar("error: worker " + id + ": " + (evento.message || "fallo de ejecución"));
+              };
+              worker.onmessageerror = function () {
+                finalizar("error: worker " + id + " envió un mensaje no deserializable");
+              };
+              worker.onmessage = function (evento) {
+                var respuesta = evento.data;
+                if (!respuesta || typeof respuesta !== "object") {
+                  finalizar("error: worker " + id + " envió una respuesta inválida");
+                  return;
+                }
+                if (respuesta.error) {
+                  finalizar("error: worker " + id + ": " + respuesta.error);
+                  return;
+                }
+                if (respuesta.listo === true) {
+                  if (listos[id]) return;
+                  listos[id] = true;
+                  try {
+                    worker.postMessage({ id: id, json: json, pasos: 100, sab: comun, slot: id });
+                  } catch (error) {
+                    finalizar("error: no se pudo enviar al worker " + id + ": " + mensaje(error));
+                    return;
+                  }
+                  comprobar();
+                  return;
+                }
+                if (typeof respuesta.id !== "number") {
+                  finalizar("error: worker " + id + " respondió sin id ni señal de listo");
+                  return;
+                }
+                var idRespuesta = respuesta.id;
+                if (!Number.isInteger(idRespuesta) || idRespuesta < 0 || idRespuesta >= numero ||
+                    idRespuesta !== id || recibidos[id]) return;
+                if (!Object.prototype.hasOwnProperty.call(respuesta, "estado")) {
+                  finalizar("error: worker " + id + " respondió sin estado");
+                  return;
+                }
+                recibidos[id] = true;
+                estados[id] = respuesta.estado;
+                comprobar();
+              };
+            })(i, trabajador);
           }
-          var espera = setInterval(function () {
-            var listos = 0;
-            for (var j = 0; j < numero; j++) {
-              if (Atomics.load(banderas, j) === 1) listos++;
-            }
-            if (listos === numero) {
-              clearInterval(espera);
-              trabajadores.forEach(function (w) { w.terminate(); });
-              resolve(estados);
-            }
-          }, 20);
-          globalThis.setTimeout(function () {
-            clearInterval(espera);
-            trabajadores.forEach(function (w) { w.terminate(); });
-            resolve("error: tiempo de espera agotado en los workers");
-          }, 8000);
         }).catch(function (error) {
-          resolve("error: " + mensaje(error));
+          var fallo = "error: " + mensaje(error);
+          if (cancelar !== null) cancelar(fallo);
+          else resolve(fallo);
         });
       });
     };
@@ -1354,7 +1433,7 @@
       giroTimer = setInterval(function () {
         if (!motor || typeof motor.inclinar !== "function") return;
         motor.inclinar(vec[0], vec[1]);
-        if (typeof motor.ejecutar === "function") motor.ejecutar(50000);
+        if (typeof motor.ejecutar === "function") avanzarIPA(50000);
       }, 100);
       try { boton.setPointerCapture(ev.pointerId); } catch (e) { /* no crítico */ }
     });
